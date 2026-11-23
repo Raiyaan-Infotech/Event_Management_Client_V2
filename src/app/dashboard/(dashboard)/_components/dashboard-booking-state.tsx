@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useBookings, useBookingSummary, type Booking } from "@/hooks/use-bookings";
+import { BookingCreateButton } from "@/components/common/booking-create-button";
 
 /**
  * The dashboard's top half (Jamal's "Create Event updated v4" designs, 2026-11-19):
@@ -35,7 +36,6 @@ const atText = (iso: string) => {
     const d = new Date(iso);
     return `${dayText(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)} at ${d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`;
 };
-const createHref = (b: Booking) => `/dashboard/events/create?booking=${b.id}`;
 
 export interface DashboardCounts {
     draft: number;
@@ -158,8 +158,8 @@ function InitialState({ booking, more, onDetails, activity }: { booking: Booking
                         <Fact icon={ShieldCheck} label="Slot Status" value={<ReservedChip />} />
                     </div>
                     <p className="mt-3 flex items-center gap-1.5 text-[12.5px] text-muted-foreground"><Info className="h-3.5 w-3.5" />You can create the event anytime before the event date.</p>
-                    <div className="mt-3 flex flex-wrap justify-center gap-3">
-                        <Button asChild className="h-9 px-8 font-semibold"><Link href={createHref(booking)}><CalendarPlus className="mr-1.5 h-4 w-4" />Create Event Now</Link></Button>
+                    <div className="mt-3 flex flex-wrap items-start justify-center gap-3">
+                        <BookingCreateButton bookingId={booking.id} />
                         <Button variant="outline" className="h-9 px-8 font-semibold" onClick={() => onDetails(booking)}><Play className="mr-1.5 h-4 w-4" />View Booking Details</Button>
                     </div>
                 </Card>
@@ -203,8 +203,8 @@ function PendingSetup({ booking, onDetails }: { booking: Booking; onDetails: (b:
                         <Fact icon={Star} label="Plan" value={booking.plan.name} />
                         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[12.5px] font-semibold text-emerald-700"><Lock className="h-3.5 w-3.5" />Slot Reserved</span>
                     </div>
-                    <div className="flex flex-wrap gap-3">
-                        <Button asChild className="h-9 min-w-56 font-semibold"><Link href={createHref(booking)}><CalendarPlus className="mr-1.5 h-4 w-4" />Create Event Now</Link></Button>
+                    <div className="flex flex-wrap items-start gap-3">
+                        <BookingCreateButton bookingId={booking.id} className="min-w-56" align="start" />
                         <Button variant="outline" className="h-9 min-w-48 font-semibold" onClick={() => onDetails(booking)}><Play className="mr-1.5 h-4 w-4" />View Booking</Button>
                     </div>
                 </div>
@@ -319,7 +319,7 @@ function BookingDetails({ booking, onClose }: { booking: Booking | null; onClose
                                 </div>
                             ))}
                         </dl>
-                        <Button asChild className="h-10 font-semibold"><Link href={createHref(booking)}><CalendarPlus className="mr-1.5 h-4 w-4" />Create Event Now</Link></Button>
+                        <BookingCreateButton bookingId={booking.id} className="h-10 w-full" />
                     </div>
                 )}
             </DialogContent>

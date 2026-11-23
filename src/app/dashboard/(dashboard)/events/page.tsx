@@ -47,6 +47,8 @@ import { eventCustomImage } from "@/lib/event-templates";
 import { ShareEventDialog } from "@/components/common/share-event-dialog";
 import { DeleteEventDialog } from "@/components/common/delete-event-dialog";
 import { useEventOptions } from "@/hooks/use-client-portal";
+import { useBookings } from "@/hooks/use-bookings";
+import { BookingCreateButton } from "@/components/common/booking-create-button";
 import {
     useClientEvents,
     useDashboardStats,
@@ -158,6 +160,40 @@ function formatWhen(date: string | null, time: string | null): string {
     const suffix = hh >= 12 ? "PM" : "AM";
     const hour12 = hh % 12 === 0 ? 12 : hh % 12;
     return `${stamp}, ${String(hour12).padStart(2, "0")}:${String(mm ?? 0).padStart(2, "0")} ${suffix}`;
+}
+
+/**
+ * A booked date whose event is not created yet is not an event row, so the list below cannot show
+ * it. This strip does: one card per reserved booking with "Create Event Now", or "Continue Setup"
+ * when the form was started and left (answers kept in this browser — lib/booking-progress.ts).
+ */
+function PendingSetupList() {
+    const reserved = useBookings("reserved");
+    const list = reserved.data ?? [];
+    if (!list.length) return null;
+    const day = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", weekday: "short" });
+    return (
+        <Card className="border border-primary/20 bg-primary/5 py-0 shadow-none">
+            <CardContent className="flex flex-col gap-3 p-4">
+                <div>
+                    <p className="text-[14.5px] font-bold text-foreground">Pending Setup ({list.length})</p>
+                    <p className="text-[12.5px] text-muted-foreground">Booked dates with no event created yet. Create the event any time before its date.</p>
+                </div>
+                <ul className="flex flex-col gap-2">
+                    {list.map((b) => (
+                        <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3">
+                            <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-1 text-[13px]">
+                                <span><span className="text-muted-foreground">Event Date </span><b>{day(b.start_date)}{b.end_date && b.end_date !== b.start_date ? ` – ${day(b.end_date)}` : ""}</b></span>
+                                <span><span className="text-muted-foreground">Plan </span><b>{b.plan.name}</b></span>
+                                <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">Slot Reserved</Badge>
+                            </div>
+                            <BookingCreateButton bookingId={b.id} align="start" />
+                        </li>
+                    ))}
+                </ul>
+            </CardContent>
+        </Card>
+    );
 }
 
 export default function MyEventsPage() {
@@ -297,6 +333,9 @@ function MyEventsContent() {
                     </CardContent>
                 </Card>
             )}
+
+            {/* ── Booked dates with no event yet (Jamal, 2026-11-23) ────────── */}
+            <PendingSetupList />
 
             {/* ── Stats ───────────────────────────────────────────────────── */}
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">

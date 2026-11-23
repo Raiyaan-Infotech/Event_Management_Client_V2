@@ -23,6 +23,7 @@ import {
     Briefcase, Cake, CalendarDays, ChevronDown, ChevronUp, Gem, HeartHandshake, Layers, Loader2, PartyPopper, Trash2, Upload, UsersRound, X, type LucideIcon,
 } from "lucide-react";
 import type { Booking } from "@/hooks/use-bookings";
+import { clearBookingProgress, loadBookingProgress, saveBookingProgress } from "@/lib/booking-progress";
 import { mediaUrl } from "@/lib/media-url";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -479,6 +480,8 @@ export function EventWizard({
         // Saved from the Exit question: leave, not on to "Event Created".
         if (exitAfterSave.current) {
             exitAfterSave.current = false;
+            // The draft on the server now holds the answers (My Events → Drafts → Continue setup).
+            if (!isEdit && booking) clearBookingProgress(booking.id);
             router.push(wsHref(isEdit ? hubHref : "/dashboard/events"));
             return;
         }
@@ -487,6 +490,7 @@ export function EventWizard({
             router.push(wsHref(`/dashboard/events/${event.id}/edit`));
             return;
         }
+        if (!isEdit && booking) clearBookingProgress(booking.id);
         setCreated(event);
         setStep(S_CREATED);
     };
@@ -697,6 +701,34 @@ export function EventWizard({
             return changed ? next : prev;
         });
     }, [menuRows, isEdit]);
+
+    /*
+      ── BOOKED DATE: KEEP THE FORM WHILE IT IS FILLED IN (Jamal, 2026-11-23) ──
+      Leaving Create Event half way lost every answer, and "Create Event Now" started again from
+      step 1. Now the form of a booked date is kept in this browser on every change and opened
+      again on the same step ("Continue Setup" on the dashboard / My Events). The booking's own
+      dates always win over the saved ones. Cleared once the event (or its draft) is saved.
+    */
+    const progressFor = !isEdit && !section && booking ? booking.id : null;
+    const restored = useRef(false);
+    useEffect(() => {
+        if (!progressFor || restored.current) return;
+        restored.current = true;
+        const saved = loadBookingProgress<FormState>(progressFor);
+        if (!saved) return;
+        setForm((prev) => ({ ...prev, ...saved.form, start_date: prev.start_date, end_date: prev.end_date }));
+        setMenus(saved.menus ?? {});
+        setMenuOrder(saved.menuOrder ?? []);
+        setCompOverride((saved.compOverride as Record<ComponentKey, boolean> | null) ?? null);
+        setOrderOverride((saved.orderOverride as ComponentKey[] | null) ?? null);
+        setStep(Math.min(Math.max(saved.step, S_TYPE), S_REVIEW));
+        toast.success("Welcome back — continuing your event setup where you left off.");
+    }, [progressFor]);
+    useEffect(() => {
+        if (!progressFor || !restored.current || step >= S_CREATED) return;
+        if (!form.category_id && step === S_TYPE) return; // nothing entered yet
+        saveBookingProgress(progressFor, { step, form, menus, menuOrder, compOverride, orderOverride });
+    }, [progressFor, step, form, menus, menuOrder, compOverride, orderOverride]);
 
     // Already plan-scoped by the backend; `?? []` only guards the pre-load render.
     const categoryRows = opts?.categories ?? [];
@@ -1106,6 +1138,7 @@ export function EventWizard({
     const submitEvent = (statusOverride?: string) => {
         if (saving) return;
         {
+            const draftTimes = statusOverride === "draft" && !isEdit && !!booking;
             const payload = {
                 event_category_id: Number(form.category_id),
                 name: form.name.trim(),
@@ -1115,10 +1148,12 @@ export function EventWizard({
                 description: form.description.trim() || null,
                 start_date: form.start_date,
                 end_date: form.end_date,
-                start_time: form.start_time,
+                // A booked date's draft may leave the times blank (its date is already fixed):
+                // the server needs a time, so 10:00 – 18:00 holds the place until it is set.
+                start_time: form.start_time || (draftTimes ? "10:00" : form.start_time),
                 // Made from a booked date: the backend uses its plan and marks it used.
                 ...(!isEdit && booking ? { booking_id: booking.id } : {}),
-                end_time: form.end_time,
+                end_time: form.end_time || (draftTimes ? "18:00" : form.end_time),
                 timezone: form.timezone,
                 venue_name: form.venue_name.trim() || null,
                 venue_address: form.venue_address.trim() || null,
@@ -1194,7 +1229,9 @@ export function EventWizard({
     /** What the server needs before it stores an event at all, draft included. */
     const canDraft =
         !!form.category_id && !!form.name.trim() &&
-        !!form.start_date && !!form.end_date && !!form.start_time && !!form.end_time;
+        !!form.start_date && !!form.end_date &&
+        // A booked date already fixes the date; blank times get a placeholder (see submitEvent).
+        ((!isEdit && !!booking) || (!!form.start_time && !!form.end_time));
 
     /** Editing a live event saves it as it is — never quietly unpublishes it. */
     const editingLive = isEdit && existing.data?.status !== "draft";
@@ -2858,9 +2895,13 @@ export function EventWizard({
                         <DialogDescription className="text-[13px]">
                             {editingLive
                                 ? "Save your changes before you leave, or exit without saving them."
-                                : canDraft
-                                    ? "Save it as a draft to finish later, or exit without saving."
-                                    : "A draft needs the event type, title, date and time — fill those in to save one. Exiting now will lose what you entered."}
+                                : progressFor
+                                    ? canDraft
+                                        ? "Save it as a draft (My Events → Drafts), or just exit — your answers are kept on this device and \"Continue Setup\" on the dashboard opens them again."
+                                        : "Your answers are kept on this device. Use \"Continue Setup\" on the dashboard or My Events to carry on from this step. (A draft needs the category and title.)"
+                                    : canDraft
+                                        ? "Save it as a draft to finish later, or exit without saving."
+                                        : "A draft needs the event type, title, date and time — fill those in to save one. Exiting now will lose what you entered."}
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter className="flex-col gap-2 sm:flex-col sm:gap-2">
@@ -2875,13 +2916,14 @@ export function EventWizard({
                         )}
                         <Button
                             variant="outline"
-                            className="h-10 w-full rounded-md text-[13px] text-destructive hover:text-destructive"
+                            className={cn("h-10 w-full rounded-md text-[13px]", !progressFor && "text-destructive hover:text-destructive")}
                             onClick={() => {
                                 setExitOpen(false);
-                                router.push(wsHref(isEdit ? hubHref : "/dashboard/events"));
+                                // A booked date goes back to the dashboard, where "Continue Setup" is.
+                                router.push(wsHref(isEdit ? hubHref : progressFor ? "/dashboard" : "/dashboard/events"));
                             }}
                         >
-                            Exit
+                            {progressFor ? "Exit — continue later" : "Exit"}
                         </Button>
                         <Button
                             variant="ghost"
