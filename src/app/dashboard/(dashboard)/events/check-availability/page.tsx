@@ -76,14 +76,20 @@ export default function CheckAvailabilityPage() {
     const showMonthOf = (d: string) => setYm({ y: Number(d.slice(0, 4)), m: Number(d.slice(5, 7)) - 1 });
     const move = (n: number) => setYm(({ y, m }) => { const d = new Date(y, m + n, 1); return { y: d.getFullYear(), m: d.getMonth() }; });
     const reset = () => setSubmitted(null);
+    // true while `start` is only the automatic "today" - the organizer has not picked a date yet.
+    // Without it, the FIRST click in Multi Date became the end of a range from today, and the
+    // second click started over (9 → 12 Dec ended up as "12 Dec, no end date").
+    const [startIsDefault, setStartIsDefault] = useState(true);
     const pick = (d: string) => {
         reset();
+        const userStart = start && !startIsDefault ? start : null;
+        setStartIsDefault(false);
         if (mode === "single") { setStart(d); setEnd(null); return; }
-        if (!start || end || d < start) { setStart(d); setEnd(null); return; }
-        setEnd(d === start ? null : d);
+        if (!userStart || end || d < userStart) { setStart(d); setEnd(null); return; }
+        setEnd(d === userStart ? null : d);
     };
     const switchMode = (m: Mode) => { setMode(m); setEnd(null); reset(); };
-    const setStartInput = (v: string) => { reset(); setStart(v || null); if (v) showMonthOf(v); if (end && v && end < v) setEnd(null); };
+    const setStartInput = (v: string) => { reset(); setStartIsDefault(false); setStart(v || null); if (v) showMonthOf(v); if (end && v && end < v) setEnd(null); };
     const setEndInput = (v: string) => { reset(); setEnd(v && start && v > start ? v : null); };
 
     const selDays = useMemo(() => {
