@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { useTheme } from "next-themes";
-import { useEffect, useState } from "react";
+import { useMounted } from "@/lib/client-only";
 
 // ─── Simple SVG Sparkline ─────────────────────────────────────────────────────
 function Sparkline({
@@ -143,11 +143,7 @@ const miniStats = [
 
 export default function ChartsSection() {
   const { resolvedTheme } = useTheme();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useMounted();
 
   const isDark = mounted && resolvedTheme === "dark";
 
@@ -175,7 +171,7 @@ export default function ChartsSection() {
                 { label: "Completed", value: "$10,275", color: "#10b981", w: 82 },
                 { label: "Rejected", value: "$3,868", color: "#e11d48", w: 68 },
                 { label: "Revenue", value: "$50,668", color: "#0f172a", darkColor: "#f8fafc", w: 75 },
-              ].map((item: any) => (
+              ].map((item: { label: string; value: string; color: string; darkColor?: string; w: number }) => (
                 <div key={item.label} className="space-y-2">
                   <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">
                     {item.label}

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useQueryParam } from "@/lib/client-only";
 import { useRouter } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
@@ -91,11 +92,12 @@ export function GuestForm({ guestId }: { guestId?: number }) {
 
     const [form, setForm] = useState<FormState>(EMPTY);
     // Add opened from a group-filtered list: that group is pre-chosen (as in the app).
-    useEffect(() => {
-        if (guestId) return;
-        const group = new URLSearchParams(window.location.search).get("group");
-        if (group) setForm((prev) => (prev.group_id ? prev : { ...prev, group_id: group }));
-    }, [guestId]);
+    const groupParam = useQueryParam("group");
+    const [groupApplied, setGroupApplied] = useState(false);
+    if (!guestId && !groupApplied && groupParam !== undefined) {
+        setGroupApplied(true);
+        if (groupParam) setForm((prev) => (prev.group_id ? prev : { ...prev, group_id: groupParam }));
+    }
     const [errors, setErrors] = useState<Record<string, boolean>>({});
     const [detailsOpen, setDetailsOpen] = useState(false);
 
@@ -169,8 +171,7 @@ export function GuestForm({ guestId }: { guestId?: number }) {
      * and threw away whatever had been typed since.
      */
     const [prefilled, setPrefilled] = useState(false);
-    useEffect(() => {
-        if (!isEdit || prefilled || !existing.data) return;
+    if (isEdit && !prefilled && existing.data) {
         const g = existing.data;
         setPrefilled(true);
         setForm({
@@ -201,7 +202,7 @@ export function GuestForm({ guestId }: { guestId?: number }) {
         if (g.address_line1 || g.city || g.dietary_preference || g.special_requirements || g.notes || g.date_of_birth) {
             setDetailsOpen(true);
         }
-    }, [isEdit, prefilled, existing.data]);
+    }
 
     const selectedGroup = (groups.data ?? []).find((g) => String(g.id) === form.group_id);
 

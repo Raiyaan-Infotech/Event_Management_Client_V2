@@ -49,10 +49,13 @@ export function HomeTemplatePicker({
     const [previewId, setPreviewId] = useState<number | null>(null);
 
     // A new category brings a new list: reset the filter and the preview.
-    useEffect(() => {
+    // Adjusted during render (not in an effect).
+    const [lastCategoryId, setLastCategoryId] = useState(categoryId);
+    if (lastCategoryId !== categoryId) {
+        setLastCategoryId(categoryId);
         setStyleId('all');
         setPreviewId(null);
-    }, [categoryId]);
+    }
 
     // A selection that is not in this category's list (category changed, or the
     // template was switched off) is cleared rather than silently kept.

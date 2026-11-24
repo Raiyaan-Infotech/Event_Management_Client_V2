@@ -70,7 +70,13 @@ export default function ManageGroupsPage() {
         return () => clearTimeout(timer);
     }, [search]);
 
-    useEffect(() => { setPage(1); }, [debouncedSearch, visibility]);
+    // Any filter change goes back to page 1 - adjusted during render, not in an effect.
+    const filterKey = `${debouncedSearch}|${visibility}`;
+    const [lastFilterKey, setLastFilterKey] = useState(filterKey);
+    if (lastFilterKey !== filterKey) {
+        setLastFilterKey(filterKey);
+        setPage(1);
+    }
 
     const groups = useGuestGroups({
         search: debouncedSearch || undefined,

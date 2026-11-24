@@ -6,8 +6,9 @@
  * event page's Agenda tab uses, so the two never disagree.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useQueryParam } from "@/lib/client-only";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -21,15 +22,12 @@ import { AgendaPanel } from "../events/[id]/_components/agenda-panel";
 export default function AgendaPage() {
     const events = useClientEvents({ status: "all", limit: 100 });
     const rows = useMemo(() => events.data?.data ?? [], [events.data]);
-    const [eventId, setEventId] = useState("");
+    const wanted = useQueryParam("event");
+    const [picked, setEventId] = useState("");
 
-    // `?event=` when given, else the first event.
-    useEffect(() => {
-        if (eventId || rows.length === 0) return;
-        const wanted = new URLSearchParams(window.location.search).get("event");
-        const found = rows.find((e) => String(e.id) === wanted);
-        setEventId(String((found ?? rows[0]).id));
-    }, [rows, eventId]);
+    // The picked event, else `?event=` when given, else the first event.
+    const eventId = picked
+        || (rows.length === 0 ? "" : String((rows.find((e) => String(e.id) === wanted) ?? rows[0]).id));
 
     const event = rows.find((e) => String(e.id) === eventId) ?? null;
 

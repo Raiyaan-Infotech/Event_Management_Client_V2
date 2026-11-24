@@ -71,7 +71,13 @@ export default function EventCategoriesPage() {
 
     // Any filter change must reset to page 1, or you can land on a page that
     // no longer exists in the filtered result and see an empty table.
-    useEffect(() => { setPage(1); }, [debounced, status]);
+    // Adjusted during render (not in an effect), so no extra render with a stale page.
+    const filterKey = `${debounced}|${status}`;
+    const [lastFilterKey, setLastFilterKey] = useState(filterKey);
+    if (lastFilterKey !== filterKey) {
+        setLastFilterKey(filterKey);
+        setPage(1);
+    }
 
     const { data, isLoading, isError, error, refetch, isFetching } = useEventCategories({
         search: debounced,

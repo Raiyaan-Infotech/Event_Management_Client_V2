@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -81,8 +81,7 @@ export function GroupForm({ groupId }: { groupId?: number }) {
 
     /** Prefill once — a background refetch must not discard what was typed. */
     const [prefilled, setPrefilled] = useState(false);
-    useEffect(() => {
-        if (!isEdit || prefilled || !existing) return;
+    if (isEdit && !prefilled && existing) {
         setPrefilled(true);
         setForm({
             name: existing.name,
@@ -91,7 +90,7 @@ export function GroupForm({ groupId }: { groupId?: number }) {
             visibility: existing.visibility,
             is_default: !!existing.is_default,
         });
-    }, [isEdit, prefilled, existing]);
+    }
 
     const submit = () => {
         if (saving) return;

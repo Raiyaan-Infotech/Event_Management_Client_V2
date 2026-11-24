@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useQueryParam } from "@/lib/client-only";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,11 +16,12 @@ import { useEventHref } from "@/lib/event-workspace";
  */
 export default function AddParticipantPage() {
     const wsHref = useEventHref();
-    const [ids, setIds] = useState<{ event: number | null; guest: number | null } | null>(null);
-    useEffect(() => {
-        const q = new URLSearchParams(window.location.search);
-        setIds({ event: Number(q.get("event")) || null, guest: Number(q.get("guest")) || null });
-    }, []);
+    const eventParam = useQueryParam("event");
+    const guestParam = useQueryParam("guest");
+    // null until the URL can be read (server / hydration).
+    const ids = eventParam === undefined
+        ? null
+        : { event: Number(eventParam) || null, guest: Number(guestParam) || null };
 
     const event = useClientEvent(ids?.event ?? null);
     const guest = useGuest(ids?.guest ?? null);
