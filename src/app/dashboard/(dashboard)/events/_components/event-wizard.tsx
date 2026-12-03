@@ -1235,6 +1235,9 @@ export function EventWizard({
 
     /** Editing a live event saves it as it is — never quietly unpublishes it. */
     const editingLive = isEdit && existing.data?.status !== "draft";
+    // Finishing a saved draft (QA 2026-12-03): the review step must CREATE (publish) it,
+    // not "Save Changes" - which kept it a draft forever, with no way to publish.
+    const finishingDraft = isEdit && existing.data?.status === "draft";
     const saveDraftAndExit = () => {
         setExitOpen(false);
         // A live event's save checks every step, as Save Changes does.
@@ -1270,14 +1273,14 @@ export function EventWizard({
         if (step === S_REVIEW) {
             if (saving) return;
             setConfirm({
-                title: isEdit ? "Save these changes?" : "Create this event?",
-                body: isEdit
+                title: isEdit && !finishingDraft ? "Save these changes?" : "Create this event?",
+                body: isEdit && !finishingDraft
                     ? "Your changes will be saved and shown to your guests."
                     : `${form.name || "This event"} will be created for ${form.start_date || "the selected date"}. The event date cannot be changed afterwards.`,
-                action: isEdit ? "Save Changes" : "Create Event",
+                action: isEdit && !finishingDraft ? "Save Changes" : "Create Event",
                 onConfirm: () => {
                     setConfirm(null);
-                    submitEvent();
+                    submitEvent(finishingDraft ? "upcoming" : undefined);
                 },
             });
             return;
@@ -2853,7 +2856,7 @@ export function EventWizard({
                                     : sectionPages
                                         ? (pageIndex < sectionPages.length - 1 ? "Next" : "Save")
                                     : step === S_REVIEW
-                                        ? (isEdit ? "Save Changes" : "Create Event")
+                                        ? (isEdit && !finishingDraft ? "Save Changes" : "Create Event")
                                         : "Next"}
                                 {!saving && (
                                     <FontAwesomeIcon icon={faArrowRight} className="ml-2 !size-[12px]" />
