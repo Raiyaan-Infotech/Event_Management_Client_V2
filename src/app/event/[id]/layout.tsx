@@ -8,7 +8,6 @@ import Header from "@/components/layout/Header/Header";
 import Footer from "@/components/layout/Footer/Footer";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { ClientAuthGate } from "@/components/common/client-auth-gate";
-import { ClientPlanGate } from "@/components/common/client-plan-gate";
 import { ThemeSync } from "@/components/common/theme-sync";
 import { EventSidebar, EventTopInfo, ExitEventButton } from "@/components/layout/EventWorkspace/EventWorkspace";
 
@@ -24,7 +23,7 @@ export default function EventWorkspaceLayout({ children, params }: { children: R
     const pathname = usePathname();
     return (
         <ClientAuthGate>
-            <ClientPlanGate>
+            <>
                 <ThemeSync />
                 <SidebarProvider style={{ "--sidebar-width": "13.5rem" } as React.CSSProperties}>
                     {/* The sidebar reads ?tab= (useSearchParams), hence the Suspense boundary. */}
@@ -39,7 +38,7 @@ export default function EventWorkspaceLayout({ children, params }: { children: R
                         </div>
                     </SidebarInset>
                 </SidebarProvider>
-            </ClientPlanGate>
+            </>
         </ClientAuthGate>
     );
 }

@@ -54,7 +54,8 @@ export interface ClientProfile {
      *
      * Null means there is no USABLE plan — either none was ever assigned, or the
      * one it pointed at has since been deleted. `subscription_plan_id` below is
-     * what separates those two, and ClientPlanGate reports them differently.
+     * what separates those two. No plan does NOT block the portal (Jamal,
+     * 2026-12-03): a plan is chosen per event when a date is booked.
      * A deactivated plan is returned rather than nulled, deliberately, so the
      * client can be told why their options disappeared.
      */
