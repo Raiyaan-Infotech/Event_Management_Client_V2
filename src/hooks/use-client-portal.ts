@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { usePathname } from 'next/navigation';
 import { toast } from 'sonner';
 import { api, ApiError } from '@/lib/api-client';
 import { WEBSITE_URL } from '@/lib/site';
@@ -234,9 +235,19 @@ export function useClientProfile() {
  * come from THAT booking's plan, not the account's.
  */
 export function useEventOptions(bookingId?: number | null) {
+    // Per-event plans (2026-12-03): inside an event (/event/:id/... or /dashboard/events/:id/...)
+    // the options come from THAT event's plan, not the account's (which may be empty).
+    const pathname = usePathname() || '';
+    const m = pathname.match(/^\/(?:event|dashboard\/events)\/(\d+)(?:\/|$)/);
+    const eventId = !bookingId && m ? Number(m[1]) : null;
     return useQuery({
-        queryKey: bookingId ? ['client', 'event-options', 'booking', bookingId] : ['client', 'event-options'],
-        queryFn: () => api.get<EventOptions>(bookingId ? `/client/event-options?booking_id=${bookingId}` : '/client/event-options'),
+        queryKey: bookingId
+            ? ['client', 'event-options', 'booking', bookingId]
+            : eventId ? ['client', 'event-options', 'event', eventId] : ['client', 'event-options'],
+        queryFn: () => api.get<EventOptions>(
+            bookingId ? `/client/event-options?booking_id=${bookingId}`
+                : eventId ? `/client/event-options?event_id=${eventId}`
+                : '/client/event-options'),
         staleTime: 5 * 60 * 1000,
         retry: false,
     });
