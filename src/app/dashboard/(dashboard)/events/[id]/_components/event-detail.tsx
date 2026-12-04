@@ -39,6 +39,8 @@ import { DownloadsPanel } from "./downloads-panel";
 import { NearbyPanel } from "./nearby-panel";
 import { AttendancePanel } from "./attendance-panel";
 import { FileDownloadsPanel } from "./file-downloads-panel";
+import { PushNotificationsPanel } from "./push/push-panel";
+import { PushAudiencePanel } from "./push/push-audience-panel";
 import { EventInfoPanel } from "./event-info-panel";
 import { GuestsView } from "../../../guests/_components/guests-view";
 import { RsvpsView } from "../../../rsvps/_components/rsvps-view";
@@ -299,6 +301,8 @@ export function EventDetail({ eventId, workspace = false }: { eventId: number; w
             {tab === "nearby" && <NearbyPanel event={event} />}
             {tab === "attendance" && <AttendancePanel event={event} />}
             {tab === "file-downloads" && <FileDownloadsPanel event={event} />}
+            {/* Push Notifications + Audience (Jamal's mockup, 2026-12-04): ?tab=push[&sec=audience]. */}
+            {tab === "push" && (search.get("sec") === "audience" ? <PushAudiencePanel key={`aud-${event.id}`} event={event} /> : <PushNotificationsPanel key={`push-${event.id}`} event={event} />)}
 
             {/* ── Settings ────────────────────────────────────────────────── */}
             {tab === "settings" && <SettingsPanel event={event} only={settingsPage} />}

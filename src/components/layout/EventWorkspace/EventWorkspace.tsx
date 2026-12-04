@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { CalendarDays, ChevronDown, Clapperboard, Images, LibraryBig, LogOut, MapPin, Tag, Zap } from "lucide-react";
+import { Bell, CalendarDays, ChevronDown, Clapperboard, Images, LibraryBig, LogOut, MapPin, Tag, Users, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -36,6 +36,11 @@ const MEDIA_CHILDREN = [
     ["video", "Create Video", Clapperboard],
     ["short", "Create Short", Zap],
 ] as const;
+/** Push Notifications' child menu (Jamal, 2026-12-04): ?tab=push / ?tab=push&sec=audience. */
+const PUSH_CHILDREN = [
+    ["notifications", "Notifications", Bell],
+    ["audience", "Audience", Users],
+] as const;
 /** Menu slugs a section may have in the DB — Gallery's became "media" on production (2026-11-07). */
 const SLUG_ALIASES: Record<string, string[]> = { gallery: ["gallery", "media"] };
 
@@ -60,6 +65,9 @@ export function EventSidebar({ eventId }: { eventId: number }) {
     const [galleryToggled, setGalleryToggled] = useState<boolean | null>(null);
     const galleryOpen = galleryToggled ?? true;
     const galleryCreate = search.get("create");
+    const [pushToggled, setPushToggled] = useState<boolean | null>(null);
+    const pushOpen = pushToggled ?? true;
+    const pushSec = search.get("sec") === "audience" ? "audience" : "notifications";
     const { state } = useSidebar();
     const collapsed = state === "collapsed";
     // DEFAULT MENU / ADDITIONAL MENU = the event's own menus (`is_default`), else the plan's list.
@@ -111,7 +119,13 @@ export function EventSidebar({ eventId }: { eventId: number }) {
                             <SidebarMenuItem key={t.value}>
                                 {/* Media (was Gallery) is a parent only — no page of its own; its children navigate
                                     (Jamal, 2026-11-07). Collapsed sidebar: the icon opens the Gallery view. */}
-                                {t.value === "gallery" && !collapsed ? (
+                                {t.value === "push" && !collapsed ? (
+                                    <SidebarMenuButton isActive={on} tooltip={t.label} aria-expanded={pushOpen} onClick={() => setPushToggled(!pushOpen)}
+                                        className={cn("h-9 gap-3 text-[13.5px]", on && "font-semibold text-primary hover:text-primary")}>
+                                        <Icon className="size-[18px]" /> <span className="flex-1">{t.label}</span>
+                                        <ChevronDown className={cn("size-4 transition-transform", pushOpen && "rotate-180")} />
+                                    </SidebarMenuButton>
+                                ) : t.value === "gallery" && !collapsed ? (
                                     <SidebarMenuButton isActive={on} tooltip={t.label} aria-expanded={galleryOpen} onClick={() => setGalleryToggled(!galleryOpen)}
                                         className={cn("h-9 gap-3 text-[13.5px]", on && "font-semibold text-primary hover:text-primary")}>
                                         <Icon className="size-[18px]" /> <span className="flex-1">{t.label}</span>
@@ -136,6 +150,21 @@ export function EventSidebar({ eventId }: { eventId: number }) {
                                                     <SidebarMenuSubButton asChild isActive={subOn}
                                                         className={cn("h-8 text-[12.5px]", subOn && "bg-primary/10 font-semibold text-primary")}>
                                                         <Link href={`${base}?tab=gallery&create=${key}`} scroll={false}><SubIcon className="size-3.5" /> <span>{label}</span></Link>
+                                                    </SidebarMenuSubButton>
+                                                </SidebarMenuSubItem>
+                                            );
+                                        })}
+                                    </SidebarMenuSub>
+                                )}
+                                {t.value === "push" && !collapsed && pushOpen && (
+                                    <SidebarMenuSub>
+                                        {PUSH_CHILDREN.map(([key, label, SubIcon]) => {
+                                            const subOn = on && pushSec === key;
+                                            return (
+                                                <SidebarMenuSubItem key={key}>
+                                                    <SidebarMenuSubButton asChild isActive={subOn}
+                                                        className={cn("h-8 text-[12.5px]", subOn && "bg-primary/10 font-semibold text-primary")}>
+                                                        <Link href={key === "audience" ? `${base}?tab=push&sec=audience` : `${base}?tab=push`} scroll={false}><SubIcon className="size-3.5" /> <span>{label}</span></Link>
                                                     </SidebarMenuSubButton>
                                                 </SidebarMenuSubItem>
                                             );

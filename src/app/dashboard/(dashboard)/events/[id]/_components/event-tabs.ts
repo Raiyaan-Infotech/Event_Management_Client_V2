@@ -1,7 +1,7 @@
 "use client";
 
 import {
-    ClipboardCheck, Download, FileDown, FileText, Heart, History, Images, LayoutDashboard, ListChecks, Mail, MailOpen, MapPin, MapPinned, MessagesSquare, Radio, Settings, Share2, Smartphone, SquareCheck,
+    Bell, ClipboardCheck, Download, FileDown, FileText, Heart, History, Images, LayoutDashboard, ListChecks, Mail, MailOpen, MapPin, MapPinned, MessagesSquare, Radio, Settings, Share2, Smartphone, SquareCheck,
     UserRound, Users, UsersRound, type LucideIcon,
 } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -45,6 +45,8 @@ export const EVENT_TABS = [
     // the REPORT → QR Code parent is gone (Jamal, 2026-11-17).
     { value: "attendance", label: "Event Attendance" },
     { value: "file-downloads", label: "File Downloads" },
+    // Push Notifications (Jamal's mockup, 2026-12-04): a parent in the sidebar with Notifications + Audience.
+    { value: "push", label: "Push Notifications" },
     { value: "activity", label: "Activity Log" },
 ] as const;
 
@@ -59,7 +61,7 @@ export const TAB_MENU_SLUG: Partial<Record<EventTab, string>> = {
 };
 export const TOP_TABS: EventTab[] = ["overview", "information", "invitation", "splash", "contact"];
 /** Not app menus, but listed at the end of ADDITIONAL MENU (Jamal, 2026-11-17). */
-export const ADDITIONAL_EXTRA_TABS: EventTab[] = ["attendance", "file-downloads"];
+export const ADDITIONAL_EXTRA_TABS: EventTab[] = ["attendance", "file-downloads", "push"];
 /** Sidebar bottom (Jamal, 2026-11-06): SETTING = App Menu; REPORT = Activity Log. */
 export const SETTING_TABS: EventTab[] = ["settings"];
 export const REPORT_TABS: EventTab[] = ["activity"];
@@ -69,7 +71,7 @@ export type EventTab = (typeof EVENT_TABS)[number]["value"];
 export const EVENT_TAB_ICONS: Record<EventTab, LucideIcon> = {
     overview: LayoutDashboard, information: FileText, invitation: MailOpen, splash: Smartphone, contact: MessagesSquare, agenda: ListChecks, venue: MapPin, gallery: Images, family: Users,
     wishes: Heart, live: Radio, nearby: MapPinned, social: Share2, downloads: Download, guests: UserRound, rsvps: SquareCheck, participants: UsersRound,
-    settings: Settings, messages: Mail, attendance: ClipboardCheck, "file-downloads": FileDown, activity: History,
+    settings: Settings, messages: Mail, attendance: ClipboardCheck, "file-downloads": FileDown, push: Bell, activity: History,
 };
 
 export const EVENT_STATUS: Record<DerivedStatus, { label: string; dot: string; className: string }> = {
