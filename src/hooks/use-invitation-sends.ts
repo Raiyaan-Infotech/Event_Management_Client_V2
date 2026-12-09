@@ -97,8 +97,11 @@ export interface SendInvitationPayload {
 export interface SendInvitationResult {
     batch_key: string;
     channel: InviteChannel;
-    status: 'recorded' | 'scheduled';
+    status: 'recorded' | 'scheduled' | 'sent' | 'failed';
     recipients: number;
+    /** Email only: how many went out / could not be sent. */
+    delivered?: number;
+    failed?: number;
     skipped: number;
     scheduled_at: string | null;
     sent_at: string | null;

@@ -370,7 +370,7 @@ export function TrackResponses({
                         )}
                         <p className="mt-4 flex items-start gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5 text-[11.5px] text-primary">
                             <Info className="mt-0.5 size-3.5 shrink-0" />
-                            Delivered and read status appear once a WhatsApp / email provider is connected. Until then invitations are saved as Recorded.
+                            Emails show Sent (or Failed with the reason). WhatsApp invitations are saved as Recorded until WhatsApp is connected.
                         </p>
                     </section>
                 </aside>

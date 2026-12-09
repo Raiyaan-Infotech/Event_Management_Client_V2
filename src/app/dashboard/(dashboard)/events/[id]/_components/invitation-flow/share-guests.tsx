@@ -27,9 +27,9 @@ import { hostsOf, initials, prettyDate, prettyTime } from "./shared";
 /**
  * Step 3 — Share Invitation with Guests (designs 03_1, 03_2, 03_3&4).
  * Guests by group and/or one by one, WhatsApp or Email, the message (with
- * placeholders), optional schedule. Send SAVES the invitation per guest in the
- * database (Jamal, 2026-11-18) — nothing is delivered until a WhatsApp / email
- * provider is connected, and the screen says so.
+ * placeholders), optional schedule. Email is really sent (Jamal, 2026-12-09) —
+ * the backend fills the placeholders per guest. WhatsApp is only saved per
+ * guest until a provider is connected, and the screen says so.
  */
 
 const MAX_CHARS = 500;
@@ -467,9 +467,15 @@ export function ShareGuests({
                     </label>
                 </div>
 
-                <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11.5px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-                    WhatsApp and email sending are not connected yet. Your invitation is saved for each guest and goes out once they are.
-                </p>
+                {channel === "email" ? (
+                    <p className="rounded-lg bg-emerald-50 px-3 py-2 text-[11.5px] text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
+                        Each guest gets this email with their own name and your event details filled in{schedule ? " at the time you choose" : ""}.
+                    </p>
+                ) : (
+                    <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11.5px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                        WhatsApp sending is not connected yet. Your invitation is saved for each guest and goes out once it is.
+                    </p>
+                )}
 
                 <div className="mt-auto flex flex-wrap gap-2.5 border-t border-border pt-4">
                     <Button variant="outline" className="h-10 text-[13px]" onClick={() => setPreview(true)}>
@@ -515,6 +521,8 @@ export function SentScreen({
     const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     const h = when.getHours();
     const scheduled = result.status === "scheduled";
+    const isEmail = result.channel === "email";
+    const failed = result.failed ?? 0;
     return (
         <section className="flex flex-col items-center gap-5 rounded-xl border border-border bg-gradient-to-b from-card to-primary/5 px-5 py-10 text-center">
             <div className="relative">
@@ -524,11 +532,22 @@ export function SentScreen({
             <div>
                 <h2 className="text-[26px] font-bold text-foreground">{scheduled ? "Invitation Scheduled!" : "Invitation Sent Successfully!"}</h2>
                 <p className="mt-1 text-[14px] text-muted-foreground">
-                    {scheduled ? "Your invitation is scheduled for the selected guests." : "Your event invitation has been saved for the selected guests."}
+                    {scheduled
+                        ? `Your invitation is scheduled for the selected guests${isEmail ? " and is emailed at that time" : ""}.`
+                        : isEmail
+                            ? `Your invitation was emailed to ${result.delivered ?? result.recipients} guest${(result.delivered ?? result.recipients) === 1 ? "" : "s"}.`
+                            : "Your event invitation has been saved for the selected guests."}
                 </p>
-                <p className="mx-auto mt-2 max-w-lg text-[12px] text-amber-700 dark:text-amber-300">
-                    WhatsApp and email are not connected yet — it reaches the guests once they are.
-                </p>
+                {isEmail && !scheduled && failed > 0 && (
+                    <p className="mx-auto mt-2 max-w-lg text-[12px] text-destructive">
+                        {failed} email{failed === 1 ? "" : "s"} could not be sent. You can resend {failed === 1 ? "it" : "them"} from the invitation list.
+                    </p>
+                )}
+                {!isEmail && (
+                    <p className="mx-auto mt-2 max-w-lg text-[12px] text-amber-700 dark:text-amber-300">
+                        WhatsApp is not connected yet — it reaches the guests once it is.
+                    </p>
+                )}
             </div>
             <div className="grid w-full max-w-3xl grid-cols-2 gap-4 rounded-xl border border-primary/20 bg-card p-4 text-left md:grid-cols-4">
                 <Stat icon={<Users className="size-6" />} label="Recipients" value={`${result.recipients} Guest${result.recipients === 1 ? "" : "s"}`} />
