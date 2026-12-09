@@ -53,12 +53,35 @@ const COUNTDOWN = [
     { value: '15', label: 'Secs' },
 ];
 
+/**
+ * The real time left to `eventAt` ("YYYY-MM-DD" or "YYYY-MM-DDTHH:MM"), as the
+ * app shows it. Without a date (template pickers) the sample numbers stay —
+ * before, the wizard also showed the sample "25 Days" for any date (2026-12-09).
+ */
+const countdownTo = (eventAt?: string) => {
+    if (!eventAt) return COUNTDOWN;
+    const at = new Date(eventAt.length <= 10 ? `${eventAt}T00:00` : eventAt).getTime();
+    if (Number.isNaN(at)) return COUNTDOWN;
+    let s = Math.max(0, Math.floor((at - Date.now()) / 1000));
+    const d = Math.floor(s / 86400); s -= d * 86400;
+    const h = Math.floor(s / 3600); s -= h * 3600;
+    const m = Math.floor(s / 60); s -= m * 60;
+    const two = (n: number) => String(n).padStart(2, '0');
+    return [
+        { value: String(d), label: 'Days' },
+        { value: two(h), label: 'Hrs' },
+        { value: two(m), label: 'Mins' },
+        { value: two(s), label: 'Secs' },
+    ];
+};
+
 export function HomeScreenPreview({
     imageUrl,
     colors,
     title = 'Emma & David',
     subtitle = 'Are getting married',
     date = '25 Jan 2026',
+    eventAt,
     size = 'md',
     menus,
     className,
@@ -68,6 +91,8 @@ export function HomeScreenPreview({
     title?: string;
     subtitle?: string;
     date?: string;
+    /** Event start for the countdown; omitted = sample numbers. */
+    eventAt?: string;
     size?: 'sm' | 'md';
     /** The event's menus in their order; omitted → a sample set. */
     menus?: PreviewMenu[];
@@ -143,7 +168,7 @@ export function HomeScreenPreview({
                     </span>
 
                     <div className={cn('grid w-full grid-cols-4', sm ? 'mt-1 gap-0.5' : 'mt-2 gap-1')}>
-                        {COUNTDOWN.map((c) => (
+                        {countdownTo(eventAt).map((c) => (
                             <div key={c.label} className="flex flex-col items-center">
                                 <span className={cn('font-bold leading-none', sm ? 'text-[7.5px]' : 'text-[12px]')} style={{ color: text }}>
                                     {c.value}

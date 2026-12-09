@@ -1988,6 +1988,7 @@ export function EventWizard({
                                             : form.name || undefined
                                     }
                                     date={form.start_date ? formatDate(form.start_date) : undefined}
+                                    eventAt={form.start_date ? `${form.start_date}${form.start_time ? `T${String(form.start_time).slice(0, 5)}` : ''}` : undefined}
                                     menus={previewMenus}
                                 />
                                 <p className="text-center text-[11px] text-muted-foreground">
@@ -2651,6 +2652,7 @@ export function EventWizard({
                                                             : form.name || undefined
                                                     }
                                                     date={form.start_date ? formatDate(form.start_date) : undefined}
+                                    eventAt={form.start_date ? `${form.start_date}${form.start_time ? `T${String(form.start_time).slice(0, 5)}` : ''}` : undefined}
                                                     menus={previewMenus}
                                                     size="sm"
                                                 />
