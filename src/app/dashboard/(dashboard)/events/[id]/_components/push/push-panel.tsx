@@ -255,9 +255,43 @@ function PushForm({ event, id }: { event: ClientEvent; id: number | null }) {
     return <PushFormBody key={id ?? "new"} event={event} n={existing.data?.notification ?? null} />;
 }
 
-/** Preview only: {{token}} / {token} -> the field's example; unknown ones stay as typed (as on send). */
-const fillExamples = (text: string, fields: { token: string; example: string }[]) =>
-    text.replace(/\{\{?\s*([a-z_]+)\s*\}?\}/gi, (whole, t: string) => fields.find((f) => f.token === t.toLowerCase())?.example ?? whole);
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const fmtDay = (v?: string | null) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v || ""); return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : ""; };
+const fmtClock = (v?: string | null) => { const m = /^(\d{2}):(\d{2})/.exec(v || ""); if (!m) return ""; const h = Number(m[1]); return `${String(h % 12 || 12).padStart(2, "0")}:${m[2]} ${h >= 12 ? "PM" : "AM"}`; };
+
+/**
+ * What each variable will say for THIS event (Jamal, 2026-12-09: the preview showed "Arjun & Priya" while
+ * the phone got a blank, because the event has no hosts). Guest + organizer ones differ per guest, so they
+ * keep the example. Same rules as the backend renderer.
+ */
+const eventValues = (e: ClientEvent): Record<string, string> => ({
+    event_name: e.name || "",
+    hosts: [e.host_one, e.host_two].map((h) => (h || "").trim()).filter(Boolean).join(" & "),
+    event_date: fmtDay(e.start_date),
+    event_time: fmtClock(e.start_time),
+    end_date: fmtDay(e.end_date || e.start_date),
+    end_time: fmtClock(e.end_time),
+    venue_name: e.venue_name || "",
+    venue_address: e.venue_address || "",
+    city: e.venue_landmark || "",
+    map_link: e.venue_map_link || "",
+    contact_number: e.contact_phone || "",
+});
+const TOKEN = /\{\{?\s*([a-z_]+)\s*\}?\}/gi;
+
+/** Preview: this event's real values; guest / organizer ones show the example. Unknown ones stay as typed (as on send). */
+const fillPreview = (text: string, fields: { token: string; example: string }[], values: Record<string, string>) =>
+    text.replace(TOKEN, (whole, t: string) => {
+        const key = t.toLowerCase();
+        if (key in values) return values[key];
+        return fields.find((f) => f.token === key)?.example ?? whole;
+    });
+
+/** Variables used in [text] that come out EMPTY for this event — warned under the message. */
+const emptyUsed = (text: string, fields: { token: string; label: string }[], values: Record<string, string>) => {
+    const used = new Set([...text.matchAll(TOKEN)].map((m) => m[1].toLowerCase()));
+    return fields.filter((f) => used.has(f.token) && f.token in values && !values[f.token]).map((f) => f.label);
+};
 
 function PushFormBody({ event, n }: { event: ClientEvent; n: PushNotification | null }) {
     const nav = usePushNav();
@@ -267,6 +301,7 @@ function PushFormBody({ event, n }: { event: ClientEvent; n: PushNotification | 
     // Variables (Jamal, 2026-12-09): listed under Message, filled per guest on send; the preview shows the examples.
     const fields = audienceQuery?.merge_fields ?? [];
     const messageRef = useRef<HTMLTextAreaElement>(null);
+    const values = useMemo(() => eventValues(event), [event]);
     const [title, setTitle] = useState(n?.title ?? "");
     const [message, setMessage] = useState(n?.message ?? "");
     const [image, setImage] = useState<string | null>(n?.image_url ?? null);
@@ -320,6 +355,15 @@ function PushFormBody({ event, n }: { event: ClientEvent; n: PushNotification | 
                         <FormField label="Message" required>
                             <Textarea ref={messageRef} value={message} maxLength={MESSAGE_MAX} rows={3} onChange={(e) => setMessage(e.target.value)} placeholder="e.g. The wedding starts at 10:00 AM. Please arrive 15 minutes early." />
                             <Limit text={`Maximum ${MESSAGE_MAX} characters (form limit)`} count={message.length} max={MESSAGE_MAX} />
+                            {(() => {
+                                const empty = emptyUsed(`${title} ${message}`, fields, values);
+                                return empty.length > 0 && (
+                                    <p className="mt-1 rounded-md bg-amber-50 px-2.5 py-1.5 text-[12px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
+                                        {empty.join(", ")} {empty.length > 1 ? "are" : "is"} not filled in for this event, so guests would see a blank there.
+                                        Fill {empty.length > 1 ? "them" : "it"} in under Event Info, or remove {empty.length > 1 ? "those variables" : "that variable"}.
+                                    </p>
+                                );
+                            })()}
                             {fields.length > 0 && (
                                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                                     <span className="text-[12px] text-muted-foreground">Insert variable:</span>
@@ -390,7 +434,7 @@ function PushFormBody({ event, n }: { event: ClientEvent; n: PushNotification | 
                 <div className="h-fit rounded-xl border border-border bg-card p-4 lg:sticky lg:top-4">
                     <p className="mb-1 flex items-center gap-2 text-[14.5px] font-bold"><Eye className="size-4" /> Notification Preview</p>
                     <p className="mb-3 text-[12px] text-muted-foreground">See how your notification will appear on your guests&apos; phones.</p>
-                    <PhonePreview title={fillExamples(title, fields)} message={fillExamples(message, fields)} image={image} day={delivery === "later" ? day : null} time={delivery === "later" ? time : null} />
+                    <PhonePreview title={fillPreview(title, fields, values)} message={fillPreview(message, fields, values)} image={image} day={delivery === "later" ? day : null} time={delivery === "later" ? time : null} />
                 </div>
             </div>
 
