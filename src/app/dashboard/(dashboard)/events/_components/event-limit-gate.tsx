@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRef } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCalendarXmark } from "@fortawesome/free-solid-svg-icons";
 import { Button } from "@/components/ui/button";
@@ -53,14 +54,21 @@ export function useEventLimit() {
 export function EventLimitGate({ initialThemeId, bookingId }: { initialThemeId?: string; bookingId?: number }) {
     const booking = useBooking(bookingId ?? null);
     const waiting = useBookings("reserved");
+    // The booking the wizard was opened on. Creating the event turns it "used"
+    // and the booking is read again; without this the gate then swapped the
+    // wizard (about to show step 8 "Event Created") for "This booked date
+    // already has an event" (flow test 2026-12-09). Once open, it stays open.
+    const opened = useRef<NonNullable<typeof booking.data> | null>(null);
 
     if (bookingId) {
-        if (booking.isLoading) {
+        if (booking.isLoading && !opened.current) {
             return <div className="flex justify-center py-24"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
         }
         const b = booking.data;
-        if (b && b.status === "reserved") {
-            return <EventWizard initialThemeId={initialThemeId} initialStartDate={b.start_date} initialEndDate={b.end_date ?? b.start_date} booking={b} />;
+        if (b && b.status === "reserved" && opened.current?.id !== b.id) opened.current = b;
+        const w = opened.current;
+        if (w && w.id === Number(bookingId)) {
+            return <EventWizard initialThemeId={initialThemeId} initialStartDate={w.start_date} initialEndDate={w.end_date ?? w.start_date} booking={w} />;
         }
         return (
             <GateCard
