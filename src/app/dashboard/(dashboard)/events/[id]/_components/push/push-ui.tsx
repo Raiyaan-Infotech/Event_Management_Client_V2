@@ -152,13 +152,13 @@ export const todayKey = () => {
 };
 
 /**
- * A new notification's default schedule (Jamal, 2026-12-09): the next 15-minute slot at least 5 minutes
- * away — a fixed 09:00 was usually already past, so Schedule failed with "That time has already passed".
+ * A new notification's default schedule (Jamal, 2026-12-09): 2 minutes from now, to the minute — a fixed
+ * 09:00 was usually already past, so Schedule failed with "That time has already passed".
  */
 export const nextSlot = () => {
-    const d = new Date(Date.now() + 5 * 60_000);
-    const extra = (15 - (d.getMinutes() % 15)) % 15;
-    d.setMinutes(d.getMinutes() + extra, 0, 0);
+    const d = new Date(Date.now() + 2 * 60_000);
+    d.setSeconds(0, 0);
+    if (d.getTime() < Date.now() + 60_000) d.setMinutes(d.getMinutes() + 1);
     const pad = (n: number) => String(n).padStart(2, "0");
     return { day: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
 };

@@ -25,8 +25,8 @@ import {
 } from "@/hooks/use-push-notifications";
 import { Empty, PanelLoading } from "../module-ui";
 import {
-    AudiencePill, ConfirmPopup, PhonePreview, nextSlot, PinkSection, PushHeader, STATUS_PILL, TIME_SLOTS, ZONES, dayWords, instantWords,
-    scheduleWords, time12, todayKey, usePushNav, zoneShort,
+    AudiencePill, ConfirmPopup, PhonePreview, nextSlot, PinkSection, PushHeader, STATUS_PILL, ZONES, dayWords, instantWords,
+    scheduleWords, todayKey, usePushNav, zoneShort,
 } from "./push-ui";
 
 /**
@@ -442,10 +442,9 @@ function ScheduleFields({ day, setDay, time, setTime, zone, setZone, labels }: {
 }) {
     const fields = [
         <DatePickerField key="d" value={day} onChange={setDay} label={dayWords} />,
-        <Select key="t" value={time} onValueChange={setTime}>
-            <SelectTrigger className="!h-9" aria-label="Time"><SelectValue>{time12(time)}</SelectValue></SelectTrigger>
-            <SelectContent className="max-h-72">{TIME_SLOTS.map((t) => <SelectItem key={t} value={t}>{time12(t)}</SelectItem>)}</SelectContent>
-        </Select>,
+        // Any minute (Jamal, 2026-12-09: "11:06 / 11:07", not 15-minute steps).
+        <Input key="t" type="time" step={60} value={time.slice(0, 5)} aria-label="Time" className="!h-9"
+            onChange={(e) => { if (e.target.value) setTime(e.target.value); }} />,
         <Select key="z" value={zone} onValueChange={setZone}>
             <SelectTrigger className="!h-9" aria-label="Time zone"><SelectValue>{zoneShort(zone)}</SelectValue></SelectTrigger>
             <SelectContent>{ZONES.map((z) => <SelectItem key={z.value} value={z.value}>{z.short} — {z.value}</SelectItem>)}</SelectContent>
