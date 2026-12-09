@@ -30,6 +30,7 @@ export function HomeTemplatePicker({
     onChange,
     hostNames,
     menus,
+    eventAt,
 }: {
     categoryId: string;
     categoryName?: string;
@@ -40,6 +41,8 @@ export function HomeTemplatePicker({
     hostNames?: string;
     /** The event's menus (on, in order) — drawn on every preview. */
     menus?: PreviewMenu[];
+    /** Event start ("YYYY-MM-DD" or "YYYY-MM-DDTHH:MM") for the live countdown. */
+    eventAt?: string;
 }) {
     const { data, isLoading, isError } = useHomeScreenTemplates(categoryId);
     const templates = useMemo(() => data?.templates ?? [], [data]);
@@ -146,6 +149,7 @@ export function HomeTemplatePicker({
                                                 previewing={previewed?.id === t.id}
                                                 hostNames={hostNames}
                                                 menus={menus}
+                                                eventAt={eventAt}
                                                 onPreview={() => setPreviewId(t.id)}
                                                 onSelect={() => {
                                                     onChange(String(t.id));
@@ -177,6 +181,7 @@ export function HomeTemplatePicker({
                                         colors={previewed.colors}
                                         title={hostNames || undefined}
                                         menus={menus}
+                                        eventAt={eventAt}
                                     />
                                 </div>
                                 <p className="mt-3 break-words text-center text-[12.5px] font-semibold text-foreground">
@@ -222,6 +227,7 @@ function TemplateCard({
     previewing,
     hostNames,
     menus,
+    eventAt,
     onPreview,
     onSelect,
 }: {
@@ -230,6 +236,7 @@ function TemplateCard({
     previewing: boolean;
     hostNames?: string;
     menus?: PreviewMenu[];
+    eventAt?: string;
     onPreview: () => void;
     onSelect: () => void;
 }) {
@@ -262,6 +269,7 @@ function TemplateCard({
                     colors={template.colors}
                     title={hostNames || undefined}
                     menus={menus}
+                    eventAt={eventAt}
                     size="sm"
                 />
             </button>

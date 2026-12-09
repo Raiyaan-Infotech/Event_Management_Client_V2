@@ -1546,6 +1546,7 @@ export function EventWizard({
                                         categoryName={selectedCategory?.name}
                                         value={form.home_screen_template_id}
                                         onChange={(id) => setField("home_screen_template_id", id)}
+                                        eventAt={form.start_date ? `${form.start_date}${form.start_time ? `T${String(form.start_time).slice(0, 5)}` : ''}` : undefined}
                                         hostNames={
                                             form.host_one.trim() && form.host_two.trim()
                                                 ? `${form.host_one.trim()} & ${form.host_two.trim()}`
