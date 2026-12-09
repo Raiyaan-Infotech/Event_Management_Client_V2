@@ -119,12 +119,22 @@ export function EventSidebar({ eventId }: { eventId: number }) {
                             <SidebarMenuItem key={t.value}>
                                 {/* Media (was Gallery) is a parent only — no page of its own; its children navigate
                                     (Jamal, 2026-11-07). Collapsed sidebar: the icon opens the Gallery view. */}
+                                {/* Push Notifications (Jamal, 2026-12-09): the label opens Notifications and keeps the
+                                    child list open; only the chevron closes it. One line (truncated) so the highlight
+                                    never comes out shorter than a wrapped label. */}
                                 {t.value === "push" && !collapsed ? (
-                                    <SidebarMenuButton isActive={on} tooltip={t.label} aria-expanded={pushOpen} onClick={() => setPushToggled(!pushOpen)}
-                                        className={cn("h-9 gap-3 text-[13.5px]", on && "font-semibold text-primary hover:text-primary")}>
-                                        <Icon className="size-[18px]" /> <span className="flex-1">{t.label}</span>
-                                        <ChevronDown className={cn("size-4 transition-transform", pushOpen && "rotate-180")} />
-                                    </SidebarMenuButton>
+                                    <>
+                                        <SidebarMenuButton asChild isActive={on} tooltip={t.label}
+                                            className={cn("h-9 gap-3 text-[13.5px]", on && "bg-primary/10 font-semibold text-primary hover:bg-primary/10 hover:text-primary")}>
+                                            <Link href={`${base}?tab=push`} scroll={false} title={t.label} onClick={() => setPushToggled(true)}>
+                                                <Icon className="size-[18px]" /> <span>{t.label}</span>
+                                            </Link>
+                                        </SidebarMenuButton>
+                                        <SidebarMenuAction aria-label={pushOpen ? "Hide push notification menu" : "Show push notification menu"}
+                                            aria-expanded={pushOpen} onClick={() => setPushToggled(!pushOpen)}>
+                                            <ChevronDown className={cn("size-4 transition-transform", pushOpen && "rotate-180")} />
+                                        </SidebarMenuAction>
+                                    </>
                                 ) : t.value === "gallery" && !collapsed ? (
                                     <SidebarMenuButton isActive={on} tooltip={t.label} aria-expanded={galleryOpen} onClick={() => setGalleryToggled(!galleryOpen)}
                                         className={cn("h-9 gap-3 text-[13.5px]", on && "font-semibold text-primary hover:text-primary")}>
