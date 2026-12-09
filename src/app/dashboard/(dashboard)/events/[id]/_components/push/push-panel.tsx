@@ -25,7 +25,7 @@ import {
 } from "@/hooks/use-push-notifications";
 import { Empty, PanelLoading } from "../module-ui";
 import {
-    AudiencePill, ConfirmPopup, PhonePreview, PinkSection, PushHeader, STATUS_PILL, TIME_SLOTS, ZONES, dayWords, instantWords,
+    AudiencePill, ConfirmPopup, PhonePreview, nextSlot, PinkSection, PushHeader, STATUS_PILL, TIME_SLOTS, ZONES, dayWords, instantWords,
     scheduleWords, time12, todayKey, usePushNav, zoneShort,
 } from "./push-ui";
 
@@ -274,8 +274,9 @@ function PushFormBody({ event, n }: { event: ClientEvent; n: PushNotification | 
     const [audience, setAudience] = useState<"all" | "audience">(n?.audience === "audience" ? "audience" : "all");
     const [audienceId, setAudienceId] = useState<number | null>(n?.audience_id ?? null);
     const [delivery, setDelivery] = useState<"now" | "later">(n?.status === "scheduled" || !n ? "later" : "now");
-    const [day, setDay] = useState(n?.scheduled_date ?? todayKey());
-    const [time, setTime] = useState(n?.scheduled_time ?? "09:00");
+    const [slot] = useState(nextSlot);
+    const [day, setDay] = useState(n?.scheduled_date ?? slot.day);
+    const [time, setTime] = useState(n?.scheduled_time ?? slot.time);
     const [zone, setZone] = useState<string>(n?.timezone && ZONES.some((z) => z.value === n.timezone) ? n.timezone : ZONES[0].value);
     const [testing, setTesting] = useState(false);
     const [tried, setTried] = useState(false);

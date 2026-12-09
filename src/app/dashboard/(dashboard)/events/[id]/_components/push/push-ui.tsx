@@ -151,6 +151,18 @@ export const todayKey = () => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
+/**
+ * A new notification's default schedule (Jamal, 2026-12-09): the next 15-minute slot at least 5 minutes
+ * away — a fixed 09:00 was usually already past, so Schedule failed with "That time has already passed".
+ */
+export const nextSlot = () => {
+    const d = new Date(Date.now() + 5 * 60_000);
+    const extra = (15 - (d.getMinutes() % 15)) % 15;
+    d.setMinutes(d.getMinutes() + extra, 0, 0);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return { day: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}` };
+};
+
 /* ── Pills ──────────────────────────────────────────────────────────────── */
 
 export const STATUS_PILL: Record<PushStatus, { label: string; tone: Tone }> = {
