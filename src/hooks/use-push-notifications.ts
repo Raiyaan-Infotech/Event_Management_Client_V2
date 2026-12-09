@@ -172,20 +172,22 @@ export function useDeletePush(eventId: number, onDone?: () => void) {
 }
 
 export interface TestDevice { id: number; platform: string; device_name: string | null; last_seen_at: string | null }
+/** A guest of the event who joined the app — Send Test can reach them (filled with their details). */
+export interface TestGuest { participant_id: number; name: string; relationship: string | null; is_me: boolean; devices: number; last_seen_at: string | null }
 
 export function useTestDevices(eventId: number, enabled: boolean) {
     return useQuery({
         queryKey: [...KEY, eventId, 'devices'],
         enabled,
-        queryFn: () => api.get<{ devices: TestDevice[] }>(`/client/events/${eventId}/notifications/test-devices`),
+        queryFn: () => api.get<{ devices: TestDevice[]; guests: TestGuest[] }>(`/client/events/${eventId}/notifications/test-devices`),
     });
 }
 
 export function useSendPushTest(eventId: number, onDone?: () => void) {
     return useMutation({
-        mutationFn: (data: { title: string; message: string; image_url: string | null; device_id: number | null }) =>
-            api.post<{ devices: number; delivered: number }>(`/client/events/${eventId}/notifications/test`, data),
-        onSuccess: () => { toast.success('Test notification sent to your device'); onDone?.(); },
+        mutationFn: (data: { title: string; message: string; image_url: string | null; device_id: number | null; participant_id: number | null }) =>
+            api.post<{ devices: number; delivered: number; recipient: string | null }>(`/client/events/${eventId}/notifications/test`, data),
+        onSuccess: (r) => { toast.success(r?.recipient ? `Test notification sent to ${r.recipient}` : 'Test notification sent'); onDone?.(); },
         onError: (e) => toast.error(msg(e, 'Could not send the test')),
     });
 }

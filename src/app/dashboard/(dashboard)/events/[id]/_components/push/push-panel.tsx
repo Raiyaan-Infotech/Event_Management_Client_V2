@@ -511,10 +511,19 @@ function UploadDialog({ eventId, current, onClose, onUse }: { eventId: number; c
 /* ── Send Test ──────────────────────────────────────────────────────────── */
 
 function TestDialog({ event, title, message, image, onClose }: { event: ClientEvent; title: string; message: string; image: string | null; onClose: () => void }) {
-    const devices = useTestDevices(event.id, true);
-    const [device, setDevice] = useState("all");
+    /*
+      Who can get a test (Jamal, 2026-12-09): the app is for GUESTS, so an organizer on the web usually
+      has no device of their own. Pick one of this event's guests who joined the app (yourself added as
+      a guest, family …) — the test is filled with that guest's details — or your own app devices.
+    */
+    const q = useTestDevices(event.id, true);
+    const guests = q.data?.guests ?? [];
+    const mine = q.data?.devices ?? [];
+    const first = guests.find((g) => g.is_me) ?? guests[0];
+    const [pick, setPick] = useState<string>("");
+    const chosen = pick || (first ? `g${first.participant_id}` : mine.length ? "me" : "");
     const send = useSendPushTest(event.id, onClose);
-    const list = devices.data?.devices ?? [];
+    const none = !q.isLoading && !guests.length && !mine.length;
     return (
         <Dialog open onOpenChange={(o) => !o && !send.isPending && onClose()}>
             <DialogContent className="max-w-lg">
@@ -524,22 +533,37 @@ function TestDialog({ event, title, message, image, onClose }: { event: ClientEv
                 <FormField label="Notification Name">
                     <Input value={title} readOnly className="bg-muted/40" />
                 </FormField>
-                <FormField label="Test Recipient">
-                    <Select value={device} onValueChange={setDevice} disabled={!list.length}>
+                <FormField label="Send the test to">
+                    <Select value={chosen} onValueChange={setPick} disabled={none || q.isLoading}>
                         <SelectTrigger className="!h-10" aria-label="Test recipient">
-                            <span className="flex items-center gap-2"><Smartphone className="size-4" /> <SelectValue placeholder={devices.isLoading ? "Loading devices…" : "No registered device"} /></span>
+                            <span className="flex items-center gap-2"><Smartphone className="size-4" />
+                                <SelectValue placeholder={q.isLoading ? "Loading…" : "Nobody has the app yet"} /></span>
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="all">My registered device{list.length > 1 ? `s (${list.length})` : ""}</SelectItem>
-                            {list.length > 1 && list.map((d) => <SelectItem key={d.id} value={String(d.id)}>{d.device_name || d.platform} · last seen {instantWords(d.last_seen_at)}</SelectItem>)}
+                            {guests.map((g) => (
+                                <SelectItem key={g.participant_id} value={`g${g.participant_id}`}>
+                                    {g.name}{g.is_me ? " (you)" : g.relationship ? ` · ${g.relationship}` : ""}
+                                </SelectItem>
+                            ))}
+                            {mine.length > 0 && !guests.some((g) => g.is_me) && <SelectItem value="me">My own app ({mine.length} device{mine.length > 1 ? "s" : ""})</SelectItem>}
                         </SelectContent>
                     </Select>
                 </FormField>
-                <p className="flex items-center gap-2 rounded-lg bg-primary/8 px-3 py-2.5 text-[12.5px]"><Info className="size-4 text-violet-600" />
-                    {list.length || devices.isLoading ? "Only the selected test device will receive this notification." : "No device is registered. Sign in to the EventInvit app on your phone with this account first."}</p>
+                <div className="flex gap-2 rounded-lg bg-primary/8 px-3 py-2.5 text-[12.5px]"><Info className="mt-0.5 size-4 shrink-0 text-violet-600" />
+                    {none ? (
+                        <span>Nobody on this event has the EventInvit app yet, so a test cannot be delivered. To try it on your own phone:
+                            add yourself under <b>Guests</b>, install the EventInvit app, and join this event (scan the event QR). Then send the test to yourself.</span>
+                    ) : (
+                        <span>Only the person you choose gets this test — nothing is saved and no other guest is notified. Variables are filled with that guest&apos;s details.
+                            Only guests who have joined the app are listed.</span>
+                    )}
+                </div>
                 <div className="flex justify-end gap-3">
                     <Button variant="outline" disabled={send.isPending} onClick={onClose}>Cancel</Button>
-                    <Button disabled={send.isPending || !list.length} onClick={() => send.mutate({ title, message, image_url: image, device_id: device === "all" ? null : Number(device) })}>
+                    <Button disabled={send.isPending || !chosen} onClick={() => send.mutate({
+                        title, message, image_url: image, device_id: null,
+                        participant_id: chosen.startsWith("g") ? Number(chosen.slice(1)) : null,
+                    })}>
                         {send.isPending && <Loader2 className="size-4 animate-spin" />} Send Test
                     </Button>
                 </div>
