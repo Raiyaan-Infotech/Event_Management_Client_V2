@@ -42,6 +42,9 @@ export interface PushNotification {
     created_at: string;
 }
 
+/** A variable the message can carry ({{guest_name}} …), filled per guest on send. */
+export interface PushMergeField { token: string; label: string; example: string }
+
 export interface PushAudience {
     id: number;
     event_id: number;
@@ -198,7 +201,7 @@ export const uploadPushImage = (eventId: number, file: File) => {
 export function usePushAudiences(eventId: number) {
     return useQuery({
         queryKey: [...AKEY, eventId],
-        queryFn: () => api.get<{ audiences: PushAudience[] }>(`/client/events/${eventId}/push-audiences`),
+        queryFn: () => api.get<{ audiences: PushAudience[]; merge_fields?: PushMergeField[] }>(`/client/events/${eventId}/push-audiences`),
     });
 }
 

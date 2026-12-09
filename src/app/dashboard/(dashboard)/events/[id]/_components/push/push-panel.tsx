@@ -255,10 +255,18 @@ function PushForm({ event, id }: { event: ClientEvent; id: number | null }) {
     return <PushFormBody key={id ?? "new"} event={event} n={existing.data?.notification ?? null} />;
 }
 
+/** Preview only: {{token}} / {token} -> the field's example; unknown ones stay as typed (as on send). */
+const fillExamples = (text: string, fields: { token: string; example: string }[]) =>
+    text.replace(/\{\{?\s*([a-z_]+)\s*\}?\}/gi, (whole, t: string) => fields.find((f) => f.token === t.toLowerCase())?.example ?? whole);
+
 function PushFormBody({ event, n }: { event: ClientEvent; n: PushNotification | null }) {
     const nav = usePushNav();
     const editing = !!n;
-    const audiences = (usePushAudiences(event.id).data?.audiences ?? []).filter((a) => !a.is_default);
+    const audienceQuery = usePushAudiences(event.id).data;
+    const audiences = (audienceQuery?.audiences ?? []).filter((a) => !a.is_default);
+    // Variables (Jamal, 2026-12-09): listed under Message, filled per guest on send; the preview shows the examples.
+    const fields = audienceQuery?.merge_fields ?? [];
+    const messageRef = useRef<HTMLTextAreaElement>(null);
     const [title, setTitle] = useState(n?.title ?? "");
     const [message, setMessage] = useState(n?.message ?? "");
     const [image, setImage] = useState<string | null>(n?.image_url ?? null);
@@ -309,8 +317,28 @@ function PushFormBody({ event, n }: { event: ClientEvent; n: PushNotification | 
                             <Limit text={`Maximum ${TITLE_MAX} characters (form limit)`} count={title.length} max={TITLE_MAX} />
                         </FormField>
                         <FormField label="Message" required>
-                            <Textarea value={message} maxLength={MESSAGE_MAX} rows={3} onChange={(e) => setMessage(e.target.value)} placeholder="e.g. The wedding starts at 10:00 AM. Please arrive 15 minutes early." />
+                            <Textarea ref={messageRef} value={message} maxLength={MESSAGE_MAX} rows={3} onChange={(e) => setMessage(e.target.value)} placeholder="e.g. The wedding starts at 10:00 AM. Please arrive 15 minutes early." />
                             <Limit text={`Maximum ${MESSAGE_MAX} characters (form limit)`} count={message.length} max={MESSAGE_MAX} />
+                            {fields.length > 0 && (
+                                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                    <span className="text-[12px] text-muted-foreground">Insert variable:</span>
+                                    {fields.map((f) => (
+                                        <button key={f.token} type="button" title={`{{${f.token}}} — e.g. ${f.example}`}
+                                            onClick={() => {
+                                                const tag = `{{${f.token}}}`;
+                                                const el = messageRef.current;
+                                                const at = el ? el.selectionStart : message.length;
+                                                const end = el ? el.selectionEnd : message.length;
+                                                const next = (message.slice(0, at) + tag + message.slice(end)).slice(0, MESSAGE_MAX);
+                                                setMessage(next);
+                                                requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(at + tag.length, at + tag.length); });
+                                            }}
+                                            className="rounded-full border border-primary/30 bg-primary/5 px-2.5 py-0.5 text-[12px] font-medium text-primary hover:bg-primary/10">
+                                            {f.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
                         </FormField>
                         <FormField label="Notification Image" hint=" (Optional)">
                             <div className="flex flex-wrap items-center gap-3">
@@ -361,7 +389,7 @@ function PushFormBody({ event, n }: { event: ClientEvent; n: PushNotification | 
                 <div className="h-fit rounded-xl border border-border bg-card p-4 lg:sticky lg:top-4">
                     <p className="mb-1 flex items-center gap-2 text-[14.5px] font-bold"><Eye className="size-4" /> Notification Preview</p>
                     <p className="mb-3 text-[12px] text-muted-foreground">See how your notification will appear on your guests&apos; phones.</p>
-                    <PhonePreview title={title} message={message} image={image} day={delivery === "later" ? day : null} time={delivery === "later" ? time : null} />
+                    <PhonePreview title={fillExamples(title, fields)} message={fillExamples(message, fields)} image={image} day={delivery === "later" ? day : null} time={delivery === "later" ? time : null} />
                 </div>
             </div>
 
