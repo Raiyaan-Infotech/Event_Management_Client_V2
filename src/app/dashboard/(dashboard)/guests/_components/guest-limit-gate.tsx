@@ -13,8 +13,8 @@ import { useEventHref } from "@/lib/event-workspace";
  * Stops Add Guest / Import Guests opening at all once the account is at its
  * plan's guest limit — the guest twin of EventLimitGate.
  *
- * The limit is ONE TOTAL for the account, not a number per event: guests are a
- * general list, so the answer does not depend on which event is picked.
+ * PER EVENT (2026-12-09): with `?event=` in the address, the limit is that
+ * event's plan and only that event's guests count (each event has its own plan).
  *
  * Numbers come from `/client/guests/capacity`, counted server-side exactly as
  * clientGuest.createGuest counts them. Removing a guest gives its place back.
@@ -24,7 +24,8 @@ import { useEventHref } from "@/lib/event-workspace";
  */
 export function GuestLimitGate({ children }: { children: ReactNode }) {
     const wsHref = useEventHref();
-    const capacity = useGuestCapacity();
+    const eventId = typeof window === "undefined" ? null : Number(new URLSearchParams(window.location.search).get("event")) || null;
+    const capacity = useGuestCapacity(eventId);
 
     const limit = capacity.data?.limit ?? null;
     const used = capacity.data?.used ?? null;

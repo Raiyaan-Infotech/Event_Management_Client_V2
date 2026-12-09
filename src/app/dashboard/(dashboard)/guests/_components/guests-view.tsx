@@ -59,7 +59,7 @@ export function GuestsView({ eventId }: { eventId: number }) {
     const stats = useGuestStats(eventId);
     const groups = useGuestGroups({ limit: 100 }).data?.data ?? [];
     const exportGuests = useExportGuests();
-    const capacity = useGuestCapacity();
+    const capacity = useGuestCapacity(eventId);
     const full = !!capacity.data?.full;
 
     const rows = guests.data?.data ?? [];

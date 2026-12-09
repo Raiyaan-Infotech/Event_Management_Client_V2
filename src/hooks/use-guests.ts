@@ -381,10 +381,11 @@ export interface GuestCapacity {
  * Account-wide guest count against the plan limit, counted exactly as the server's
  * create counts it. Under KEY, so adding or deleting a guest refreshes it.
  */
-export function useGuestCapacity() {
+/** With an event: that event's guests against that event's plan (per-event plans, 2026-12-09). */
+export function useGuestCapacity(eventId?: number | null) {
     return useQuery({
-        queryKey: [...KEY, 'capacity'],
-        queryFn: () => api.get<GuestCapacity>(`${ENDPOINT}/capacity`),
+        queryKey: [...KEY, 'capacity', eventId ?? null],
+        queryFn: () => api.get<GuestCapacity>(`${ENDPOINT}/capacity${eventId ? `?event_id=${eventId}` : ''}`),
         retry: false,
     });
 }

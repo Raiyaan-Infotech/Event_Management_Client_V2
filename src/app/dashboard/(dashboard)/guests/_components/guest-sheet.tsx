@@ -28,7 +28,7 @@ export function GuestSheet({ eventId, guest, defaultGroup, onClose }: {
 }) {
     const isEdit = !!guest;
     const groups = useAllGuestGroups();
-    const capacity = useGuestCapacity();
+    const capacity = useGuestCapacity(eventId);
     const [name, setName] = useState(guest ? [guest.first_name, guest.last_name].filter(Boolean).join(" ") || guest.name : "");
     const [dial, setDial] = useState(guest?.dial_code || "+91");
     const [mobile, setMobile] = useState(guest?.mobile ?? "");

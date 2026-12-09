@@ -129,7 +129,7 @@ export function GuestForm({ guestId }: { guestId?: number }) {
       nothing, so it is never blocked. When the account is full, GuestLimitGate
       stops this form opening at all.
     */
-    const capacity = useGuestCapacity();
+    const capacity = useGuestCapacity(eventParam());
     const guestLimit = capacity.data?.limit ?? null;
     const guestLimitReached = !isEdit && !!capacity.data?.full;
 
