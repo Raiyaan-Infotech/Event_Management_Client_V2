@@ -1575,6 +1575,7 @@ export function EventWizard({
                                     onChange={(id) => setField("home_screen_template_id", id)}
                                     keepId={existing.data?.home_screen_template_id ? String(existing.data.home_screen_template_id) : undefined}
                                     error={!!errors.home_screen_template_id}
+                                    nextLabel="Save"
                                 />
                             ) : (
                                 <Skeleton className="h-[240px] rounded-xl" />

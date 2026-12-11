@@ -52,6 +52,7 @@ export function HomeTemplatePicker({
     onChange,
     keepId,
     error,
+    nextLabel = "Next",
 }: {
     categoryId: string;
     categoryName?: string;
@@ -62,6 +63,8 @@ export function HomeTemplatePicker({
     keepId?: string;
     /** The wizard's "please pick a theme" flag. */
     error?: boolean;
+    /** The button the success line points to: Next in Create Event, Save in Edit Event. */
+    nextLabel?: string;
 }) {
     const { data, isLoading, isError } = useHomeScreenTemplates(categoryId);
     const themes = useMemo(() => data?.templates ?? [], [data]);
@@ -158,7 +161,7 @@ export function HomeTemplatePicker({
                             )}
                         >
                             <FontAwesomeIcon icon={selected ? faCircleCheck : faCircleInfo} className={cn('!size-[16px]', !selected && !error && 'text-primary')} />
-                            {selected ? <span>Theme selected successfully. Click <b>Next</b> to continue.</span> : <span>Please select a theme to continue.</span>}
+                            {selected ? <span>Theme selected successfully. Click <b>{nextLabel}</b> to continue.</span> : <span>Please select a theme to continue.</span>}
                         </div>
                     </div>
 
