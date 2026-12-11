@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api-client';
 
 /**
- * Mobile app home screen designs for the Create Event wizard (Step 1).
+ * Mobile app home screen THEMES for the Create Event wizard (Step 1).
+ * Only active themes the admin shows to organizers come back.
  *
  * Backend: GET /client/home-screen-templates?event_category_id=
  * (homeScreenTemplate.service.listForClient). Only ACTIVE templates come back.
@@ -24,7 +25,11 @@ export interface HomeTemplateStyle {
 
 export interface HomeScreenTemplate {
     id: number;
+    /** Theme ID, e.g. "THM-001" (admin Mobile App → Home Screen Themes). */
+    theme_code: string | null;
     name: string;
+    is_default?: number;
+    created_at?: string;
     description: string | null;
     event_category_id: number | null;
     home_screen_category_id: number | null;

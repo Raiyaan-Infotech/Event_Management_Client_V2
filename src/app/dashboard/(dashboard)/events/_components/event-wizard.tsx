@@ -1030,6 +1030,10 @@ export function EventWizard({
         const need = (s: number) => (sectionPages ? step === s : target > s);
         if (need(S_TYPE)) {
             if (!form.category_id) next.category_id = true;
+            // A theme is required whenever the category has themes to pick from.
+            if (form.category_id && !form.home_screen_template_id && (homeTemplates.data?.templates.length ?? 0) > 0) {
+                next.home_screen_template_id = true;
+            }
         }
         if (need(S_BASIC)) {
             if (!form.name.trim()) next.name = true;
@@ -1536,22 +1540,16 @@ export function EventWizard({
                                     {errors.category_id && !form.category_id && <p className="mt-1.5 text-[12px] text-destructive">Please choose a category.</p>}
                                 </div>
 
-                                {/* Mobile app home design — templates from the admin's
-                                    Home Screen Templates; style chips from the Template
-                                    Categories master table. Optional: choosable later. */}
+                                {/* Select Event Theme — the admin's Mobile App → Home Screen
+                                    Themes for this category. Required when the category has any. */}
                                 {form.category_id && (
                                     <HomeTemplatePicker
-                                        menus={previewMenus}
                                         categoryId={form.category_id}
                                         categoryName={selectedCategory?.name}
                                         value={form.home_screen_template_id}
                                         onChange={(id) => setField("home_screen_template_id", id)}
-                                        eventAt={form.start_date ? `${form.start_date}${form.start_time ? `T${String(form.start_time).slice(0, 5)}` : ''}` : undefined}
-                                        hostNames={
-                                            form.host_one.trim() && form.host_two.trim()
-                                                ? `${form.host_one.trim()} & ${form.host_two.trim()}`
-                                                : undefined
-                                        }
+                                        keepId={existing.data?.home_screen_template_id ? String(existing.data.home_screen_template_id) : undefined}
+                                        error={!!errors.home_screen_template_id}
                                     />
                                 )}
                             </div>
