@@ -6,7 +6,7 @@ import { EditEventHub } from "../_components/edit-event-hub";
  *
  *   (no section)        the Edit Event hub, as in the mobile app
  *   ?section=<key>      one section (basic, date, venue, menus, organizer,
- *                       invitation) with Cancel / Save
+ *                       invitation, theme) with Cancel / Save
  *   ?section=all        the full Create Event steps — how a draft is finished
  *
  * In Next 16 `params` and `searchParams` are Promises and must be awaited.
@@ -14,7 +14,7 @@ import { EditEventHub } from "../_components/edit-event-hub";
 
 // Kept here, not imported: the wizard is a client module, and a server page
 // cannot read a plain value exported from one. Must match SECTION_PAGES there.
-const SECTIONS: EditSectionKey[] = ["splash", "basic", "date", "venue", "menus", "organizer", "invitation"];
+const SECTIONS: EditSectionKey[] = ["splash", "basic", "date", "venue", "menus", "organizer", "invitation", "theme"];
 export default async function EditEventPage({
     params,
     searchParams,

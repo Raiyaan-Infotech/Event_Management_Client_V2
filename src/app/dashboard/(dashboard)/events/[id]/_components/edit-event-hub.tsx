@@ -19,6 +19,7 @@ import {
     faChevronRight,
     faCircleInfo,
     faEnvelopeOpenText,
+    faPalette,
     faGear,
     faHeart,
     faImages,
@@ -67,6 +68,7 @@ export function EditEventHub({ eventId }: { eventId: number }) {
     const rows: Row[] = [
         { icon: faMobileScreenButton, title: "Splash Screen", description: "Change the app splash screen", href: section("splash") },
         { icon: faEnvelopeOpenText, title: "Invitation Card", description: "Choose template, card settings and colour", href: section("invitation") },
+        { icon: faPalette, title: "Home Screen Theme", description: "Choose the event home page design in the mobile app", href: section("theme") },
         { icon: faCircleInfo, title: "Basic Details", description: "Update title, hosts and photo", href: section("basic") },
         { icon: faQrcode, title: "Event QR", description: "Show the event QR code for guests to scan", onClick: () => setQrOpen(true) },
         { icon: faCalendarDays, title: "Date & Time", description: "Edit event date and time", href: section("date") },

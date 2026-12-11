@@ -150,6 +150,9 @@ const S_CUSTOM_IMG = 13;    // Your Image — custom templates only
 const S_CARD_SETTINGS = 14; // Card Settings — opened from the Preview, as in the app
 /** The Splash Screen page — not a Create Event step; reachable only as its own section (event sidebar / Edit Event). */
 const S_SPLASH = 15;
+// Edit Event → Home Screen Theme: the theme picker on its own (in Create Event
+// it sits under the category on step 1).
+const S_THEME = 16;
 
 /** The invitation pages' own titles (shown under the section title). */
 const PAGE_TITLES: Record<number, string> = {
@@ -164,7 +167,7 @@ const PAGE_TITLES: Record<number, string> = {
  * Edit Event sections, as in the mobile app's Edit Event hub: each opens on its
  * own with Cancel / Save, and the save is the same full update.
  */
-export type EditSectionKey = "splash" | "basic" | "date" | "venue" | "menus" | "organizer" | "invitation";
+export type EditSectionKey = "splash" | "basic" | "date" | "venue" | "menus" | "organizer" | "invitation" | "theme";
 
 const SECTION_PAGES: Record<EditSectionKey, { title: string; subtitle: string; pages: number[] }> = {
     splash: { title: "Splash Screen", subtitle: "The screen guests see while the event opens in the mobile app.", pages: [S_SPLASH] },
@@ -174,6 +177,7 @@ const SECTION_PAGES: Record<EditSectionKey, { title: string; subtitle: string; p
     menus: { title: "Event App Menu", subtitle: "Manage app menus and features.", pages: [S_MENUS] },
     organizer: { title: "Organizer Details", subtitle: "Hosted by, contact and footer note.", pages: [S_ORGANIZER] },
     invitation: { title: "Invitation Card", subtitle: "Choose template, card settings and colour.", pages: [S_DESIGN, S_TEMPLATES, S_CUSTOM_IMG, S_PREVIEW] },
+    theme: { title: "Home Screen Theme", subtitle: "The event home page design guests see in the mobile app.", pages: [S_THEME] },
 };
 
 export const EDIT_SECTION_KEYS = Object.keys(SECTION_PAGES) as EditSectionKey[];
@@ -1035,6 +1039,12 @@ export function EventWizard({
                 next.home_screen_template_id = true;
             }
         }
+        // Edit Event → Home Screen Theme: the same rule, on its own page.
+        if (sectionPages && step === S_THEME) {
+            if (form.category_id && !form.home_screen_template_id && (homeTemplates.data?.templates.length ?? 0) > 0) {
+                next.home_screen_template_id = true;
+            }
+        }
         if (need(S_BASIC)) {
             if (!form.name.trim()) next.name = true;
             if (!form.tagline.trim()) next.tagline = true;
@@ -1553,6 +1563,22 @@ export function EventWizard({
                                     />
                                 )}
                             </div>
+                        )}
+
+                        {/* ── Edit Event → Home Screen Theme ─────────────────── */}
+                        {step === S_THEME && (
+                            form.category_id ? (
+                                <HomeTemplatePicker
+                                    categoryId={form.category_id}
+                                    categoryName={selectedCategory?.name}
+                                    value={form.home_screen_template_id}
+                                    onChange={(id) => setField("home_screen_template_id", id)}
+                                    keepId={existing.data?.home_screen_template_id ? String(existing.data.home_screen_template_id) : undefined}
+                                    error={!!errors.home_screen_template_id}
+                                />
+                            ) : (
+                                <Skeleton className="h-[240px] rounded-xl" />
+                            )
                         )}
 
                         {/* ── Step 2 ─────────────────────────────────────────── */}
