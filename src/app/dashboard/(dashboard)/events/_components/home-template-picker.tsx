@@ -19,6 +19,11 @@
  * dropdown and arrows — only as many days as the event has (a 3-day event: Days 1–3).
  * Multi Screen is off for a one-day event; a Multi Day theme with fewer day designs
  * than the event has days cannot be picked (the server refuses it too).
+ *
+ * 7-day themes (Jamal, 2026-12-12): every Multi Day theme has 7 day designs and an event
+ * runs 1–7 days. A shorter event picks WHICH designs it uses, one per event day, under
+ * "Choose Your Day Designs" — a 3-day event can take designs 2, 5 and 7. Saved on the
+ * event as `home_day_order` ([2, 5, 7]); the app shows design 2 on Day 1, and so on.
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -78,6 +83,8 @@ export function HomeTemplatePicker({
     nextLabel = "Next",
     startDate,
     endDate,
+    dayOrder,
+    onDayOrderChange,
 }: {
     categoryId: string;
     categoryName?: string;
@@ -93,6 +100,9 @@ export function HomeTemplatePicker({
     /** The event's dates (YYYY-MM-DD): how many days it runs decides Single / Multi. */
     startDate?: string;
     endDate?: string;
+    /** Multi Day: the design day (1–7) each event day uses, in order; null = 1, 2, 3… */
+    dayOrder?: number[] | null;
+    onDayOrderChange?: (order: number[] | null) => void;
 }) {
     const { data, isLoading, isError } = useHomeScreenTemplates(categoryId);
     const allThemes = useMemo(() => data?.templates ?? [], [data]);
@@ -132,12 +142,26 @@ export function HomeTemplatePicker({
         if (!allThemes.some((t) => String(t.id) === value)) onChange('');
     }, [data, allThemes, value, keepId, onChange]);
 
+    // Multi Day: keep one distinct design per event day. A missing or stale pick (the
+    // theme or the dates changed) goes back to designs 1, 2, 3…; a Single theme has none.
+    const selectedTheme = allThemes.find((t) => String(t.id) === value) ?? null;
+    const designCount = selectedTheme?.screen_type === 'multi' ? (selectedTheme.day_images?.length ?? 0) : 0;
+    const order = useMemo(() => validOrder(dayOrder, days, designCount), [dayOrder, days, designCount]);
+    useEffect(() => {
+        if (!onDayOrderChange || !data) return;
+        if (!order) {
+            if (dayOrder != null) onDayOrderChange(null);
+        } else if (!sameList(order, dayOrder)) {
+            onDayOrderChange(order);
+        }
+    }, [order, dayOrder, onDayOrderChange, data]);
+
     const q = search.trim().toLowerCase();
     const shown = sortThemes(
         themes.filter((t) => !q || t.name.toLowerCase().includes(q) || String(t.theme_code ?? '').toLowerCase().includes(q)),
         sort,
     );
-    const selected = allThemes.find((t) => String(t.id) === value) ?? null;
+    const selected = selectedTheme;
     const previewed = allThemes.find((t) => t.id === previewId) ?? null;
     const label = categoryName || 'Event';
     const hasMulti = allThemes.some((t) => t.screen_type === 'multi');
@@ -151,7 +175,7 @@ export function HomeTemplatePicker({
                 {([
                     ['single', 'Single Screen', 'One home screen for the entire event.'],
                     ['multi', 'Multi Screen', multiAllowed
-                        ? `Separate home screens for each event date (swipe to view). Your event has ${days} days.`
+                        ? `A different home screen for each event date, changing automatically. Your event has ${days} days.`
                         : 'Separate home screens for each event date. Your event is on one day, so this is not available.'],
                 ] as const).map(([v, title, hint]) => {
                     const on = type === v;
@@ -249,6 +273,15 @@ export function HomeTemplatePicker({
                             </div>
                         )}
 
+                        {selected && order ? (
+                            <DayDesignPicker
+                                theme={selected}
+                                order={order}
+                                startDate={startDate}
+                                onChange={(next) => onDayOrderChange?.(next)}
+                            />
+                        ) : null}
+
                         <div
                             className={cn(
                                 'mt-4 flex items-center gap-2.5 rounded-lg px-4 py-3 text-[13px]',
@@ -263,7 +296,7 @@ export function HomeTemplatePicker({
                     {/* Phone preview of the selected theme (Multi: one screen per event day). */}
                     <aside className="min-w-0 self-start rounded-xl border border-border bg-muted/40 p-4 xl:sticky xl:top-4">
                         {selected ? (
-                            <ThemeDays key={selected.id} theme={selected} days={days} startDate={startDate} width={210} />
+                            <ThemeDays key={selected.id} theme={selected} days={days} startDate={startDate} order={order ?? undefined} width={210} />
                         ) : (
                             <div className="flex flex-col items-center gap-3 py-4 text-center">
                                 <PhoneShot src={null} width={150} />
@@ -324,29 +357,36 @@ function ActivePill() {
 }
 
 /**
- * The theme in a phone. Multi Day: the date dropdown ("18 Nov 2026 (Day 1 of 3)")
- * above, arrows and dots below — only the event's own days, at most the theme's.
+ * The theme in a phone. Multi Day with `order` (the selected theme): the event's days,
+ * each showing the design picked for it — the date dropdown ("18 Nov 2026 (Day 1 of 3)
+ * · Design 5") above, arrows and dots below. Without `order` (the preview popup): all
+ * of the theme's day designs, "Design 1 of 7".
  */
-function ThemeDays({ theme, days, startDate, width }: {
+function ThemeDays({ theme, startDate, order, width }: {
     theme: HomeScreenTemplate;
-    days: number;
+    days?: number;
     startDate?: string;
+    order?: number[];
     width: number;
 }) {
     const [day, setDay] = useState(1);
     const multi = theme.screen_type === 'multi';
-    const count = multi ? Math.max(1, Math.min(days, theme.day_images?.length ?? 0)) : 1;
+    const designs = theme.day_images?.length ?? 0;
+    const byEventDay = multi && !!order?.length;
+    const count = !multi ? 1 : byEventDay ? order!.length : Math.max(1, designs);
     const current = Math.min(day, count);
-    const src = multi ? (theme.day_images.find((d) => d.day === current)?.image_url ?? theme.image_url) : theme.image_url;
+    const design = byEventDay ? order![current - 1] : current;
+    const src = multi ? (theme.day_images.find((d) => d.day === design)?.image_url ?? theme.image_url) : theme.image_url;
     const dateText = (n: number) => {
+        if (!byEventDay) return `Design ${n} of ${count}`;
         const iso = dayDate(startDate, n);
-        return iso ? `${formatDate(iso)} (Day ${n} of ${count})` : `Day ${n} of ${count}`;
+        return `Day ${n}${iso ? ` · ${formatDate(iso)}` : ''} · Design ${order![n - 1]}`;
     };
     return (
         <div className="flex flex-col items-center gap-3">
             {multi && count > 1 ? (
                 <Select value={String(current)} onValueChange={(v) => setDay(Number(v))}>
-                    <SelectTrigger className="h-9 w-full max-w-[250px] bg-card text-[12.5px] font-semibold" aria-label="Event day">
+                    <SelectTrigger className="h-9 w-full max-w-[270px] bg-card text-[12px] font-semibold" aria-label="Event day">
                         <FontAwesomeIcon icon={faCalendarDays} className="!size-[13px] text-primary" />
                         <SelectValue />
                     </SelectTrigger>
@@ -501,7 +541,7 @@ function ThemePreviewDialog({
                                 </p>
                                 <ActivePill />
                                 <p className="mt-2 text-[13px] font-medium">
-                                    {theme.screen_type === 'multi' ? `Multi Screen · designs for ${theme.day_images?.length ?? 0} days` : 'Single Screen'}
+                                    {theme.screen_type === 'multi' ? `Multi Screen · ${theme.day_images?.length ?? 0} day designs — you choose which ones your event days use` : 'Single Screen'}
                                 </p>
                                 {unfit ? <p className="mt-1 text-[12.5px] font-medium text-amber-600">{unfit}</p> : null}
                                 {theme.description ? (
@@ -520,5 +560,94 @@ function ThemePreviewDialog({
                 ) : null}
             </DialogContent>
         </Dialog>
+    );
+}
+
+/** `order` when it is one distinct design (1..designs) per event day, else designs 1, 2, 3…; null when there are no day designs. */
+function validOrder(order: number[] | null | undefined, days: number, designs: number): number[] | null {
+    if (designs < 1 || days < 2) return null;
+    const ok = Array.isArray(order) && order.length === days
+        && order.every((n) => Number.isInteger(n) && n >= 1 && n <= designs)
+        && new Set(order).size === order.length;
+    if (ok) return order!;
+    return Array.from({ length: days }, (_, i) => Math.min(i + 1, designs));
+}
+
+function sameList(a: number[] | null | undefined, b: number[] | null | undefined) {
+    if (!a || !b) return a == b;
+    return a.length === b.length && a.every((n, i) => n === b[i]);
+}
+
+/**
+ * "Choose Your Day Designs": one row per event day, the theme's day designs as small
+ * phones. Tapping a design gives it to that day; a design another day already uses is
+ * swapped over, so every day keeps a different design.
+ */
+function DayDesignPicker({ theme, order, startDate, onChange }: {
+    theme: HomeScreenTemplate;
+    order: number[];
+    startDate?: string;
+    onChange: (order: number[]) => void;
+}) {
+    const designs = [...(theme.day_images ?? [])].sort((a, b) => a.day - b.day);
+    const pick = (eventDay: number, design: number) => {
+        const next = [...order];
+        const other = next.indexOf(design);
+        if (other >= 0 && other !== eventDay) next[other] = next[eventDay];
+        next[eventDay] = design;
+        onChange(next);
+    };
+    return (
+        <div className="mt-5 rounded-xl border border-border bg-card p-4">
+            <h4 className="text-[15px] font-bold text-foreground">Choose Your Day Designs</h4>
+            <p className="mt-0.5 text-[12.5px] text-muted-foreground">
+                This theme has {designs.length} day designs and your event has {order.length} days.
+                Pick the design for each day — the app changes it automatically on each date.
+            </p>
+            <div className="mt-3 space-y-4">
+                {order.map((chosen, i) => {
+                    const iso = dayDate(startDate, i + 1);
+                    return (
+                        <div key={i} className="min-w-0">
+                            <p className="text-[13px] font-semibold">
+                                Day {i + 1}{iso ? <span className="font-normal text-muted-foreground"> · {formatDate(iso)}</span> : null}
+                                <span className="ml-2 rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">Design {chosen}</span>
+                            </p>
+                            <div className="mt-2 flex gap-2 overflow-x-auto pb-1" role="radiogroup" aria-label={`Design for Day ${i + 1}`}>
+                                {designs.map((d) => {
+                                    const on = d.day === chosen;
+                                    const usedBy = order.indexOf(d.day);
+                                    return (
+                                        <button
+                                            key={d.day}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={on}
+                                            onClick={() => pick(i, d.day)}
+                                            title={usedBy >= 0 && !on ? `Used on Day ${usedBy + 1} — picking it swaps the two days` : `Design ${d.day}`}
+                                            className={cn(
+                                                'relative flex shrink-0 flex-col items-center gap-1 rounded-lg border p-1.5 transition',
+                                                on ? 'border-2 border-primary bg-primary/5' : 'border-border hover:border-primary/50',
+                                                usedBy >= 0 && !on && 'opacity-50',
+                                            )}
+                                        >
+                                            <PhoneShot src={d.image_url} width={54} />
+                                            <span className={cn('text-[11px] font-semibold', on ? 'text-primary' : 'text-muted-foreground')}>
+                                                Design {d.day}
+                                            </span>
+                                            {on ? (
+                                                <span className="absolute right-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground">
+                                                    <FontAwesomeIcon icon={faCheck} className="!size-[8px]" />
+                                                </span>
+                                            ) : null}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+        </div>
     );
 }

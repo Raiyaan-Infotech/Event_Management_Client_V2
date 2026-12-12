@@ -101,6 +101,8 @@ export interface ClientEvent {
     theme_id: string | null;
     /** Mobile app home screen design (Home Screen Templates); null = none picked. */
     home_screen_template_id?: number | null;
+    /** Multi Day theme: design day (1–7) per event day; null = 1, 2, 3… */
+    home_day_order?: number[] | null;
     primary_color: string | null;
     /** The event's own secondary colour; null = follow the template. */
     secondary_color?: string | null;
@@ -174,6 +176,8 @@ export interface EventPayload {
     disabled_app_menu_ids?: number[];
     theme_id?: string | null;
     home_screen_template_id?: number | null;
+    /** Multi Day theme: design day (1–7) per event day; null = 1, 2, 3… */
+    home_day_order?: number[] | null;
     primary_color?: string | null;
     secondary_color?: string | null;
     qr_style?: number;
@@ -432,7 +436,7 @@ const DUPLICATE_FIELDS = [
     'menu_order', 'ceremony_title', 'ceremony_venue', 'ceremony_description',
     'organizer', 'organizer_image', 'contact_phone', 'contact_email', 'footer_note',
     'privacy', 'menu_ids', 'disabled_app_menu_ids',
-    'theme_id', 'home_screen_template_id', 'primary_color', 'secondary_color',
+    'theme_id', 'home_screen_template_id', 'home_day_order', 'primary_color', 'secondary_color',
     'cover_image', 'custom_image', 'logo_image', 'components', 'component_order', 'qr_style',
 ] as const;
 

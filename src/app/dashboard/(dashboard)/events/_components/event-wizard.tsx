@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -126,6 +126,9 @@ const STEPS = [
     "Category",
     "Basic Details",
     "Date & Time",
+    // Home Screen Theme on its own step, after the dates (Jamal, 2026-12-12): the
+    // event's days decide which themes fit and how many day designs it picks.
+    "Theme",
     "Venue",
     "App Menus",
     "Organizer Details",
@@ -137,11 +140,14 @@ const STEPS = [
 const S_TYPE = 1;
 const S_BASIC = 2;
 const S_DATE = 3;
-const S_VENUE = 4;
-const S_MENUS = 5;
-const S_ORGANIZER = 6;
-const S_REVIEW = 7;
-const S_CREATED = 8;
+const S_HOME = 4;
+const S_VENUE = 5;
+const S_MENUS = 6;
+const S_ORGANIZER = 7;
+const S_REVIEW = 8;
+const S_CREATED = 9;
+/** The longest an event can run, start to end inclusive (the server checks it too). */
+const MAX_EVENT_DAYS = 7;
 /** The invitation pages — reachable only from Edit Event → Invitation Card. */
 const S_DESIGN = 10;        // Choose a Template Category
 const S_PREVIEW = 11;       // Preview (Save here)
@@ -150,8 +156,8 @@ const S_CUSTOM_IMG = 13;    // Your Image — custom templates only
 const S_CARD_SETTINGS = 14; // Card Settings — opened from the Preview, as in the app
 /** The Splash Screen page — not a Create Event step; reachable only as its own section (event sidebar / Edit Event). */
 const S_SPLASH = 15;
-// Edit Event → Home Screen Theme: the theme picker on its own (in Create Event
-// it sits under the category on step 1).
+// Edit Event → Home Screen Theme: the theme picker on its own (Create Event shows the
+// same picker as its own step, S_HOME).
 const S_THEME = 16;
 
 /** The invitation pages' own titles (shown under the section title). */
@@ -255,6 +261,8 @@ interface FormState {
     theme_id: string;
     /** Mobile app home screen design picked in Step 1; "" = none. */
     home_screen_template_id: string;
+    /** Multi Day theme: the design day (1–7) each event day uses; null = 1, 2, 3… */
+    home_day_order: number[] | null;
     primary_color: string;
     /** The invitation's secondary colour (accents and details); "" = follow the template. */
     secondary_color: string;
@@ -290,7 +298,7 @@ const EMPTY: FormState = {
     privacy: "public", status: "upcoming",
     // Blank, not a hardcoded slug: the theme catalogue is whatever the client's
     // PLAN grants, so nothing can be preselected until those templates load.
-    theme_id: "", primary_color: PRIMARY_SWATCHES[0],
+    theme_id: "", home_day_order: null, primary_color: PRIMARY_SWATCHES[0],
     home_screen_template_id: "",
     secondary_color: "", qr_style: 0,
     cover_image: "",
@@ -599,6 +607,7 @@ export function EventWizard({
             status: row.status ?? "upcoming",
             theme_id: row.theme_id || "",
             home_screen_template_id: row.home_screen_template_id ? String(row.home_screen_template_id) : "",
+            home_day_order: Array.isArray(row.home_day_order) ? row.home_day_order.map(Number) : null,
             primary_color: row.primary_color || PRIMARY_SWATCHES[0],
             secondary_color: row.secondary_color ?? "",
             qr_style: row.qr_style ?? 0,
@@ -635,6 +644,10 @@ export function EventWizard({
         setForm((prev) => ({ ...prev, [key]: value }));
         setErrors((prev) => (prev[key as string] ? { ...prev, [key]: false } : prev));
     };
+    // Stable: the theme picker keeps the day designs in step with the theme and dates.
+    const setDayOrder = useCallback((order: number[] | null) => {
+        setForm((prev) => ({ ...prev, home_day_order: order }));
+    }, []);
 
     const categoryId = form.category_id ? Number(form.category_id) : null;
     const homeTemplates = useHomeScreenTemplates(form.category_id || null);
@@ -1038,13 +1051,10 @@ export function EventWizard({
         const need = (s: number) => (sectionPages ? step === s : target > s);
         if (need(S_TYPE)) {
             if (!form.category_id) next.category_id = true;
-            // A theme is required whenever the category has themes to pick from.
-            if (form.category_id && !form.home_screen_template_id && usableThemeCount > 0) {
-                next.home_screen_template_id = true;
-            }
         }
-        // Edit Event → Home Screen Theme: the same rule, on its own page.
-        if (sectionPages && step === S_THEME) {
+        // Theme step (Create) / Edit Event → Home Screen Theme: a theme is required
+        // whenever the category has themes that fit the event's days.
+        if (need(S_HOME) || (sectionPages && step === S_THEME)) {
             if (form.category_id && !form.home_screen_template_id && usableThemeCount > 0) {
                 next.home_screen_template_id = true;
             }
@@ -1102,6 +1112,11 @@ export function EventWizard({
         if (need(S_DATE) && form.end_date < form.start_date) {
             setErrors({ end_date: true });
             toast.error("The end date cannot be earlier than the start date.");
+            return false;
+        }
+        if (need(S_DATE) && eventDayCount(form.start_date, form.end_date) > MAX_EVENT_DAYS) {
+            setErrors({ end_date: true });
+            toast.error(`An event can run for at most ${MAX_EVENT_DAYS} days. Please choose an end date within ${MAX_EVENT_DAYS} days of the start date.`);
             return false;
         }
         if (need(S_VENUE) && !/^https?:\/\//i.test(form.venue_map_link.trim())) {
@@ -1202,6 +1217,8 @@ export function EventWizard({
                 home_screen_template_id: form.home_screen_template_id
                     ? Number(form.home_screen_template_id)
                     : null,
+                // Multi Day: which of the theme's day designs each event day uses.
+                home_day_order: form.home_screen_template_id ? form.home_day_order : null,
                 primary_color: form.primary_color,
                 // "" → null: follow the template's own secondary colour.
                 secondary_color: form.secondary_color || null,
@@ -1553,26 +1570,13 @@ export function EventWizard({
                                     )}
                                     {errors.category_id && !form.category_id && <p className="mt-1.5 text-[12px] text-destructive">Please choose a category.</p>}
                                 </div>
-
-                                {/* Select Event Theme — the admin's Mobile App → Home Screen
-                                    Themes for this category. Required when the category has any. */}
-                                {form.category_id && (
-                                    <HomeTemplatePicker
-                                        categoryId={form.category_id}
-                                        categoryName={selectedCategory?.name}
-                                        value={form.home_screen_template_id}
-                                        onChange={(id) => setField("home_screen_template_id", id)}
-                                        keepId={existing.data?.home_screen_template_id ? String(existing.data.home_screen_template_id) : undefined}
-                                        error={!!errors.home_screen_template_id}
-                                        startDate={form.start_date}
-                                        endDate={form.end_date}
-                                    />
-                                )}
                             </div>
                         )}
 
-                        {/* ── Edit Event → Home Screen Theme ─────────────────── */}
-                        {step === S_THEME && (
+                        {/* ── Step 4 — Theme / Edit Event → Home Screen Theme ───
+                            Only themes of the category picked in step 1 that fit the
+                            event's days (step 3); Multi Day picks its day designs. */}
+                        {(step === S_THEME || step === S_HOME) && (
                             form.category_id ? (
                                 <HomeTemplatePicker
                                     categoryId={form.category_id}
@@ -1581,9 +1585,11 @@ export function EventWizard({
                                     onChange={(id) => setField("home_screen_template_id", id)}
                                     keepId={existing.data?.home_screen_template_id ? String(existing.data.home_screen_template_id) : undefined}
                                     error={!!errors.home_screen_template_id}
-                                    nextLabel="Save"
+                                    nextLabel={step === S_THEME ? "Save" : "Next"}
                                     startDate={form.start_date}
                                     endDate={form.end_date}
+                                    dayOrder={form.home_day_order}
+                                    onDayOrderChange={setDayOrder}
                                 />
                             ) : (
                                 <Skeleton className="h-[240px] rounded-xl" />
@@ -2615,7 +2621,12 @@ export function EventWizard({
                                     {
                                         title: "Event Type", go: S_TYPE, rows: [
                                             ["Event Type", selectedCategory?.name ?? "—"],
+                                        ],
+                                    },
+                                    {
+                                        title: "Theme", go: S_HOME, rows: [
                                             ["Home Template", selectedHomeTemplate?.name ?? (form.home_screen_template_id ? "Selected" : "—")],
+                                            ...(form.home_day_order?.length ? [["Day Designs", form.home_day_order.map((d, i) => `Day ${i + 1}: Design ${d}`).join(", ")] as [string, string]] : []),
                                         ],
                                     },
                                     {

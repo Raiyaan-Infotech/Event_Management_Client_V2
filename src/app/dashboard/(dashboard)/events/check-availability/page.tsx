@@ -35,6 +35,8 @@ const weekday = (d: string) => WEEK[new Date(`${d}T00:00:00`).getDay()];
 const addDay = (d: string, n: number) => { const x = new Date(`${d}T00:00:00`); x.setDate(x.getDate() + n); return iso(x.getFullYear(), x.getMonth(), x.getDate()); };
 const time12 = (t: string | null) => { if (!t) return ""; const [h, m] = t.split(":").map(Number); return `${pad(h % 12 || 12)}:${pad(m)} ${h < 12 ? "AM" : "PM"}`; };
 const isOpen = (d?: CalendarDay) => !!d && (d.status === "available" || d.status === "low");
+/** An event runs at most 7 days, start to end inclusive (Jamal, 2026-12-12; the server checks it too). */
+const MAX_EVENT_DAYS = 7;
 const STATUS_TEXT: Record<string, string> = { full: "Fully Booked", disabled: "Not Available", not_configured: "Not Open" };
 
 type Mode = "single" | "multiple";
@@ -85,12 +87,13 @@ export default function CheckAvailabilityPage() {
         const userStart = start && !startIsDefault ? start : null;
         setStartIsDefault(false);
         if (mode === "single") { setStart(d); setEnd(null); return; }
-        if (!userStart || end || d < userStart) { setStart(d); setEnd(null); return; }
+        // Past the 7th day, the click starts a new range there instead.
+        if (!userStart || end || d < userStart || d > addDay(userStart, MAX_EVENT_DAYS - 1)) { setStart(d); setEnd(null); return; }
         setEnd(d === userStart ? null : d);
     };
     const switchMode = (m: Mode) => { setMode(m); setEnd(null); reset(); };
     const setStartInput = (v: string) => { reset(); setStartIsDefault(false); setStart(v || null); if (v) showMonthOf(v); if (end && v && end < v) setEnd(null); };
-    const setEndInput = (v: string) => { reset(); setEnd(v && start && v > start ? v : null); };
+    const setEndInput = (v: string) => { reset(); setEnd(v && start && v > start && v <= addDay(start, MAX_EVENT_DAYS - 1) ? v : null); };
 
     const selDays = useMemo(() => {
         if (!start) return [];
@@ -140,14 +143,14 @@ export default function CheckAvailabilityPage() {
                             </button>
                         ))}
                     </div>
-                    {mode === "multiple" && <span className="text-[11.5px] text-muted-foreground">Consecutive dates only</span>}
+                    {mode === "multiple" && <span className="text-[11.5px] text-muted-foreground">Consecutive dates only · up to {MAX_EVENT_DAYS} days</span>}
                 </div>
                 <div className="mt-3 flex flex-wrap items-end gap-3">
                     <DateBox label={mode === "single" ? "Select Date" : "Start Date"} value={start ?? ""} min={today} onChange={setStartInput} />
                     {mode === "multiple" && (
                         <>
                             <span className="pb-2 text-muted-foreground">—</span>
-                            <DateBox label="End Date" value={end ?? ""} min={start ? addDay(start, 1) : today} onChange={setEndInput} />
+                            <DateBox label="End Date" value={end ?? ""} min={start ? addDay(start, 1) : today} max={start ? addDay(start, MAX_EVENT_DAYS - 1) : undefined} onChange={setEndInput} />
                             {start && end && <span className="pb-2 text-[12px] text-muted-foreground">Includes every day between start and end ({selDays.length} days)</span>}
                         </>
                     )}
@@ -373,13 +376,13 @@ export default function CheckAvailabilityPage() {
     );
 }
 
-function DateBox({ label, value, min, onChange }: { label: string; value: string; min: string; onChange: (v: string) => void }) {
+function DateBox({ label, value, min, max, onChange }: { label: string; value: string; min: string; max?: string; onChange: (v: string) => void }) {
     return (
         <label className="block">
             <span className="mb-1 block text-[12.5px] font-medium text-foreground">{label} <span className="text-destructive">*</span></span>
             <span className="relative block">
                 <CalendarDays className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                <input type="date" value={value} min={min} onChange={(e) => onChange(e.target.value)}
+                <input type="date" value={value} min={min} max={max} onChange={(e) => onChange(e.target.value)}
                     className="h-9 w-[200px] rounded-md border bg-background pl-8 pr-2 text-[13px] outline-none focus:border-primary" />
             </span>
         </label>
