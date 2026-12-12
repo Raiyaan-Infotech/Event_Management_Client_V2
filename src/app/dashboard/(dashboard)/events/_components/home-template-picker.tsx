@@ -579,9 +579,10 @@ function sameList(a: number[] | null | undefined, b: number[] | null | undefined
 }
 
 /**
- * "Choose Your Day Designs": one row per event day, the theme's day designs as small
- * phones. Tapping a design gives it to that day; a design another day already uses is
- * swapped over, so every day keeps a different design.
+ * "Choose Your Day Designs" (Jamal's mockup, 2026-12-12): Day 1 / Day 2 / … tabs, then
+ * "Select a design for Day N" and the theme's day designs as a grid of large cards —
+ * the chosen one outlined with a "Selected" badge. Every day keeps a different design:
+ * picking one another day already uses swaps the two days.
  */
 function DayDesignPicker({ theme, order, startDate, onChange }: {
     theme: HomeScreenTemplate;
@@ -590,61 +591,77 @@ function DayDesignPicker({ theme, order, startDate, onChange }: {
     onChange: (order: number[]) => void;
 }) {
     const designs = [...(theme.day_images ?? [])].sort((a, b) => a.day - b.day);
-    const pick = (eventDay: number, design: number) => {
+    const [tab, setTab] = useState(0);
+    const active = Math.min(tab, order.length - 1);
+    const chosen = order[active];
+    const pick = (design: number) => {
         const next = [...order];
         const other = next.indexOf(design);
-        if (other >= 0 && other !== eventDay) next[other] = next[eventDay];
-        next[eventDay] = design;
+        if (other >= 0 && other !== active) next[other] = next[active];
+        next[active] = design;
         onChange(next);
     };
+    const iso = dayDate(startDate, active + 1);
     return (
         <div className="mt-5 rounded-xl border border-border bg-card p-4">
-            <h4 className="text-[15px] font-bold text-foreground">Choose Your Day Designs</h4>
-            <p className="mt-0.5 text-[12.5px] text-muted-foreground">
-                This theme has {designs.length} day designs and your event has {order.length} days.
-                Pick the design for each day — the app changes it automatically on each date.
+            <h4 className="text-[16px] font-bold text-foreground">Choose Your Day Designs</h4>
+            <div className="mt-3 flex flex-wrap gap-2" role="tablist" aria-label="Event days">
+                {order.map((_, i) => (
+                    <button
+                        key={i}
+                        type="button"
+                        role="tab"
+                        aria-selected={i === active}
+                        onClick={() => setTab(i)}
+                        className={cn(
+                            'rounded-full border px-4 py-1.5 text-[13px] font-semibold transition-colors',
+                            i === active
+                                ? 'border-foreground bg-foreground text-background'
+                                : 'border-border text-foreground hover:border-foreground/50',
+                        )}
+                    >
+                        Day {i + 1}
+                    </button>
+                ))}
+            </div>
+            <p className="mt-2.5 text-[12.5px] text-muted-foreground">
+                Select a design for Day {active + 1}{iso ? ` (${formatDate(iso)})` : ''}
             </p>
-            <div className="mt-3 space-y-4">
-                {order.map((chosen, i) => {
-                    const iso = dayDate(startDate, i + 1);
+            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" role="radiogroup" aria-label={`Design for Day ${active + 1}`}>
+                {designs.map((d) => {
+                    const on = d.day === chosen;
+                    const url = mediaUrl(d.image_url);
                     return (
-                        <div key={i} className="min-w-0">
-                            <p className="text-[13px] font-semibold">
-                                Day {i + 1}{iso ? <span className="font-normal text-muted-foreground"> · {formatDate(iso)}</span> : null}
-                                <span className="ml-2 rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">Design {chosen}</span>
-                            </p>
-                            <div className="mt-2 flex gap-2 overflow-x-auto pb-1" role="radiogroup" aria-label={`Design for Day ${i + 1}`}>
-                                {designs.map((d) => {
-                                    const on = d.day === chosen;
-                                    const usedBy = order.indexOf(d.day);
-                                    return (
-                                        <button
-                                            key={d.day}
-                                            type="button"
-                                            role="radio"
-                                            aria-checked={on}
-                                            onClick={() => pick(i, d.day)}
-                                            title={usedBy >= 0 && !on ? `Used on Day ${usedBy + 1} — picking it swaps the two days` : `Design ${d.day}`}
-                                            className={cn(
-                                                'relative flex shrink-0 flex-col items-center gap-1 rounded-lg border p-1.5 transition',
-                                                on ? 'border-2 border-primary bg-primary/5' : 'border-border hover:border-primary/50',
-                                                usedBy >= 0 && !on && 'opacity-50',
-                                            )}
-                                        >
-                                            <PhoneShot src={d.image_url} width={54} />
-                                            <span className={cn('text-[11px] font-semibold', on ? 'text-primary' : 'text-muted-foreground')}>
-                                                Design {d.day}
-                                            </span>
-                                            {on ? (
-                                                <span className="absolute right-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground">
-                                                    <FontAwesomeIcon icon={faCheck} className="!size-[8px]" />
-                                                </span>
-                                            ) : null}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        </div>
+                        <button
+                            key={d.day}
+                            type="button"
+                            role="radio"
+                            aria-checked={on}
+                            onClick={() => pick(d.day)}
+                            className={cn(
+                                'flex min-w-0 flex-col items-stretch rounded-xl border bg-card p-1.5 text-center transition',
+                                on ? 'border-2 border-primary' : 'border-border hover:border-primary/50',
+                            )}
+                        >
+                            <span className="block aspect-[3/4] w-full overflow-hidden rounded-lg bg-muted">
+                                {url ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={url} alt={`Design ${d.day}`} className="h-full w-full object-cover object-top" />
+                                ) : (
+                                    <span className="flex h-full w-full items-center justify-center text-muted-foreground">
+                                        <FontAwesomeIcon icon={faImage} className="!size-[16px]" />
+                                    </span>
+                                )}
+                            </span>
+                            <span className={cn('mt-1.5 text-[13px] font-medium', on ? 'text-primary' : 'text-foreground')}>
+                                Design {d.day}
+                            </span>
+                            {on ? (
+                                <span className="mt-1 self-start rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                    Selected
+                                </span>
+                            ) : null}
+                        </button>
                     );
                 })}
             </div>
