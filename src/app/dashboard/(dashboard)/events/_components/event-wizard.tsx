@@ -53,7 +53,7 @@ import {
 import { PRIMARY_SWATCHES } from "@/lib/event-themes";
 import { HomeTemplatePicker } from "./home-template-picker";
 import { HomeScreenPreview } from "@/components/common/home-screen-preview";
-import { useHomeScreenTemplates } from "@/hooks/use-home-screen-templates";
+import { eventDayCount, themeUnfitReason, useHomeScreenTemplates } from "@/hooks/use-home-screen-templates";
 import { SplashStep } from "./splash-step";
 import { PhoneInput } from "@/components/common/phone-input";
 import { joinPhone, mobileNumberError, splitPhone } from "@/lib/phone";
@@ -640,6 +640,10 @@ export function EventWizard({
     const homeTemplates = useHomeScreenTemplates(form.category_id || null);
     const selectedHomeTemplate =
         homeTemplates.data?.templates.find((t) => String(t.id) === form.home_screen_template_id) ?? null;
+    // A theme is required only when at least one theme can be used for this event's days
+    // (Single Day themes always; Multi Day ones with a design for every day).
+    const usableThemeCount = (homeTemplates.data?.templates ?? [])
+        .filter((t) => !themeUnfitReason(t, eventDayCount(form.start_date, form.end_date))).length;
 
     // One request. Everything here is already narrowed to the client's plan by
     // the backend, so the wizard cannot offer an option they have not paid for.
@@ -1035,13 +1039,13 @@ export function EventWizard({
         if (need(S_TYPE)) {
             if (!form.category_id) next.category_id = true;
             // A theme is required whenever the category has themes to pick from.
-            if (form.category_id && !form.home_screen_template_id && (homeTemplates.data?.templates.length ?? 0) > 0) {
+            if (form.category_id && !form.home_screen_template_id && usableThemeCount > 0) {
                 next.home_screen_template_id = true;
             }
         }
         // Edit Event → Home Screen Theme: the same rule, on its own page.
         if (sectionPages && step === S_THEME) {
-            if (form.category_id && !form.home_screen_template_id && (homeTemplates.data?.templates.length ?? 0) > 0) {
+            if (form.category_id && !form.home_screen_template_id && usableThemeCount > 0) {
                 next.home_screen_template_id = true;
             }
         }
@@ -1560,6 +1564,8 @@ export function EventWizard({
                                         onChange={(id) => setField("home_screen_template_id", id)}
                                         keepId={existing.data?.home_screen_template_id ? String(existing.data.home_screen_template_id) : undefined}
                                         error={!!errors.home_screen_template_id}
+                                        startDate={form.start_date}
+                                        endDate={form.end_date}
                                     />
                                 )}
                             </div>
@@ -1576,6 +1582,8 @@ export function EventWizard({
                                     keepId={existing.data?.home_screen_template_id ? String(existing.data.home_screen_template_id) : undefined}
                                     error={!!errors.home_screen_template_id}
                                     nextLabel="Save"
+                                    startDate={form.start_date}
+                                    endDate={form.end_date}
                                 />
                             ) : (
                                 <Skeleton className="h-[240px] rounded-xl" />
