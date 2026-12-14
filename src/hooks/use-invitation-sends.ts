@@ -14,7 +14,19 @@ import { api, ApiError, type Pagination } from '@/lib/api-client';
  * No RSVP anywhere in this flow.
  */
 
-export type InviteChannel = 'whatsapp' | 'email';
+export type InviteChannel = 'whatsapp' | 'email' | 'in_app';
+/**
+ * Who an invitation goes to (Jamal, 2026-12-14): `guest` = not registered in
+ * the app (WhatsApp, Email); `participant` = has an EventInvit app account
+ * (Email, In App, WhatsApp); `both` = everyone picked (In App reaches the
+ * registered ones only).
+ */
+export type InviteAudience = 'guest' | 'participant' | 'both';
+export const AUDIENCE_CHANNELS: Record<InviteAudience, InviteChannel[]> = {
+    guest: ['whatsapp', 'email'],
+    participant: ['email', 'in_app', 'whatsapp'],
+    both: ['email', 'in_app', 'whatsapp'],
+};
 export type InviteStatus = 'recorded' | 'scheduled' | 'sent' | 'delivered' | 'failed';
 
 export interface AudienceGuest {
@@ -25,6 +37,8 @@ export interface AudienceGuest {
     mobile: string | null;
     whatsapp: string | null;
     invited_at: string | null;
+    /** Has an EventInvit app account on this mobile = "Participant (Registered)". */
+    registered?: boolean;
     group: { id: number; name: string; color: string | null } | null;
 }
 
@@ -74,7 +88,7 @@ export interface InvitationStats {
     failed: number;
     guests: number;
     joined: number;
-    by_channel: { whatsapp: number; email: number };
+    by_channel: { whatsapp: number; email: number; in_app?: number };
 }
 
 export interface InvitationSendList {
@@ -86,7 +100,10 @@ export interface InvitationSendList {
 
 export interface SendInvitationPayload {
     event_id: number;
+    audience?: InviteAudience;
     channel: InviteChannel;
+    /** One or more channels in one send (multi-select). */
+    channels?: InviteChannel[];
     group_ids?: number[];
     guest_ids?: number[];
     subject?: string;
@@ -97,6 +114,8 @@ export interface SendInvitationPayload {
 export interface SendInvitationResult {
     batch_key: string;
     channel: InviteChannel;
+    channels?: InviteChannel[];
+    by_channel?: Partial<Record<InviteChannel, { recipients: number; delivered: number; failed: number; skipped: number }>>;
     status: 'recorded' | 'scheduled' | 'sent' | 'failed';
     recipients: number;
     /** Email only: how many went out / could not be sent. */
@@ -154,7 +173,9 @@ export function useSendInvitation(onDone?: (r: SendInvitationResult) => void) {
         onSuccess: (r) => {
             if (r.skipped) {
                 toast.warning(`${r.skipped} guest${r.skipped === 1 ? ' was' : 's were'} skipped`, {
-                    description: `No ${r.channel === 'email' ? 'email address' : 'mobile number'} on file.`,
+                    description: (r.channels?.length ?? 1) > 1
+                        ? 'They could not be reached on any chosen channel.'
+                        : `No ${r.channel === 'email' ? 'email address' : r.channel === 'in_app' ? 'app account' : 'mobile number'} on file.`,
                 });
             }
             qc.invalidateQueries({ queryKey: KEY, refetchType: 'all' });

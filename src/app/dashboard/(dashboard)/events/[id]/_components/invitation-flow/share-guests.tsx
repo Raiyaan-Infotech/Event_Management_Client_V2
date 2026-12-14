@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import {
     Bold, Braces, CalendarDays, Check, ChevronDown, Clock, Copy, Download, Eye, FileText, Filter, Home, Italic, Link2, List,
-    ListOrdered, Loader2, Mail, Plus, Redo2, Search, Send, Smile, Strikethrough, Undo2, Users, UserRound,
+    ListOrdered, Loader2, Mail, Plus, Redo2, Search, Send, Smartphone, Smile, Strikethrough, Undo2, Users, UserRound,
 } from "lucide-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
@@ -19,9 +19,17 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { cn } from "@/lib/utils";
 import type { ClientEvent } from "@/hooks/use-client-events";
 import {
-    useInvitationAudience, useSendInvitation,
-    type AudienceGuest, type InviteChannel, type SendInvitationResult,
+    AUDIENCE_CHANNELS, useInvitationAudience, useSendInvitation,
+    type AudienceGuest, type InviteAudience, type InviteChannel, type SendInvitationResult,
 } from "@/hooks/use-invitation-sends";
+
+/** Send To (Jamal, 2026-12-14): who gets it decides which channels exist. */
+const AUDIENCE_OPTIONS: { value: InviteAudience; label: string; hint: string }[] = [
+    { value: "guest", label: "Guests (Not registered)", hint: "New to the EventInvit app" },
+    { value: "participant", label: "Participants (Registered)", hint: "Already have an EventInvit app account" },
+    { value: "both", label: "Both", hint: "Guests and participants" },
+];
+export const CHANNEL_NAME: Record<InviteChannel, string> = { whatsapp: "WhatsApp", email: "Email", in_app: "In App" };
 import { hostsOf, initials, prettyDate, prettyTime } from "./shared";
 
 /**
@@ -60,7 +68,8 @@ const PLACEHOLDERS: { token: string; label: string; value: (c: InviteCtx) => str
 ];
 const EMOJI = ["🌸", "💕", "💐", "🎉", "✨", "💍", "🙏", "😊", "❤️", "🕌", "🎊", "🌙"];
 
-const defaultMessage = (channel: InviteChannel) => channel === "email"
+/** Email-only gets the email wording; any mix with WhatsApp / In App gets the short one. */
+const defaultMessage = (chosen: InviteChannel[]) => chosen.length === 1 && chosen[0] === "email"
     ? "Dear {guest_name},\nYou are warmly invited to {event_name} of {couple_names}.\n📅 {event_date}, {event_time}\n📍 {venue}\n🗺️ {map_link}\nPlease join us and bless the couple with your gracious presence. 💕\nYour invitation: {invitation_link}\nFor any help: {contact_phone}"
     : "Hello {guest_name}! 🌸\nYou are warmly invited to {event_name} of {couple_names}.\n📅 {event_date}, {event_time}\n📍 {venue}\n🗺️ {map_link}\nPlease join us and bless the couple. 💕\nYour invitation: {invitation_link}\nFor any help: {contact_phone}";
 
@@ -84,7 +93,7 @@ const todayISO = () => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-interface Draft { channel: InviteChannel; subject: string; message: string; groups: number[]; guests: number[] }
+interface Draft { channel?: InviteChannel; channels?: InviteChannel[]; who?: InviteAudience; subject: string; message: string; groups: number[]; guests: number[] }
 const draftKey = (eventId: number) => `invite-draft:${eventId}`;
 const readDraft = (eventId: number): Draft | null => {
     try { const raw = window.localStorage.getItem(draftKey(eventId)); return raw ? (JSON.parse(raw) as Draft) : null; } catch { return null; }
@@ -100,9 +109,14 @@ export function ShareGuests({
     const [picked, setPicked] = useState<Set<number>>(new Set(draft?.guests ?? []));
     const [search, setSearch] = useState("");
     const [groupFilter, setGroupFilter] = useState<string>("all");
-    const [channel, setChannel] = useState<InviteChannel>(draft?.channel ?? "whatsapp");
+    const startWho: InviteAudience = draft?.who ?? "both";
+    const [who, setWho] = useState<InviteAudience>(startWho);
+    const [chosen, setChosen] = useState<InviteChannel[]>(() => {
+        const saved = (draft?.channels ?? (draft?.channel ? [draft.channel] : [])).filter((c) => AUDIENCE_CHANNELS[startWho].includes(c));
+        return saved.length ? saved : ["whatsapp"];
+    });
     const [subject, setSubject] = useState(draft?.subject ?? `Invitation to ${event.name}`);
-    const [message, setMessage] = useState(draft?.message ?? defaultMessage(draft?.channel ?? "whatsapp"));
+    const [message, setMessage] = useState(draft?.message ?? defaultMessage(chosen));
     const [schedule, setSchedule] = useState(false);
     const [date, setDate] = useState(todayISO());
     const [time, setTime] = useState("10:00");
@@ -119,16 +133,28 @@ export function ShareGuests({
         for (const g of guests) if (g.group && groups.has(g.group.id)) ids.add(g.id);
         return ids;
     }, [guests, groups, picked]);
-    const reachableFor = (g: AudienceGuest) => (channel === "email" ? !!g.email : !!(g.whatsapp || g.mobile));
+    /** In the chosen Send To: registered = Participant, not registered = Guest. */
+    const inAudience = (g: AudienceGuest) => who === "both" || (who === "participant" ? !!g.registered : !g.registered);
+    const contactFor = (g: AudienceGuest, ch: InviteChannel) => (ch === "email" ? !!g.email : ch === "in_app" ? !!g.registered : !!(g.whatsapp || g.mobile));
+    /** Reached if at least one chosen channel can reach them. */
+    const hasContact = (g: AudienceGuest) => chosen.some((ch) => contactFor(g, ch));
+    const reachableFor = (g: AudienceGuest) => inAudience(g) && hasContact(g);
     const selectedGuests = guests.filter((g) => selectedIds.has(g.id));
     const willReach = selectedGuests.filter(reachableFor).length;
+    const outOfAudience = selectedGuests.filter((g) => !inAudience(g)).length;
+    const noContact = selectedGuests.filter((g) => inAudience(g) && !hasContact(g)).length;
+    const registeredCount = guests.filter((g) => g.registered).length;
+    const channels = AUDIENCE_CHANNELS[who];
+    /** Chosen channels in the card order. */
+    const picks = channels.filter((c) => chosen.includes(c));
+    const hasEmail = picks.includes("email");
 
     const groupRows = allGroups.filter((g) => g.name.toLowerCase().includes(search.trim().toLowerCase()));
     const guestRows = guests.filter((g) => {
         const q = search.trim().toLowerCase();
         const okQ = !q || `${g.name} ${g.mobile ?? ""} ${g.email ?? ""}`.toLowerCase().includes(q);
         const okG = groupFilter === "all" || (groupFilter === "none" ? !g.group : String(g.group?.id) === groupFilter);
-        return okQ && okG;
+        return okQ && okG && inAudience(g);
     });
 
     const toggleSet = (set: Set<number>, id: number, on: boolean) => {
@@ -162,16 +188,24 @@ export function ShareGuests({
         document.execCommand(cmd);
     };
 
-    const switchChannel = (c: InviteChannel) => {
-        if (c === channel) return;
-        // Swap to the other channel's default only while the message is still a default.
-        if (message === defaultMessage(channel)) setMessage(defaultMessage(c));
-        setChannel(c);
+    const applyChosen = (next: InviteChannel[]) => {
+        // Swap to the other wording only while the message is still a default.
+        if (message === defaultMessage(chosen)) setMessage(defaultMessage(next));
+        setChosen(next);
+    };
+    /** Multi-select (Jamal, 2026-12-14): click a card to add or remove it. */
+    const toggleChannel = (c: InviteChannel) => applyChosen(chosen.includes(c) ? chosen.filter((x) => x !== c) : [...chosen, c]);
+    /** A Send To without a chosen channel (Guests have no In App) drops it; none left = its first one. */
+    const switchWho = (w: InviteAudience) => {
+        setWho(w);
+        const kept = chosen.filter((c) => AUDIENCE_CHANNELS[w].includes(c));
+        const next = kept.length ? kept : [AUDIENCE_CHANNELS[w][0]];
+        if (next.length !== chosen.length) applyChosen(next);
     };
 
     const saveDraft = () => {
         try {
-            window.localStorage.setItem(draftKey(event.id), JSON.stringify({ channel, subject, message, groups: [...groups], guests: [...picked] } satisfies Draft));
+            window.localStorage.setItem(draftKey(event.id), JSON.stringify({ channels: picks, who, subject, message, groups: [...groups], guests: [...picked] } satisfies Draft));
             toast.success("Draft saved on this device.");
         } catch {
             toast.error("Could not save the draft in this browser.");
@@ -179,9 +213,11 @@ export function ShareGuests({
     };
 
     const submit = () => {
+        if (!picks.length) { toast.error("Choose at least one sharing channel."); return; }
         if (!selectedIds.size) { toast.error("Choose at least one group or guest."); return; }
+        if (!willReach) { toast.error("None of the selected guests can be reached this way. Check Send To and the channels."); return; }
         if (!message.trim()) { toast.error("Please write the invitation message."); return; }
-        if (channel === "email" && !subject.trim()) { toast.error("Please enter the email subject."); return; }
+        if (hasEmail && !subject.trim()) { toast.error("Please enter the email subject."); return; }
         let scheduled_at: string | undefined;
         if (schedule) {
             const when = new Date(`${date}T${time}`);
@@ -190,10 +226,12 @@ export function ShareGuests({
         }
         send.mutate({
             event_id: event.id,
-            channel,
+            audience: who,
+            channel: picks[0],
+            channels: picks,
             group_ids: [...groups],
             guest_ids: [...picked],
-            subject: channel === "email" ? subject.trim() : undefined,
+            subject: hasEmail ? subject.trim() : undefined,
             message: message.trim(),
             scheduled_at,
         }, {
@@ -212,6 +250,12 @@ export function ShareGuests({
                     <div className="min-w-0 flex-1">
                         <h2 className="text-[17px] font-bold text-foreground">Select Guests</h2>
                         <p className="text-[12.5px] text-muted-foreground">Choose guests by Group or Individuals, or a combination of both.</p>
+                        {guests.length > 0 && (
+                            <p className="mt-1.5 flex flex-wrap gap-1.5 text-[11.5px]" data-audience-counts>
+                                <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">{registeredCount} Participant{registeredCount === 1 ? "" : "s"} (Registered)</span>
+                                <span className="rounded-full bg-muted px-2 py-0.5 font-semibold text-muted-foreground">{guests.length - registeredCount} Guest{guests.length - registeredCount === 1 ? "" : "s"} (Not registered)</span>
+                            </p>
+                        )}
                     </div>
                     <span className="rounded-full border border-primary/30 bg-primary/5 px-3 py-1 text-[12px] font-bold text-primary" data-selected-count>
                         {selectedIds.size} Guest{selectedIds.size === 1 ? "" : "s"} Selected
@@ -295,7 +339,9 @@ export function ShareGuests({
                                                     {g.name}
                                                 </span>
                                             </td>
-                                            <td className="px-3 py-2 text-right font-semibold">{g.guest_count}</td>
+                                            <td className="px-3 py-2 text-right font-semibold">
+                                                {who === "both" ? g.guest_count : `${guests.filter((x) => x.group?.id === g.id && inAudience(x)).length} of ${g.guest_count}`}
+                                            </td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -311,13 +357,14 @@ export function ShareGuests({
                                                 onCheckedChange={(v) => setPicked(v === true ? new Set([...picked, ...guestRows.map((g) => g.id)]) : new Set([...picked].filter((id) => !guestRows.some((g) => g.id === id))))} />
                                         </th>
                                         <th className="px-2 py-2">Guest Name</th>
+                                        <th className="px-2 py-2">Type</th>
                                         <th className="px-2 py-2">Contact</th>
                                         <th className="px-2 py-2">Group</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     {guestRows.length === 0 ? (
-                                        <tr><td colSpan={4} className="px-3 py-6 text-center text-muted-foreground">No guests match.</td></tr>
+                                        <tr><td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">No guests match.</td></tr>
                                     ) : guestRows.map((g) => (
                                         <tr key={g.id} className={cn("border-t border-border", !reachableFor(g) && "opacity-60")} data-guest={g.name}>
                                             <td className="px-3 py-2"><Checkbox aria-label={`Select ${g.name}`} checked={picked.has(g.id) || (!!g.group && groups.has(g.group.id))} disabled={!!g.group && groups.has(g.group.id)}
@@ -328,12 +375,21 @@ export function ShareGuests({
                                                     <span className="truncate">{g.name}</span>
                                                 </span>
                                             </td>
+                                            <td className="px-2 py-2">
+                                                {g.registered
+                                                    ? <span className="whitespace-nowrap rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">Participant</span>
+                                                    : <span className="whitespace-nowrap rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">Guest</span>}
+                                            </td>
                                             <td className="px-2 py-2 text-muted-foreground">
-                                                {channel === "email" ? (
-                                                    <span className="flex items-center gap-1.5"><Mail className="size-3.5" />{g.email || "No email"}</span>
-                                                ) : (
-                                                    <span className="flex items-center gap-1.5"><FontAwesomeIcon icon={faWhatsapp} className="!size-3.5 text-emerald-500" />{[g.dial_code, g.whatsapp || g.mobile].filter(Boolean).join(" ") || "No number"}</span>
-                                                )}
+                                                <span className="flex flex-col gap-0.5">
+                                                    {picks.map((ch) => ch === "in_app" ? (
+                                                        <span key={ch} className="flex items-center gap-1.5"><Smartphone className="size-3.5" />{g.registered ? "App account" : "Not registered"}</span>
+                                                    ) : ch === "email" ? (
+                                                        <span key={ch} className="flex items-center gap-1.5"><Mail className="size-3.5" />{g.email || "No email"}</span>
+                                                    ) : (
+                                                        <span key={ch} className="flex items-center gap-1.5"><FontAwesomeIcon icon={faWhatsapp} className="!size-3.5 text-emerald-500" />{[g.dial_code, g.whatsapp || g.mobile].filter(Boolean).join(" ") || "No number"}</span>
+                                                    ))}
+                                                </span>
                                             </td>
                                             <td className="px-2 py-2">
                                                 {g.group ? <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: `${g.group.color || "#2457D6"}1A`, color: g.group.color || "#2457D6" }}>{g.group.name}</span> : <span className="text-muted-foreground">—</span>}
@@ -346,8 +402,11 @@ export function ShareGuests({
                     )}
                 </div>
                 {selectedIds.size > 0 && willReach < selectedIds.size && (
-                    <p className="text-[11.5px] text-amber-600">
-                        {selectedIds.size - willReach} selected guest{selectedIds.size - willReach === 1 ? " has" : "s have"} no {channel === "email" ? "email address" : "mobile number"} and will be skipped.
+                    <p className="text-[11.5px] text-amber-600" data-skip-note>
+                        {[
+                            outOfAudience ? `${outOfAudience} selected ${outOfAudience === 1 ? "is" : "are"} not ${who === "participant" ? "registered in the app" : "a new guest"}` : "",
+                            noContact ? `${noContact} can't be reached on ${picks.length === 1 ? "this channel" : "any chosen channel"} (no ${picks.map((ch) => (ch === "email" ? "email address" : ch === "in_app" ? "app account" : "mobile number")).join(" / ")})` : "",
+                        ].filter(Boolean).join("; ")} — {selectedIds.size - willReach === 1 ? "this guest" : "these guests"} will be skipped.
                     </p>
                 )}
             </section>
@@ -355,29 +414,45 @@ export function ShareGuests({
             {/* ── Channel + message ────────────────────────────────────── */}
             <section className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-5">
                 <div>
-                    <p className="mb-2 text-[15px] font-bold text-foreground">Select Sharing Channel <span className="text-destructive">*</span></p>
-                    <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Sharing channel">
+                    <p className="mb-2 text-[15px] font-bold text-foreground">Send To <span className="text-destructive">*</span></p>
+                    <Select value={who} onValueChange={(v) => switchWho(v as InviteAudience)}>
+                        <SelectTrigger className="h-11 w-full text-[13px]" aria-label="Send to"><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                            {AUDIENCE_OPTIONS.map((o) => (
+                                <SelectItem key={o.value} value={o.value} className="text-[13px]">
+                                    <span className="font-semibold">{o.label}</span>
+                                    <span className="ml-1.5 text-[11.5px] text-muted-foreground">— {o.hint}</span>
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+
+                <div>
+                    <p className="mb-2 text-[15px] font-bold text-foreground">Select Sharing Channels <span className="text-destructive">*</span> <span className="text-[12px] font-normal text-muted-foreground">— pick one or more</span></p>
+                    <div className={cn("grid gap-3", channels.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")} role="group" aria-label="Sharing channels">
                         {([
                             { v: "whatsapp", title: "WhatsApp", text: "Send instantly via WhatsApp", icon: <FontAwesomeIcon icon={faWhatsapp} className="!size-6 text-emerald-500" />, tint: "bg-emerald-50 dark:bg-emerald-500/10" },
                             { v: "email", title: "Email", text: "Send a formatted invitation via email", icon: <Mail className="size-6 text-sky-600" />, tint: "bg-sky-50 dark:bg-sky-500/10" },
-                        ] as const).map((c) => (
-                            <button key={c.v} type="button" role="radio" aria-checked={channel === c.v} onClick={() => switchChannel(c.v)}
+                            { v: "in_app", title: "In App", text: "To their EventInvit app, with a push", icon: <Smartphone className="size-6 text-violet-600" />, tint: "bg-violet-50 dark:bg-violet-500/10" },
+                        ] as const).filter((c) => channels.includes(c.v)).sort((a, b) => channels.indexOf(a.v) - channels.indexOf(b.v)).map((c) => (
+                            <button key={c.v} type="button" role="checkbox" aria-checked={chosen.includes(c.v)} data-channel={c.v} onClick={() => toggleChannel(c.v)}
                                 className={cn("relative flex items-center gap-3 rounded-xl border p-3 text-left transition",
-                                    channel === c.v ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50")}>
+                                    chosen.includes(c.v) ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50")}>
                                 <span className={cn("grid size-11 shrink-0 place-items-center rounded-lg", c.tint)}>{c.icon}</span>
                                 <span className="min-w-0">
                                     <span className="block text-[14px] font-bold text-foreground">{c.title}</span>
                                     <span className="block text-[11.5px] text-muted-foreground">{c.text}</span>
                                 </span>
-                                <span className={cn("absolute right-3 top-3 grid size-5 place-items-center rounded-full border-2", channel === c.v ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40")}>
-                                    {channel === c.v && <Check className="size-3" />}
+                                <span className={cn("absolute right-3 top-3 grid size-5 place-items-center rounded-md border-2", chosen.includes(c.v) ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40")}>
+                                    {chosen.includes(c.v) && <Check className="size-3" />}
                                 </span>
                             </button>
                         ))}
                     </div>
                 </div>
 
-                {channel === "email" && (
+                {hasEmail && (
                     <div>
                         <p className="mb-1.5 text-[14px] font-bold text-foreground">Email Subject <span className="text-destructive">*</span></p>
                         <Input value={subject} maxLength={200} onChange={(e) => setSubject(e.target.value)} className="h-10 text-[13px]" aria-label="Email subject" />
@@ -385,7 +460,7 @@ export function ShareGuests({
                 )}
 
                 <div>
-                    <p className="mb-1.5 text-[14px] font-bold text-foreground">{channel === "email" ? "Email Invitation Message" : "Invitation Message"} <span className="text-destructive">*</span></p>
+                    <p className="mb-1.5 text-[14px] font-bold text-foreground">{picks.length === 1 && hasEmail ? "Email Invitation Message" : "Invitation Message"} <span className="text-destructive">*</span></p>
                     <div className="overflow-hidden rounded-xl border border-primary/40">
                         <div className="flex flex-wrap items-center gap-0.5 border-b border-border bg-muted/30 px-2 py-1.5">
                             <Tool label="Undo" onClick={() => history("undo")}><Undo2 className="size-4" /></Tool>
@@ -467,11 +542,17 @@ export function ShareGuests({
                     </label>
                 </div>
 
-                {channel === "email" ? (
+                {hasEmail && (
                     <p className="rounded-lg bg-emerald-50 px-3 py-2 text-[11.5px] text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300">
                         Each guest gets this email with their own name and your event details filled in{schedule ? " at the time you choose" : ""}.
                     </p>
-                ) : (
+                )}
+                {picks.includes("in_app") && (
+                    <p className="rounded-lg bg-violet-50 px-3 py-2 text-[11.5px] text-violet-800 dark:bg-violet-500/10 dark:text-violet-300">
+                        Goes to each registered guest&apos;s EventInvit app (Notifications) with a push to their phone{schedule ? " at the time you choose" : ""}. Tapping it opens the invitation. Guests without the app are skipped.
+                    </p>
+                )}
+                {picks.includes("whatsapp") && (
                     <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11.5px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
                         WhatsApp sending is not connected yet. Your invitation is saved for each guest and goes out once it is.
                     </p>
@@ -479,10 +560,10 @@ export function ShareGuests({
 
                 <div className="mt-auto flex flex-wrap gap-2.5 border-t border-border pt-4">
                     <Button variant="outline" className="h-10 text-[13px]" onClick={() => setPreview(true)}>
-                        <Eye className="size-4" />{channel === "email" ? "Preview Email" : "Preview Message"}
+                        <Eye className="size-4" />{picks.length === 1 && hasEmail ? "Preview Email" : "Preview Message"}
                     </Button>
                     <Button variant="outline" className="h-10 text-[13px]" onClick={saveDraft}><Download className="size-4" />Save Draft</Button>
-                    <Button className="ml-auto h-10 px-5 text-[13px] font-semibold" disabled={send.isPending || !selectedIds.size} onClick={submit}>
+                    <Button className="ml-auto h-10 px-5 text-[13px] font-semibold" disabled={send.isPending || !selectedIds.size || !picks.length} onClick={submit}>
                         {send.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
                         {send.isPending ? "Sending..." : schedule ? "Schedule Invitation" : "Send Invitation"}
                     </Button>
@@ -491,11 +572,19 @@ export function ShareGuests({
 
             <Dialog open={preview} onOpenChange={setPreview}>
                 <DialogContent className="sm:max-w-md">
-                    <DialogTitle className="text-[15px]">{channel === "email" ? "Email preview" : "WhatsApp preview"}</DialogTitle>
-                    <DialogDescription className="text-[12px]">As {sample} would read it.</DialogDescription>
-                    {channel === "email" && <p className="text-[13px]"><span className="text-muted-foreground">Subject: </span><span className="font-semibold">{subject}</span></p>}
-                    <div className={cn("whitespace-pre-wrap rounded-xl p-3 text-[13px] leading-relaxed", channel === "whatsapp" ? "bg-[#DCF8C6] text-neutral-900" : "border border-border bg-muted/30")}>
-                        {renderInvite(message, event, sample, link, code)}
+                    <DialogTitle className="text-[15px]">Message preview</DialogTitle>
+                    <DialogDescription className="text-[12px]">As {sample} would read it on {picks.map((ch) => CHANNEL_NAME[ch]).join(", ")}.</DialogDescription>
+                    <div className="flex max-h-[65vh] flex-col gap-4 overflow-y-auto">
+                        {picks.map((ch) => (
+                            <div key={ch} className="flex flex-col gap-1.5">
+                                <p className="text-[12px] font-bold uppercase tracking-wide text-muted-foreground">{CHANNEL_NAME[ch]}</p>
+                                {ch === "email" && <p className="text-[13px]"><span className="text-muted-foreground">Subject: </span><span className="font-semibold">{subject}</span></p>}
+                                {ch === "in_app" && <p className="text-[13px] font-semibold">You&apos;re invited — {event.name}</p>}
+                                <div className={cn("whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl p-3 text-[13px] leading-relaxed", ch === "whatsapp" ? "bg-[#DCF8C6] text-neutral-900" : "border border-border bg-muted/30")}>
+                                    {renderInvite(message, event, sample, link, code)}
+                                </div>
+                            </div>
+                        ))}
                     </div>
                 </DialogContent>
             </Dialog>
@@ -521,7 +610,12 @@ export function SentScreen({
     const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     const h = when.getHours();
     const scheduled = result.status === "scheduled";
-    const isEmail = result.channel === "email";
+    const sentChannels = result.channels?.length ? result.channels : [result.channel];
+    // Email and In App are delivered for real; WhatsApp is only saved for now.
+    const real = sentChannels.filter((c) => c !== "whatsapp");
+    const isEmail = real.length > 0;
+    const hasWhatsapp = sentChannels.includes("whatsapp");
+    const realWord = real.map((c) => (c === "in_app" ? "sent to their app" : "emailed")).join(" and ");
     const failed = result.failed ?? 0;
     return (
         <section className="flex flex-col items-center gap-5 rounded-xl border border-border bg-gradient-to-b from-card to-primary/5 px-5 py-10 text-center">
@@ -533,17 +627,17 @@ export function SentScreen({
                 <h2 className="text-[26px] font-bold text-foreground">{scheduled ? "Invitation Scheduled!" : "Invitation Sent Successfully!"}</h2>
                 <p className="mt-1 text-[14px] text-muted-foreground">
                     {scheduled
-                        ? `Your invitation is scheduled for the selected guests${isEmail ? " and is emailed at that time" : ""}.`
+                        ? `Your invitation is scheduled for the selected guests${isEmail ? ` and is ${realWord} at that time` : ""}.`
                         : isEmail
-                            ? `Your invitation was emailed to ${result.delivered ?? result.recipients} guest${(result.delivered ?? result.recipients) === 1 ? "" : "s"}.`
+                            ? `Your invitation reached ${result.recipients} guest${result.recipients === 1 ? "" : "s"}: ${real.map((c) => `${result.by_channel?.[c]?.delivered ?? 0} by ${CHANNEL_NAME[c]}`).join(", ")}.`
                             : "Your event invitation has been saved for the selected guests."}
                 </p>
                 {isEmail && !scheduled && failed > 0 && (
                     <p className="mx-auto mt-2 max-w-lg text-[12px] text-destructive">
-                        {failed} email{failed === 1 ? "" : "s"} could not be sent. You can resend {failed === 1 ? "it" : "them"} from the invitation list.
+                        {failed} invitation{failed === 1 ? "" : "s"} could not be sent. You can resend {failed === 1 ? "it" : "them"} from the invitation list.
                     </p>
                 )}
-                {!isEmail && (
+                {hasWhatsapp && (
                     <p className="mx-auto mt-2 max-w-lg text-[12px] text-amber-700 dark:text-amber-300">
                         WhatsApp is not connected yet — it reaches the guests once it is.
                     </p>
@@ -551,7 +645,7 @@ export function SentScreen({
             </div>
             <div className="grid w-full max-w-3xl grid-cols-2 gap-4 rounded-xl border border-primary/20 bg-card p-4 text-left md:grid-cols-4">
                 <Stat icon={<Users className="size-6" />} label="Recipients" value={`${result.recipients} Guest${result.recipients === 1 ? "" : "s"}`} />
-                <Stat icon={<Send className="size-6" />} label="Delivery Channel" value={result.channel === "email" ? "Email" : "WhatsApp"} />
+                <Stat icon={<Send className="size-6" />} label="Delivery Channel" value={sentChannels.map((c) => CHANNEL_NAME[c] ?? c).join(", ")} />
                 <Stat icon={<CalendarDays className="size-6" />} label={scheduled ? "Scheduled For" : "Sent On"} value={`${when.getDate()} ${MONTHS[when.getMonth()]} ${when.getFullYear()}`} />
                 <Stat icon={<Clock className="size-6" />} label={scheduled ? "At" : "Sent At"} value={`${String(h % 12 || 12).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`} />
             </div>
