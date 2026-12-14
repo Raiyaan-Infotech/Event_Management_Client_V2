@@ -142,6 +142,12 @@ export function InvitationFlow({ event, code }: { event: ClientEvent; code: stri
                         component_order: d.theme_id === t.code ? d.component_order : null,
                     }))}
                     onCustomize={() => goStep(2)}
+                    // Send Invitation: a changed pick is saved first, so guests get the card shown.
+                    onSend={() => (dirty ? void save(3) : goStep(3))}
+                    sending={update.isPending}
+                    previewTemplate={template}
+                    componentsOverride={design.components}
+                    orderOverride={design.component_order}
                 />
             )}
 

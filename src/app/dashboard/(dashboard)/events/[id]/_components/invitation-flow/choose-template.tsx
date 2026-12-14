@@ -1,20 +1,23 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Info, Pencil, Search, ShieldCheck } from "lucide-react";
+import { Check, Eye, Info, Pencil, Search, Send, ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import type { TemplateOption } from "@/hooks/use-client-portal";
-import type { InvitationData } from "@/components/common/invitation-card";
+import { InvitationCard, type InvitationData } from "@/components/common/invitation-card";
 import { TemplateArtwork } from "@/components/common/template-artwork";
 
 /**
  * Step 1 — Choose Template (design 001.png). The admin's invitation templates
- * the plan allows: search, event category, sort, style chips, the grid, and the
- * Selected Template panel with "Customize This Template".
+ * the plan allows: search, event category, sort, style chips, the grid (4 a
+ * row), and the Selected Template panel: a large preview and three actions —
+ * Customize | Send Invitation | Preview (full-size card on a canvas).
+ * "How It Works" removed (Jamal, 2026-12-14).
  */
 
 const ALL = "all";
@@ -24,15 +27,9 @@ const SORTS = [
     { value: "newest", label: "Newest" },
 ] as const;
 
-const HOW = [
-    { title: "Select a design", text: "Filter by category or style and preview the template." },
-    { title: "Edit & save", text: "Customize the invitation parts, colors and QR style." },
-    { title: "Share with guests", text: "Send via WhatsApp or email to your guest list." },
-    { title: "Track responses", text: "See who it was shared with and on which channel." },
-];
-
 export function ChooseTemplate({
     templates, loading, categories, eventCategoryId, selected, customImage, data, onPick, onCustomize,
+    onSend, sending = false, previewTemplate = null, componentsOverride, orderOverride,
 }: {
     /** Every template on the plan. */
     templates: TemplateOption[];
@@ -44,7 +41,15 @@ export function ChooseTemplate({
     data: InvitationData;
     onPick: (t: TemplateOption) => void;
     onCustomize: () => void;
+    /** Straight to Share with Guests — saves a changed pick first. */
+    onSend: () => void;
+    sending?: boolean;
+    /** The selected card as guests get it (event colour / picture / parts). */
+    previewTemplate?: TemplateOption | null;
+    componentsOverride?: Parameters<typeof InvitationCard>[0]["componentsOverride"];
+    orderOverride?: Parameters<typeof InvitationCard>[0]["orderOverride"];
 }) {
+    const [full, setFull] = useState(false);
     const [search, setSearch] = useState("");
     const [category, setCategory] = useState<string>(eventCategoryId ? String(eventCategoryId) : ALL);
     const [sort, setSort] = useState<string>("popular");
@@ -72,7 +77,7 @@ export function ChooseTemplate({
     const categoryLabel = categories.find((c) => String(c.id) === category)?.name ?? "All";
 
     return (
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
             {/* ── Browse ─────────────────────────────────────────────── */}
             <section className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -121,7 +126,7 @@ export function ChooseTemplate({
                 </div>
 
                 {loading ? (
-                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                         {Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="aspect-[3/4] w-full rounded-lg" />)}
                     </div>
                 ) : shown.length === 0 ? (
@@ -132,7 +137,7 @@ export function ChooseTemplate({
                         </p>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                         {shown.map((t) => {
                             const on = selected?.code === t.code;
                             return (
@@ -163,46 +168,39 @@ export function ChooseTemplate({
 
             {/* ── Side ──────────────────────────────────────────────── */}
             <aside className="flex flex-col gap-4">
-                <section className="rounded-xl border border-border bg-card p-5">
+                <section className="rounded-xl border border-border bg-card p-5" data-selected-template>
                     <h2 className="text-[16px] font-bold text-foreground">Selected Template</h2>
                     {selected ? (
                         <>
-                            <div className="mt-3 flex gap-3 border-b border-border pb-4">
-                                <span className="relative block h-[120px] w-[92px] shrink-0 overflow-hidden rounded-md bg-muted/40">
-                                    <TemplateArtwork template={artFor(selected)} data={data} className="inset-0" cardClassName="rounded-[3px]" />
-                                </span>
+                            <span className="relative mt-3 block aspect-[4/5] w-full overflow-hidden rounded-lg bg-muted/40">
+                                <TemplateArtwork template={artFor(selected)} data={data} className="inset-2" cardClassName="rounded-[4px] shadow-sm" />
+                            </span>
+                            <div className="mt-3 flex items-start justify-between gap-2">
                                 <div className="min-w-0">
                                     <p className="text-[14px] font-bold text-foreground">{selected.name}</p>
-                                    <p className="mt-0.5 line-clamp-3 text-[12px] text-muted-foreground">
+                                    <p className="mt-0.5 line-clamp-2 text-[12px] text-muted-foreground">
                                         {selected.description || [selected.style, selected.background_type].filter(Boolean).join(" · ")}
                                     </p>
-                                    <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
-                                        <Check className="size-3" />QR Enabled
-                                    </span>
                                 </div>
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+                                    <Check className="size-3" />QR Enabled
+                                </span>
                             </div>
-                            <Button className="mt-4 h-10 w-full text-[13px] font-semibold" onClick={onCustomize}>
-                                <Pencil className="size-4" />Customize This Template
-                            </Button>
+                            <div className="mt-4 flex gap-1.5">
+                                <Button variant="outline" className="h-10 shrink-0 px-2.5 text-[12.5px] font-semibold" onClick={onCustomize}>
+                                    <Pencil className="size-4" />Customize
+                                </Button>
+                                <Button className="h-10 min-w-0 flex-1 px-2.5 text-[12.5px] font-semibold" onClick={onSend} disabled={sending}>
+                                    <Send className="size-4" />{sending ? "Saving…" : "Send Invitation"}
+                                </Button>
+                                <Button variant="outline" className="h-10 shrink-0 px-2.5 text-[12.5px] font-semibold" onClick={() => setFull(true)}>
+                                    <Eye className="size-4" />Preview
+                                </Button>
+                            </div>
                         </>
                     ) : (
                         <p className="mt-2 text-[12.5px] text-muted-foreground">Pick a design from the list to continue.</p>
                     )}
-                </section>
-
-                <section className="rounded-xl border border-border bg-card p-5">
-                    <h2 className="text-[16px] font-bold text-foreground">How It Works</h2>
-                    <ol className="mt-3 flex flex-col gap-3">
-                        {HOW.map((h, i) => (
-                            <li key={h.title} className="flex gap-3">
-                                <span className="grid size-6 shrink-0 place-items-center rounded-full bg-primary text-[11.5px] font-bold text-primary-foreground">{i + 1}</span>
-                                <span>
-                                    <span className="block text-[13px] font-semibold text-foreground">{h.title}</span>
-                                    <span className="block text-[12px] text-muted-foreground">{h.text}</span>
-                                </span>
-                            </li>
-                        ))}
-                    </ol>
                 </section>
 
                 <p className="flex items-start gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2.5 text-[12px] text-primary">
@@ -210,6 +208,25 @@ export function ChooseTemplate({
                     Organizers can edit only the properties enabled by the Admin.
                 </p>
             </aside>
+
+            {/* Preview = the full card on a canvas, as guests get it. */}
+            <Dialog open={full} onOpenChange={setFull}>
+                <DialogContent className="w-auto max-w-none border-0 bg-transparent p-0 shadow-none" showCloseButton={false}>
+                    <DialogTitle className="sr-only">Invitation preview</DialogTitle>
+                    <div className="flex flex-col items-center gap-3">
+                        {full && (previewTemplate ?? (selected && artFor(selected))) && (
+                            <InvitationCard
+                                template={(previewTemplate ?? artFor(selected as TemplateOption)) as TemplateOption}
+                                data={data}
+                                componentsOverride={componentsOverride}
+                                orderOverride={orderOverride}
+                                className="w-[min(380px,90vw)]"
+                            />
+                        )}
+                        <Button type="button" variant="secondary" size="sm" onClick={() => setFull(false)}><X className="size-4" />Close</Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }
