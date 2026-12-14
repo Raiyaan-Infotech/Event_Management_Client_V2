@@ -47,7 +47,7 @@ const t = (v?: string | null) => (v ?? "").trim();
 const PLACEHOLDERS: { token: string; label: string; value: (c: InviteCtx) => string }[] = [
     { token: "{guest_name}", label: "Guest name", value: (c) => c.guestName || "Guest" },
     { token: "{event_name}", label: "Event name", value: (c) => t(c.event.name) },
-    { token: "{couple_names}", label: "Couple / host names", value: (c) => hostsOf(c.event) || t(c.event.name) },
+    { token: "{couple_names}", label: "Couple / host names", value: (c) => hostsOf(c.event) },
     // The event form saves host_one = Groom Name, host_two = Bride Name.
     { token: "{groom_name}", label: "Groom name", value: (c) => t(c.event.host_one) },
     { token: "{bride_name}", label: "Bride name", value: (c) => t(c.event.host_two) },
@@ -68,10 +68,10 @@ const PLACEHOLDERS: { token: string; label: string; value: (c: InviteCtx) => str
 ];
 const EMOJI = ["🌸", "💕", "💐", "🎉", "✨", "💍", "🙏", "😊", "❤️", "🕌", "🎊", "🌙"];
 
-/** Email-only gets the email wording; any mix with WhatsApp / In App gets the short one. */
+/** Email-only gets the email wording; any mix with WhatsApp / In App gets the short one. No emoji (Jamal, 2026-12-14). */
 const defaultMessage = (chosen: InviteChannel[]) => chosen.length === 1 && chosen[0] === "email"
-    ? "Dear {guest_name},\nYou are warmly invited to {event_name} of {couple_names}.\n📅 {event_date}, {event_time}\n📍 {venue}\n🗺️ {map_link}\nPlease join us and bless the couple with your gracious presence. 💕\nYour invitation: {invitation_link}\nFor any help: {contact_phone}"
-    : "Hello {guest_name}! 🌸\nYou are warmly invited to {event_name} of {couple_names}.\n📅 {event_date}, {event_time}\n📍 {venue}\n🗺️ {map_link}\nPlease join us and bless the couple. 💕\nYour invitation: {invitation_link}\nFor any help: {contact_phone}";
+    ? "Dear {guest_name},\nYou are warmly invited to {event_name} of {couple_names}.\nDate: {event_date}, {event_time}\nVenue: {venue}\nMap: {map_link}\nPlease join us and bless the couple with your gracious presence.\nYour invitation: {invitation_link}\nFor any help: {contact_phone}"
+    : "Hello {guest_name},\nYou are warmly invited to {event_name} of {couple_names}.\nDate: {event_date}, {event_time}\nVenue: {venue}\nMap: {map_link}\nPlease join us and bless the couple.\nYour invitation: {invitation_link}\nFor any help: {contact_phone}";
 
 /**
  * The message as one guest would read it. A line whose placeholders are all
@@ -81,7 +81,10 @@ const defaultMessage = (chosen: InviteChannel[]) => chosen.length === 1 && chose
 export const renderInvite = (text: string, event: ClientEvent, guestName: string, link: string, code = "") => {
     const ctx: InviteCtx = { event, guestName, link, code };
     const values = new Map(PLACEHOLDERS.map((p) => [p.token, p.value(ctx)]));
-    return text.split("\n").flatMap((line) => {
+    const hosts = values.get("{couple_names}");
+    return text.split("\n").flatMap((raw) => {
+        // No host names: "invited to X of {couple_names}." becomes "invited to X." (same as the server).
+        const line = hosts ? raw : raw.replace(/\s+of\s+\{couple_names\}/g, "");
         const used = line.match(/\{[a-z_]+\}/g)?.filter((tok) => values.has(tok)) ?? [];
         if (used.length && used.every((tok) => !values.get(tok))) return [];
         return [line.replace(/\{[a-z_]+\}/g, (tok) => (values.has(tok) ? values.get(tok)! : tok))];
