@@ -121,6 +121,8 @@ export function ShareGuests({
     const [date, setDate] = useState(todayISO());
     const [time, setTime] = useState("10:00");
     const [preview, setPreview] = useState(false);
+    /** The Send To that has nobody in it — shows the "no guests" popup. */
+    const [emptyWho, setEmptyWho] = useState<InviteAudience | null>(null);
     const box = useRef<HTMLTextAreaElement>(null);
     const send = useSendInvitation(onSent);
 
@@ -197,6 +199,15 @@ export function ShareGuests({
     const toggleChannel = (c: InviteChannel) => applyChosen(chosen.includes(c) ? chosen.filter((x) => x !== c) : [...chosen, c]);
     /** A Send To without a chosen channel (Guests have no In App) drops it; none left = its first one. */
     const switchWho = (w: InviteAudience) => {
+        // Jamal, 2026-12-15: choosing Send To ticks everyone in it on the left
+        // (By Individuals). Nobody in it = a popup, and Send To stays as it was.
+        const members = guests.filter((g) => w === "both" || (w === "participant" ? !!g.registered : !g.registered));
+        if (!members.length) { setEmptyWho(w); return; }
+        setMode("individual");
+        setSearch("");
+        setGroupFilter("all");
+        setGroups(new Set());
+        setPicked(new Set(members.map((g) => g.id)));
         setWho(w);
         const kept = chosen.filter((c) => AUDIENCE_CHANNELS[w].includes(c));
         const next = kept.length ? kept : [AUDIENCE_CHANNELS[w][0]];
@@ -569,6 +580,25 @@ export function ShareGuests({
                     </Button>
                 </div>
             </section>
+
+            <Dialog open={!!emptyWho} onOpenChange={(o) => { if (!o) setEmptyWho(null); }}>
+                <DialogContent className="sm:max-w-sm" data-empty-audience>
+                    <div className="flex flex-col items-center gap-3 text-center">
+                        <span className="grid size-14 place-items-center rounded-full bg-amber-50 text-amber-600 dark:bg-amber-500/10"><Users className="size-7" /></span>
+                        <DialogTitle className="text-[16px]">
+                            {emptyWho === "participant" ? "No participants" : "No guests"}
+                        </DialogTitle>
+                        <DialogDescription className="text-[13px]">
+                            {emptyWho === "participant"
+                                ? "There are no registered participants in your guest list for this event."
+                                : emptyWho === "guest"
+                                    ? "There are no guests (not registered) in your guest list for this event."
+                                    : "There are no guests in your guest list for this event."}
+                        </DialogDescription>
+                        <Button className="mt-1 h-10 w-full text-[13px] font-semibold" onClick={() => setEmptyWho(null)}>Okay</Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
 
             <Dialog open={preview} onOpenChange={setPreview}>
                 <DialogContent className="sm:max-w-md">
