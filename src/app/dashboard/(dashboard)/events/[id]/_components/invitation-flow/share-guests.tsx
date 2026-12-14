@@ -113,7 +113,8 @@ export function ShareGuests({
     const [who, setWho] = useState<InviteAudience>(startWho);
     const [chosen, setChosen] = useState<InviteChannel[]>(() => {
         const saved = (draft?.channels ?? (draft?.channel ? [draft.channel] : [])).filter((c) => AUDIENCE_CHANNELS[startWho].includes(c));
-        return saved.length ? saved : ["whatsapp"];
+        // Nothing ticked until the user ticks it (Jamal, 2026-12-14).
+        return saved;
     });
     const [subject, setSubject] = useState(draft?.subject ?? `Invitation to ${event.name}`);
     const [message, setMessage] = useState(draft?.message ?? defaultMessage(chosen));
@@ -197,7 +198,7 @@ export function ShareGuests({
     };
     /** Multi-select (Jamal, 2026-12-14): click a card to add or remove it. */
     const toggleChannel = (c: InviteChannel) => applyChosen(chosen.includes(c) ? chosen.filter((x) => x !== c) : [...chosen, c]);
-    /** A Send To without a chosen channel (Guests have no In App) drops it; none left = its first one. */
+    /** A Send To without a chosen channel (Guests have no In App) drops it; nothing is ticked for the user. */
     const switchWho = (w: InviteAudience) => {
         // Jamal, 2026-12-15: choosing Send To ticks everyone in it on the left
         // (By Individuals). Nobody in it = a popup, and Send To stays as it was.
@@ -210,8 +211,7 @@ export function ShareGuests({
         setPicked(new Set(members.map((g) => g.id)));
         setWho(w);
         const kept = chosen.filter((c) => AUDIENCE_CHANNELS[w].includes(c));
-        const next = kept.length ? kept : [AUDIENCE_CHANNELS[w][0]];
-        if (next.length !== chosen.length) applyChosen(next);
+        if (kept.length !== chosen.length) applyChosen(kept);
     };
 
     const saveDraft = () => {
@@ -393,6 +393,7 @@ export function ShareGuests({
                                             </td>
                                             <td className="px-2 py-2 text-muted-foreground">
                                                 <span className="flex flex-col gap-0.5">
+                                                    {!picks.length && <span>—</span>}
                                                     {picks.map((ch) => ch === "in_app" ? (
                                                         <span key={ch} className="flex items-center gap-1.5"><Smartphone className="size-3.5" />{g.registered ? "App account" : "Not registered"}</span>
                                                     ) : ch === "email" ? (
@@ -412,7 +413,7 @@ export function ShareGuests({
                         </div>
                     )}
                 </div>
-                {selectedIds.size > 0 && willReach < selectedIds.size && (
+                {picks.length > 0 && selectedIds.size > 0 && willReach < selectedIds.size && (
                     <p className="text-[11.5px] text-amber-600" data-skip-note>
                         {[
                             outOfAudience ? `${outOfAudience} selected ${outOfAudience === 1 ? "is" : "are"} not ${who === "participant" ? "registered in the app" : "a new guest"}` : "",
@@ -570,7 +571,7 @@ export function ShareGuests({
                 )}
 
                 <div className="mt-auto flex flex-wrap gap-2.5 border-t border-border pt-4">
-                    <Button variant="outline" className="h-10 text-[13px]" onClick={() => setPreview(true)}>
+                    <Button variant="outline" className="h-10 text-[13px]" disabled={!picks.length} onClick={() => setPreview(true)}>
                         <Eye className="size-4" />{picks.length === 1 && hasEmail ? "Preview Email" : "Preview Message"}
                     </Button>
                     <Button variant="outline" className="h-10 text-[13px]" onClick={saveDraft}><Download className="size-4" />Save Draft</Button>
