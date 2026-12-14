@@ -643,7 +643,7 @@ function DayDesignPicker({ theme, order, startDate, day, onDayChange, onChange }
             <p className="mt-2.5 text-[12.5px] text-muted-foreground">
                 Select a design for Day {active + 1}{iso ? ` (${formatDate(iso)})` : ''}
             </p>
-            <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" role="radiogroup" aria-label={`Design for Day ${active + 1}`}>
+            <div className="mt-3 grid grid-cols-4 gap-2.5 sm:grid-cols-7" role="radiogroup" aria-label={`Design for Day ${active + 1}`}>
                 {designs.map((d) => {
                     const on = d.day === chosen;
                     const url = mediaUrl(d.image_url);
@@ -655,11 +655,11 @@ function DayDesignPicker({ theme, order, startDate, day, onDayChange, onChange }
                             aria-checked={on}
                             onClick={() => pick(d.day)}
                             className={cn(
-                                'flex min-w-0 flex-col items-stretch rounded-xl border bg-card p-1.5 text-center transition',
+                                'flex min-w-0 flex-col items-stretch rounded-lg border bg-card p-1 text-center transition',
                                 on ? 'border-2 border-primary' : 'border-border hover:border-primary/50',
                             )}
                         >
-                            <span className="block aspect-[3/4] w-full overflow-hidden rounded-lg bg-muted">
+                            <span className="block aspect-[9/16] w-full overflow-hidden rounded-md bg-muted">
                                 {url ? (
                                     // eslint-disable-next-line @next/next/no-img-element
                                     <img src={url} alt={`Design ${d.day}`} className="h-full w-full object-cover object-top" />
@@ -669,11 +669,11 @@ function DayDesignPicker({ theme, order, startDate, day, onDayChange, onChange }
                                     </span>
                                 )}
                             </span>
-                            <span className={cn('mt-1.5 text-[13px] font-medium', on ? 'text-primary' : 'text-foreground')}>
+                            <span className={cn('mt-1 text-[12px] font-medium', on ? 'text-primary' : 'text-foreground')}>
                                 Design {d.day}
                             </span>
                             {on ? (
-                                <span className="mt-1 self-start rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                <span className="mb-0.5 mt-0.5 self-center rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10.5px] font-semibold text-emerald-600 dark:text-emerald-400">
                                     Selected
                                 </span>
                             ) : null}
