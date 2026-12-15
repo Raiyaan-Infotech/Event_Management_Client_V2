@@ -14,7 +14,7 @@ import { api, ApiError, type Pagination } from '@/lib/api-client';
  * No RSVP anywhere in this flow.
  */
 
-export type InviteChannel = 'whatsapp' | 'email' | 'in_app';
+export type InviteChannel = 'whatsapp' | 'email' | 'in_app' | 'push';
 /**
  * Who an invitation goes to (Jamal, 2026-12-14): `guest` = not registered in
  * the app (WhatsApp, Email); `participant` = has an EventInvit app account
@@ -25,9 +25,15 @@ export type InviteAudience = 'guest' | 'participant' | 'both';
 export const AUDIENCE_CHANNELS: Record<InviteAudience, InviteChannel[]> = {
     // WhatsApp hidden from the send screen (Jamal, 2026-12-15) until a provider is connected.
     guest: ['email'],
-    participant: ['email', 'in_app'],
-    both: ['email', 'in_app'],
+    participant: ['email', 'in_app', 'push'],
+    both: ['email', 'in_app', 'push'],
 };
+
+/** Where a tap on an In App / Push invitation opens in the app. */
+export type InviteDestination = 'event_details' | 'invitation' | 'rsvp' | 'event_home';
+/** The channel's own fields (Customize step, 2026-12-15). `image`: an upload URL, 'card' = the invitation card, '' = none. */
+export interface InAppPayload { title: string; short_message: string; image: string; button_label: string; destination: InviteDestination }
+export interface PushPayload { title: string; image: string; destination: InviteDestination; sound: boolean; badge: boolean }
 export type InviteStatus = 'recorded' | 'scheduled' | 'sent' | 'delivered' | 'failed';
 
 export interface AudienceGuest {
@@ -64,6 +70,8 @@ export interface InvitationSendRow {
     subject: string | null;
     message: string;
     status: InviteStatus;
+    payload?: (Partial<InAppPayload & PushPayload> & { timezone?: string }) | null;
+    template_code?: string | null;
     scheduled_at: string | null;
     sent_at: string | null;
     delivered_at: string | null;
@@ -89,7 +97,7 @@ export interface InvitationStats {
     failed: number;
     guests: number;
     joined: number;
-    by_channel: { whatsapp: number; email: number; in_app?: number };
+    by_channel: { whatsapp: number; email: number; in_app?: number; push?: number };
 }
 
 export interface InvitationSendList {
@@ -111,6 +119,11 @@ export interface SendInvitationPayload {
     message: string;
     /** Each channel its own message (2026-12-15); email is HTML. */
     messages?: Partial<Record<InviteChannel, string>>;
+    /** In App / Push fields, per channel. */
+    payload?: { in_app?: InAppPayload; push?: PushPayload };
+    template_code?: string;
+    /** The IANA zone the schedule was picked in (shown back later). */
+    timezone?: string;
     scheduled_at?: string;
 }
 
@@ -118,7 +131,7 @@ export interface SendInvitationResult {
     batch_key: string;
     channel: InviteChannel;
     channels?: InviteChannel[];
-    by_channel?: Partial<Record<InviteChannel, { recipients: number; delivered: number; failed: number; skipped: number }>>;
+    by_channel?: Partial<Record<InviteChannel, { recipients: number; delivered: number; failed: number; skipped: number; reasons?: string[] }>>;
     status: 'recorded' | 'scheduled' | 'sent' | 'failed';
     recipients: number;
     /** Email only: how many went out / could not be sent. */
@@ -178,7 +191,7 @@ export function useSendInvitation(onDone?: (r: SendInvitationResult) => void) {
                 toast.warning(`${r.skipped} guest${r.skipped === 1 ? ' was' : 's were'} skipped`, {
                     description: (r.channels?.length ?? 1) > 1
                         ? 'They could not be reached on any chosen channel.'
-                        : `No ${r.channel === 'email' ? 'email address' : r.channel === 'in_app' ? 'app account' : 'mobile number'} on file.`,
+                        : `No ${r.channel === 'email' ? 'email address' : r.channel === 'whatsapp' ? 'mobile number' : 'app account'} on file.`,
                 });
             }
             qc.invalidateQueries({ queryKey: KEY, refetchType: 'all' });

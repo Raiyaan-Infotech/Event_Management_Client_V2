@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import {
-    CalendarClock, ChevronLeft, ChevronRight, Download, Eye, Image as ImageIcon, Info, Layers, Loader2, Mail,
+    Bell, CalendarClock, ChevronLeft, ChevronRight, Download, Eye, Image as ImageIcon, Info, Layers, Loader2, Mail,
     MoreHorizontal, Pencil, Plus, Search, Send, Share2, Smartphone, Trash2, UserCheck, Users,
 } from "lucide-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -112,7 +112,7 @@ export function TrackResponses({
                     r.guest?.mobile ? `${r.guest.dial_code ?? ""} ${r.guest.mobile}`.trim() : "",
                     r.guest?.email ?? "",
                     r.guest?.group?.name ?? "",
-                    r.channel === "email" ? "Email" : r.channel === "in_app" ? "In App" : "WhatsApp",
+                    r.channel === "email" ? "Email" : r.channel === "in_app" ? "In App" : r.channel === "push" ? "Push" : "WhatsApp",
                     r.status === "scheduled" ? "" : prettyStamp(r.sent_at ?? r.created_at),
                     r.status === "scheduled" ? prettyStamp(r.scheduled_at) : "",
                     STATUS_META[r.status]?.label ?? r.status,
@@ -184,6 +184,8 @@ export function TrackResponses({
                                 <SelectItem value="all">Channel: All</SelectItem>
                                 <SelectItem value="whatsapp">WhatsApp</SelectItem>
                                 <SelectItem value="email">Email</SelectItem>
+                                <SelectItem value="in_app">In App</SelectItem>
+                                <SelectItem value="push">Push</SelectItem>
                             </SelectContent>
                         </Select>
                         <Button variant="outline" className="h-10 text-[13px]" disabled={empty || exporting} onClick={() => void exportCsv()}>
@@ -252,8 +254,8 @@ export function TrackResponses({
                                                 </td>
                                                 <td className="px-2 py-3">
                                                     <span className="flex items-center gap-1.5">
-                                                        {r.channel === "email" ? <Mail className="size-4 text-sky-600" /> : r.channel === "in_app" ? <Smartphone className="size-4 text-violet-600" /> : <FontAwesomeIcon icon={faWhatsapp} className="!size-4 text-emerald-500" />}
-                                                        {r.channel === "email" ? "Email" : r.channel === "in_app" ? "In App" : "WhatsApp"}
+                                                        {r.channel === "email" ? <Mail className="size-4 text-sky-600" /> : r.channel === "in_app" ? <Smartphone className="size-4 text-violet-600" /> : r.channel === "push" ? <Bell className="size-4 text-amber-500" /> : <FontAwesomeIcon icon={faWhatsapp} className="!size-4 text-emerald-500" />}
+                                                        {r.channel === "email" ? "Email" : r.channel === "in_app" ? "In App" : r.channel === "push" ? "Push" : "WhatsApp"}
                                                     </span>
                                                 </td>
                                                 <td className="px-2 py-3 text-muted-foreground">
@@ -358,6 +360,7 @@ export function TrackResponses({
                                     { label: "WhatsApp", n: stats!.by_channel.whatsapp, cls: "bg-primary" },
                                     { label: "Email", n: stats!.by_channel.email, cls: "bg-sky-500" },
                                     { label: "In App", n: stats!.by_channel.in_app ?? 0, cls: "bg-violet-500" },
+                                    { label: "Push", n: stats!.by_channel.push ?? 0, cls: "bg-amber-500" },
                                 ]).map((b) => (
                                     <div key={b.label} className="grid grid-cols-[80px_1fr_36px] items-center gap-3 text-[12.5px]">
                                         <span className="font-medium text-foreground">{b.label}</span>

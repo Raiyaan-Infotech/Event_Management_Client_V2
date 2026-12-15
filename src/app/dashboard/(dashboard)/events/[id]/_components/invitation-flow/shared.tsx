@@ -1,28 +1,32 @@
 "use client";
 
-import { Check, Mail } from "lucide-react";
+import { Check, Send } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ClientEvent } from "@/hooks/use-client-events";
 import type { TemplateOption } from "@/hooks/use-client-portal";
 import type { InvitationData } from "@/components/common/invitation-card";
 
 /**
- * Shared pieces of the Invitations flow (Jamal's "Template" designs, 2026-11-18):
- * the header card, the 4-step bar, and the invitation DESIGN the host edits —
+ * Shared pieces of the Send Invitation flow: the header, the 5-step bar, and
+ * the invitation card DESIGN the host edits (Customize → Card Design tab) —
  * only the old invitation-form fields (template, component switches + order,
  * primary + secondary colour, QR style, own picture, event logo).
  */
 
+/** Send Invitation (Jamal's mockups, 2026-12-15): five steps, one channel per send. */
 export const FLOW_STEPS = [
-    { n: 1, label: "Choose Template" },
-    { n: 2, label: "Customize & Save" },
-    { n: 3, label: "Share with Guests" },
+    { n: 1, label: "Select Channel" },
+    { n: 2, label: "Select Template" },
+    { n: 3, label: "Customize" },
+    { n: 4, label: "Select Guests" },
+    { n: 5, label: "Review & Send" },
 ] as const;
 /**
- * 1-3 = the wizard. 4 = the Shared Invitations list — its own page, not a
- * wizard step (Jamal, 2026-11-18: no step bar or "STEP 4" there, list only).
+ * 1-5 = the wizard. 6 = the invitations list — its own page, not a wizard
+ * step (no step bar there). Becomes Invitation History in part 2.
  */
-export type FlowStep = 1 | 2 | 3 | 4;
+export type FlowStep = 1 | 2 | 3 | 4 | 5 | 6;
+export const LIST_STEP: FlowStep = 6;
 
 /* ── The design ───────────────────────────────────────────────────────── */
 
@@ -163,59 +167,50 @@ export const initials = (name?: string | null) =>
 /* ── Header card + step bar ───────────────────────────────────────────── */
 
 export function FlowHeader({
-    title, subtitle, event, code, step,
-}: { title: string; subtitle: string; event: ClientEvent; code: string; step: FlowStep }) {
-    const category = (event.category?.name ?? "").toUpperCase();
+    title, subtitle, icon: Icon = Send,
+}: { title: string; subtitle: string; icon?: React.ComponentType<{ className?: string }> }) {
     return (
-        <div className="flex flex-wrap items-center gap-4 rounded-xl border border-border bg-card px-5 py-4">
-            <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Mail className="size-6" /></span>
+        <div className="flex items-center gap-4">
+            <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Icon className="size-6" /></span>
             <div className="min-w-0 flex-1">
-                <h1 className="text-[20px] font-bold leading-tight text-foreground">{title}</h1>
-                <p className="mt-0.5 text-[13px] text-muted-foreground">
-                    {subtitle} • {hostsOf(event) || event.name}
-                </p>
+                <h1 className="text-[22px] font-bold leading-tight text-foreground">{title}</h1>
+                <p className="mt-0.5 text-[13px] text-muted-foreground">{subtitle}</p>
             </div>
-            <span className="hidden text-[11.5px] font-medium tracking-wide text-muted-foreground sm:inline">
-                {[category, `EVENT ${code.replace(/^#/, "")}`].filter(Boolean).join(" · ")}
-            </span>
-            {step <= FLOW_STEPS.length && (
-                <span className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-1.5 text-[12px] font-bold text-primary">
-                    STEP {step} OF {FLOW_STEPS.length}
-                </span>
-            )}
         </div>
     );
 }
 
+/** The step bar (design 01-05): numbered circles, a tick once passed, the line filled up to the current step. */
 export function FlowStepper({
-    step, done, onStep,
-}: { step: FlowStep; done: (n: FlowStep) => boolean; onStep: (n: FlowStep) => void }) {
+    step, canOpen, onStep,
+}: { step: FlowStep; canOpen: (n: FlowStep) => boolean; onStep: (n: FlowStep) => void }) {
     return (
-        <nav aria-label="Invitation steps" className="rounded-xl border border-border bg-card px-4 py-3">
-            <ol className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+        <nav aria-label="Invitation steps" className="border-b border-border pb-4">
+            <ol className="flex flex-wrap items-center gap-x-2 gap-y-3">
                 {FLOW_STEPS.map((s, i) => {
                     const n = s.n as FlowStep;
                     const current = step === n;
-                    const complete = !current && done(n);
+                    const passed = n < step;
+                    const open = !current && canOpen(n);
                     return (
-                        <li key={s.n} className="flex items-center gap-3">
+                        <li key={s.n} className="flex min-w-0 flex-1 items-center gap-2 last:flex-none">
                             <button
                                 type="button"
+                                disabled={!open}
                                 onClick={() => onStep(n)}
                                 aria-current={current ? "step" : undefined}
-                                className="flex items-center gap-2 rounded-md px-1 py-0.5 text-[13px] font-semibold transition hover:opacity-80"
+                                data-step={n}
+                                className="flex shrink-0 items-center gap-2 rounded-md py-0.5 text-[13.5px] font-semibold transition enabled:hover:opacity-80 disabled:cursor-default"
                             >
                                 <span className={cn(
-                                    "grid size-6 place-items-center rounded-full text-[11.5px] font-bold",
-                                    current ? "bg-primary text-primary-foreground"
-                                        : complete ? "bg-emerald-500 text-white"
-                                            : "border border-border text-muted-foreground",
+                                    "grid size-8 place-items-center rounded-full text-[13px] font-bold",
+                                    current || passed ? "bg-primary text-primary-foreground" : "border border-border bg-card text-muted-foreground",
                                 )}>
-                                    {complete ? <Check className="size-3.5" /> : s.n}
+                                    {passed ? <Check className="size-4" /> : s.n}
                                 </span>
-                                <span className={cn(current ? "text-primary" : complete ? "text-foreground" : "text-muted-foreground")}>{s.label}</span>
+                                <span className={cn("whitespace-nowrap", current ? "text-primary" : passed ? "text-foreground" : "text-muted-foreground")}>{s.label}</span>
                             </button>
-                            {i < FLOW_STEPS.length - 1 && <span className="hidden h-px w-10 bg-border md:block lg:w-24" aria-hidden />}
+                            {i < FLOW_STEPS.length - 1 && <span className={cn("hidden h-0.5 min-w-6 flex-1 rounded md:block", passed ? "bg-primary" : "bg-border")} aria-hidden />}
                         </li>
                     );
                 })}

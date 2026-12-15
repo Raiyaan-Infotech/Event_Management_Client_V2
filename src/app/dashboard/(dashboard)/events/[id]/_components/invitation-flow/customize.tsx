@@ -3,8 +3,8 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import {
-    ArrowRight, Check, Eye, GripVertical, Image as ImageIcon, Info, Loader2, Palette, Pencil,
-    QrCode, RotateCcw, Save, Upload, X,
+    Check, Eye, GripVertical, Image as ImageIcon, Info, Loader2, Palette, Pencil,
+    QrCode, RotateCcw, Upload, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -26,7 +26,8 @@ import {
 } from "./shared";
 
 /**
- * Step 2 — Customize & Save (design 02.png). Only the OLD invitation-form fields
+ * Customize → Card Design tab (was step 2 "Customize & Save", design 02.png;
+ * a tab since the Send Invitation redesign, 2026-12-15). Only the OLD invitation-form fields
  * (Jamal, 2026-11-18): component switches + order, template, primary and
  * secondary colour, own picture (custom templates), event logo, QR style. The
  * event's title, names, date and venue are shown read-only — they are edited
@@ -41,9 +42,9 @@ const QR_STYLES = [
 ] as const;
 type Tab = "content" | "design" | "media" | "qr";
 
-export function Customize({
+export function CardDesign({
     event, design, setDesign, template, templates, data, components, order,
-    dirty, saving, eventInfoHref, onReset, onSaveDraft, onSaveContinue,
+    dirty, eventInfoHref, onReset,
 }: {
     event: ClientEvent;
     design: InvitationDesign;
@@ -56,11 +57,8 @@ export function Customize({
     components: Record<ComponentKey, boolean>;
     order: ComponentKey[];
     dirty: boolean;
-    saving: boolean;
     eventInfoHref: string;
     onReset: () => void;
-    onSaveDraft: () => void;
-    onSaveContinue: () => void;
 }) {
     const [tab, setTab] = useState<Tab>("content");
     const [full, setFull] = useState(false);
@@ -234,16 +232,11 @@ export function Customize({
                     </div>
                 )}
 
-                <div className="mt-auto flex flex-wrap gap-2 border-t border-border pt-4">
-                    <Button variant="outline" className="h-10 text-[13px]" disabled={!dirty || saving} onClick={onReset}>
+                <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-4">
+                    <Button variant="outline" className="h-10 text-[13px]" disabled={!dirty} onClick={onReset}>
                         <RotateCcw className="size-4" />Reset Changes
                     </Button>
-                    <Button variant="outline" className="h-10 text-[13px]" disabled={saving || !design.theme_id} onClick={onSaveDraft}>
-                        {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}Save Draft
-                    </Button>
-                    <Button className="ml-auto h-10 text-[13px] font-semibold" disabled={saving || !design.theme_id || (isCustom && !design.custom_image)} onClick={onSaveContinue}>
-                        {saving ? <Loader2 className="size-4 animate-spin" /> : <ArrowRight className="size-4" />}{saving ? "Saving..." : "Save & Continue"}
-                    </Button>
+                    <p className="text-[11.5px] text-muted-foreground">{dirty ? "Your card changes are saved when you press Next." : "No card changes."}</p>
                 </div>
                 {isCustom && !design.custom_image && (
                     <p className="-mt-2 text-[11.5px] text-destructive">This custom template needs your image (Media tab) before you continue.</p>

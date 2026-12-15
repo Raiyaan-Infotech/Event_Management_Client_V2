@@ -70,6 +70,10 @@ export const TOOLBAR_VARIANTS = {
 
 export interface RichTextEditorRef {
     insertTextAtCursor: (text: string) => void;
+    /** HTML at the caret (Send Invitation → Add Elements → Event Details). */
+    insertHtmlAtCursor: (html: string) => void;
+    /** A picture at the caret — only when `allowImages` is set. */
+    insertImageAtCursor: (url: string) => void;
 }
 
 interface RichTextEditorProps {
@@ -83,6 +87,8 @@ interface RichTextEditorProps {
     /** Marks the field invalid, matching every other input on these forms. */
     invalid?: boolean;
     minHeight?: number;
+    /** Keep <img> in the document (Quill drops any format not listed). Off by default. */
+    allowImages?: boolean;
 }
 
 export const RichTextEditor = React.forwardRef<RichTextEditorRef, RichTextEditorProps>(({
@@ -94,6 +100,7 @@ export const RichTextEditor = React.forwardRef<RichTextEditorRef, RichTextEditor
     customButtons,
     invalid,
     minHeight = 260,
+    allowImages = false,
 }, ref) => {
     const [isSourceMode, setIsSourceMode] = useState(false);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -105,6 +112,7 @@ export const RichTextEditor = React.forwardRef<RichTextEditorRef, RichTextEditor
     const formats = [
         'bold', 'italic', 'underline', 'strike', 'blockquote',
         'list', 'indent', 'align', 'link', 'color', 'background',
+        ...(allowImages ? ['image'] : []),
     ];
 
     React.useImperativeHandle(ref, () => ({
@@ -131,6 +139,24 @@ export const RichTextEditor = React.forwardRef<RichTextEditorRef, RichTextEditor
             const range = quill.getSelection() ?? { index: quill.getLength(), length: 0 };
             quill.insertText(range.index, text);
             quill.setSelection(range.index + text.length);
+        },
+        insertHtmlAtCursor: (html: string) => {
+            const quill = quillRef.current?.getEditor?.();
+            if (isSourceMode || !quill) { onChange(value + html); return; }
+            quill.focus();
+            const range = quill.getSelection() ?? { index: quill.getLength() - 1, length: 0 };
+            let at = range.index;
+            // A block goes on its own line, never glued to the end of the line the caret is on.
+            if (at > 0 && quill.getText(at - 1, 1) !== '\n') { quill.insertText(at, '\n', 'user'); at += 1; }
+            quill.clipboard.dangerouslyPasteHTML(at, html, 'user');
+        },
+        insertImageAtCursor: (url: string) => {
+            const quill = quillRef.current?.getEditor?.();
+            if (isSourceMode || !quill) { onChange(`${value}<p><img src="${url}"></p>`); return; }
+            quill.focus();
+            const range = quill.getSelection() ?? { index: quill.getLength(), length: 0 };
+            quill.insertEmbed(range.index, 'image', url, 'user');
+            quill.setSelection(range.index + 1);
         },
     }));
 
