@@ -15,7 +15,8 @@ import { TemplateArtwork } from "@/components/common/template-artwork";
 /**
  * Step 1 — Choose Template (design 001.png). The admin's invitation templates
  * the plan allows: search, event category, sort, style chips, the grid (4 a
- * row), and the Selected Template panel: a large preview and three actions —
+ * row), and the Selected Template panel (large preview, no buttons). The
+ * selected card in the grid carries the actions (Jamal, 2026-12-15):
  * Preview (full-size card on a canvas) | Send Invitation | Customize.
  * "How It Works" removed (Jamal, 2026-12-14).
  */
@@ -141,9 +142,10 @@ export function ChooseTemplate({
                         {shown.map((t) => {
                             const on = selected?.code === t.code;
                             return (
-                                <button key={t.code} type="button" aria-pressed={on} onClick={() => onPick(t)} data-template={t.code}
+                                <div key={t.code} data-template={t.code}
                                     className={cn("group flex flex-col rounded-lg border-2 bg-card p-2 text-left transition",
                                         on ? "border-primary shadow-sm" : "border-border hover:border-primary/40")}>
+                                    <button type="button" aria-pressed={on} onClick={() => onPick(t)} aria-label={`Select ${t.name}`} className="flex flex-col text-left">
                                     <span className="flex items-start justify-between gap-1 px-0.5">
                                         <span className="min-w-0">
                                             <span className="block truncate text-[12.5px] font-semibold text-foreground" title={t.name}>{t.name}</span>
@@ -154,7 +156,22 @@ export function ChooseTemplate({
                                     <span className="relative mt-1.5 block aspect-[4/5] w-full overflow-hidden rounded bg-muted/40">
                                         <TemplateArtwork template={artFor(t)} data={data} className="inset-1.5" cardClassName="rounded-[3px] shadow-sm" />
                                     </span>
-                                </button>
+                                    </button>
+                                    {/* The selected card carries the actions (Jamal, 2026-12-15): Preview | Send Invitation | Customize. */}
+                                    {on && (
+                                        <div className="mt-2 grid grid-cols-3 gap-1" data-card-actions>
+                                            <Button variant="outline" className="h-auto min-w-0 flex-col gap-0.5 whitespace-normal px-1 py-1.5 text-[11px] font-semibold leading-tight" onClick={() => setFull(true)}>
+                                                <Eye className="size-4" />Preview
+                                            </Button>
+                                            <Button className="h-auto min-w-0 flex-col gap-0.5 whitespace-normal px-1 py-1.5 text-[11px] font-semibold leading-tight" onClick={onSend} disabled={sending}>
+                                                <Send className="size-4" />{sending ? "Saving…" : "Send Invitation"}
+                                            </Button>
+                                            <Button variant="outline" className="h-auto min-w-0 flex-col gap-0.5 whitespace-normal px-1 py-1.5 text-[11px] font-semibold leading-tight" onClick={onCustomize}>
+                                                <Pencil className="size-4" />Customize
+                                            </Button>
+                                        </div>
+                                    )}
+                                </div>
                             );
                         })}
                     </div>
@@ -185,18 +202,6 @@ export function ChooseTemplate({
                                 <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
                                     <Check className="size-3" />QR Enabled
                                 </span>
-                            </div>
-                            {/* Order (Jamal, 2026-12-15): Preview | Send Invitation | Customize. */}
-                            <div className="mt-4 flex gap-1.5">
-                                <Button variant="outline" className="h-10 shrink-0 px-2.5 text-[12.5px] font-semibold" onClick={() => setFull(true)}>
-                                    <Eye className="size-4" />Preview
-                                </Button>
-                                <Button className="h-10 min-w-0 flex-1 px-2.5 text-[12.5px] font-semibold" onClick={onSend} disabled={sending}>
-                                    <Send className="size-4" />{sending ? "Saving…" : "Send Invitation"}
-                                </Button>
-                                <Button variant="outline" className="h-10 shrink-0 px-2.5 text-[12.5px] font-semibold" onClick={onCustomize}>
-                                    <Pencil className="size-4" />Customize
-                                </Button>
                             </div>
                         </>
                     ) : (
