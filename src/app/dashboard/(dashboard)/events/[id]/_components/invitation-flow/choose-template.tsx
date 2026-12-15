@@ -16,7 +16,7 @@ import { TemplateArtwork } from "@/components/common/template-artwork";
  * Step 1 — Choose Template (design 001.png). The admin's invitation templates
  * the plan allows: search, event category, sort, style chips, the grid (4 a
  * row), and the Selected Template panel: a large preview and three actions —
- * Customize | Send Invitation | Preview (full-size card on a canvas).
+ * Preview (full-size card on a canvas) | Send Invitation | Customize.
  * "How It Works" removed (Jamal, 2026-12-14).
  */
 
@@ -186,15 +186,16 @@ export function ChooseTemplate({
                                     <Check className="size-3" />QR Enabled
                                 </span>
                             </div>
+                            {/* Order (Jamal, 2026-12-15): Preview | Send Invitation | Customize. */}
                             <div className="mt-4 flex gap-1.5">
-                                <Button variant="outline" className="h-10 shrink-0 px-2.5 text-[12.5px] font-semibold" onClick={onCustomize}>
-                                    <Pencil className="size-4" />Customize
+                                <Button variant="outline" className="h-10 shrink-0 px-2.5 text-[12.5px] font-semibold" onClick={() => setFull(true)}>
+                                    <Eye className="size-4" />Preview
                                 </Button>
                                 <Button className="h-10 min-w-0 flex-1 px-2.5 text-[12.5px] font-semibold" onClick={onSend} disabled={sending}>
                                     <Send className="size-4" />{sending ? "Saving…" : "Send Invitation"}
                                 </Button>
-                                <Button variant="outline" className="h-10 shrink-0 px-2.5 text-[12.5px] font-semibold" onClick={() => setFull(true)}>
-                                    <Eye className="size-4" />Preview
+                                <Button variant="outline" className="h-10 shrink-0 px-2.5 text-[12.5px] font-semibold" onClick={onCustomize}>
+                                    <Pencil className="size-4" />Customize
                                 </Button>
                             </div>
                         </>
