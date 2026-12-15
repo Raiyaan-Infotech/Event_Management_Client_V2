@@ -2,8 +2,8 @@
 
 import { useMemo, useRef, useState } from "react";
 import {
-    Bold, Braces, CalendarDays, Check, ChevronDown, Clock, Copy, Download, Eye, FileText, Filter, Home, Italic, Link2, List,
-    ListOrdered, Loader2, Mail, Plus, Redo2, Search, Send, Smartphone, Smile, Strikethrough, Undo2, Users, UserRound,
+    Braces, CalendarDays, Check, ChevronDown, Clock, Copy, Download, Eye, FileText, Filter, Home, Link2, List,
+    ListOrdered, Loader2, Mail, Plus, Redo2, Search, Send, Smartphone, Smile, Undo2, Users, UserRound,
 } from "lucide-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { RichTextEditor, htmlIsEmpty, htmlToText, type RichTextEditorRef } from "@/components/common/rich-text-editor";
 import type { ClientEvent } from "@/hooks/use-client-events";
 import {
     AUDIENCE_CHANNELS, useInvitationAudience, useSendInvitation,
@@ -68,10 +69,32 @@ const PLACEHOLDERS: { token: string; label: string; value: (c: InviteCtx) => str
 ];
 const EMOJI = ["🌸", "💕", "💐", "🎉", "✨", "💍", "🙏", "😊", "❤️", "🕌", "🎊", "🌙"];
 
-/** Email-only gets the email wording; any mix with WhatsApp / In App gets the short one. No emoji (Jamal, 2026-12-14). */
-const defaultMessage = (chosen: InviteChannel[]) => chosen.length === 1 && chosen[0] === "email"
-    ? "Dear {guest_name},\nYou are warmly invited to {event_name} of {couple_names}.\nDate: {event_date}, {event_time}\nVenue: {venue}\nMap: {map_link}\nPlease join us and bless the couple with your gracious presence.\nYour invitation: {invitation_link}\nFor any help: {contact_phone}"
-    : "Hello {guest_name},\nYou are warmly invited to {event_name} of {couple_names}.\nDate: {event_date}, {event_time}\nVenue: {venue}\nMap: {map_link}\nPlease join us and bless the couple.\nYour invitation: {invitation_link}\nFor any help: {contact_phone}";
+/**
+ * Each channel has its own message (Jamal, 2026-12-15): Email = rich text (HTML,
+ * with an HTML view), In App = plain text (the app shows text). No emoji (2026-12-14).
+ */
+const DEFAULT_APP = "Hello {guest_name},\nYou are warmly invited to {event_name} of {couple_names}.\nDate: {event_date}, {event_time}\nVenue: {venue}\nMap: {map_link}\nPlease join us and bless the couple.\nYour invitation: {invitation_link}\nFor any help: {contact_phone}";
+const DEFAULT_EMAIL = ["Dear {guest_name},", "You are warmly invited to {event_name} of {couple_names}.", "Date: {event_date}, {event_time}", "Venue: {venue}", "Map: {map_link}", "Please join us and bless the couple with your gracious presence.", "Your invitation: {invitation_link}", "For any help: {contact_phone}"]
+    .map((l) => `<p>${l}</p>`).join("");
+/** The editor writes every space as &nbsp; (lines would not wrap in a mail client); cleaned on preview and send, not while typing. */
+const cleanSpaces = (html: string) => html.replace(/&nbsp;/g, " ");
+const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** renderInvite for the email HTML (same rules as the server): a paragraph whose placeholders are all empty is left out. */
+export const renderInviteHtml = (html: string, event: ClientEvent, guestName: string, link: string, code = "") => {
+    const ctx: InviteCtx = { event, guestName, link, code };
+    const values = new Map(PLACEHOLDERS.map((p) => [p.token, p.value(ctx)]));
+    const hosts = values.get("{couple_names}");
+    return cleanSpaces(html).split(/(?<=<\/p>|<\/li>|<br\s*\/?>)/i).map((raw) => {
+        const chunk = hosts ? raw : raw.replace(/\s+of\s+\{couple_names\}/g, "");
+        const used = chunk.match(/\{[a-z_]+\}/g)?.filter((tok) => values.has(tok)) ?? [];
+        if (used.length && used.every((tok) => !values.get(tok))) return "";
+        return chunk.replace(/\{[a-z_]+\}/g, (tok) => (values.has(tok) ? escHtml(values.get(tok)!) : tok));
+    }).join("")
+        // Preview only: no scripts or handlers from a pasted HTML view.
+        .replace(/<(script|style|iframe|object|embed)\b[\s\S]*?<\/\1\s*>/gi, "")
+        .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+};
 
 /**
  * The message as one guest would read it. A line whose placeholders are all
@@ -96,7 +119,7 @@ const todayISO = () => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-interface Draft { channel?: InviteChannel; channels?: InviteChannel[]; who?: InviteAudience; subject: string; message: string; groups: number[]; guests: number[] }
+interface Draft { channel?: InviteChannel; channels?: InviteChannel[]; who?: InviteAudience; subject: string; message?: string; emailMessage?: string; appMessage?: string; groups: number[]; guests: number[] }
 const draftKey = (eventId: number) => `invite-draft:${eventId}`;
 const readDraft = (eventId: number): Draft | null => {
     try { const raw = window.localStorage.getItem(draftKey(eventId)); return raw ? (JSON.parse(raw) as Draft) : null; } catch { return null; }
@@ -112,15 +135,20 @@ export function ShareGuests({
     const [picked, setPicked] = useState<Set<number>>(new Set(draft?.guests ?? []));
     const [search, setSearch] = useState("");
     const [groupFilter, setGroupFilter] = useState<string>("all");
-    const startWho: InviteAudience = draft?.who ?? "both";
-    const [who, setWho] = useState<InviteAudience>(startWho);
+    // Send To starts empty (Jamal, 2026-12-15); the two cards show once it is chosen. A saved draft keeps its own.
+    const startWho: InviteAudience | null = draft?.who ?? null;
+    const [who, setWho] = useState<InviteAudience | null>(startWho);
     const [chosen, setChosen] = useState<InviteChannel[]>(() => {
-        const saved = (draft?.channels ?? (draft?.channel ? [draft.channel] : [])).filter((c) => AUDIENCE_CHANNELS[startWho].includes(c));
+        const saved = (draft?.channels ?? (draft?.channel ? [draft.channel] : [])).filter((c) => !!startWho && AUDIENCE_CHANNELS[startWho].includes(c));
         // Nothing ticked until the user ticks it (Jamal, 2026-12-14).
         return saved;
     });
     const [subject, setSubject] = useState(draft?.subject ?? `Invitation to ${event.name}`);
-    const [message, setMessage] = useState(draft?.message ?? defaultMessage(chosen));
+    const [emailMessage, setEmailMessage] = useState(draft?.emailMessage ?? DEFAULT_EMAIL);
+    const [message, setMessage] = useState(draft?.appMessage ?? draft?.message ?? DEFAULT_APP);
+    /** Which channel's editor is open. */
+    const [tab, setTab] = useState<InviteChannel>("email");
+    const emailEditor = useRef<RichTextEditorRef>(null);
     const [schedule, setSchedule] = useState(false);
     const [date, setDate] = useState(todayISO());
     const [time, setTime] = useState("10:00");
@@ -140,7 +168,7 @@ export function ShareGuests({
         return ids;
     }, [guests, groups, picked]);
     /** In the chosen Send To: registered = Participant, not registered = Guest. */
-    const inAudience = (g: AudienceGuest) => who === "both" || (who === "participant" ? !!g.registered : !g.registered);
+    const inAudience = (g: AudienceGuest) => !!who && (who === "both" || (who === "participant" ? !!g.registered : !g.registered));
     const contactFor = (g: AudienceGuest, ch: InviteChannel) => (ch === "email" ? !!g.email : ch === "in_app" ? !!g.registered : !!(g.whatsapp || g.mobile));
     /** Reached if at least one chosen channel can reach them. */
     const hasContact = (g: AudienceGuest) => chosen.some((ch) => contactFor(g, ch));
@@ -150,10 +178,12 @@ export function ShareGuests({
     const outOfAudience = selectedGuests.filter((g) => !inAudience(g)).length;
     const noContact = selectedGuests.filter((g) => inAudience(g) && !hasContact(g)).length;
     const registeredCount = guests.filter((g) => g.registered).length;
-    const channels = AUDIENCE_CHANNELS[who];
+    const channels = who ? AUDIENCE_CHANNELS[who] : [];
     /** Chosen channels in the card order. */
     const picks = channels.filter((c) => chosen.includes(c));
     const hasEmail = picks.includes("email");
+    /** The open editor tab, kept to a chosen channel. */
+    const openTab: InviteChannel | undefined = picks.includes(tab) ? tab : picks[0];
 
     const groupRows = allGroups.filter((g) => g.name.toLowerCase().includes(search.trim().toLowerCase()));
     const guestRows = guests.filter((g) => {
@@ -194,13 +224,13 @@ export function ShareGuests({
         document.execCommand(cmd);
     };
 
-    const applyChosen = (next: InviteChannel[]) => {
-        // Swap to the other wording only while the message is still a default.
-        if (message === defaultMessage(chosen)) setMessage(defaultMessage(next));
-        setChosen(next);
+    const applyChosen = (next: InviteChannel[]) => setChosen(next);
+    /** Multi-select (Jamal, 2026-12-14): click a card to add or remove it. A newly ticked channel opens its editor tab. */
+    const toggleChannel = (c: InviteChannel) => {
+        const on = !chosen.includes(c);
+        applyChosen(on ? [...chosen, c] : chosen.filter((x) => x !== c));
+        if (on) setTab(c);
     };
-    /** Multi-select (Jamal, 2026-12-14): click a card to add or remove it. */
-    const toggleChannel = (c: InviteChannel) => applyChosen(chosen.includes(c) ? chosen.filter((x) => x !== c) : [...chosen, c]);
     /** A Send To without a chosen channel (Guests have no In App) drops it; nothing is ticked for the user. */
     const switchWho = (w: InviteAudience) => {
         // Jamal, 2026-12-15: choosing Send To ticks everyone in it on the left
@@ -219,7 +249,7 @@ export function ShareGuests({
 
     const saveDraft = () => {
         try {
-            window.localStorage.setItem(draftKey(event.id), JSON.stringify({ channels: picks, who, subject, message, groups: [...groups], guests: [...picked] } satisfies Draft));
+            window.localStorage.setItem(draftKey(event.id), JSON.stringify({ channels: picks, who: who ?? undefined, subject, emailMessage, appMessage: message, groups: [...groups], guests: [...picked] } satisfies Draft));
             toast.success("Draft saved on this device.");
         } catch {
             toast.error("Could not save the draft in this browser.");
@@ -230,8 +260,11 @@ export function ShareGuests({
         if (!picks.length) { toast.error("Choose at least one sharing channel."); return; }
         if (!selectedIds.size) { toast.error("Choose at least one group or guest."); return; }
         if (!willReach) { toast.error("None of the selected guests can be reached this way. Check Send To and the channels."); return; }
-        if (!message.trim()) { toast.error("Please write the invitation message."); return; }
-        if (hasEmail && !subject.trim()) { toast.error("Please enter the email subject."); return; }
+        if (!who) { toast.error("Choose who to send to."); return; }
+        if (hasEmail && !subject.trim()) { setTab("email"); toast.error("Please enter the email subject."); return; }
+        if (hasEmail && htmlIsEmpty(emailMessage)) { setTab("email"); toast.error("Please write the email message."); return; }
+        if (hasEmail && htmlToText(emailMessage).length > MAX_CHARS * 2) { setTab("email"); toast.error(`The email message can be at most ${MAX_CHARS * 2} characters.`); return; }
+        if (picks.includes("in_app") && !message.trim()) { setTab("in_app"); toast.error("Please write the In App message."); return; }
         let scheduled_at: string | undefined;
         if (schedule) {
             const when = new Date(`${date}T${time}`);
@@ -246,7 +279,8 @@ export function ShareGuests({
             group_ids: [...groups],
             guest_ids: [...picked],
             subject: hasEmail ? subject.trim() : undefined,
-            message: message.trim(),
+            message: picks.includes("in_app") ? message.trim() : htmlToText(emailMessage),
+            messages: Object.fromEntries(picks.map((ch) => [ch, ch === "email" ? cleanSpaces(emailMessage) : message.trim()])),
             scheduled_at,
         }, {
             onSuccess: () => { try { window.localStorage.removeItem(draftKey(event.id)); } catch { /* ignore */ } },
@@ -256,9 +290,28 @@ export function ShareGuests({
     const sample = selectedGuests[0]?.name ?? guests[0]?.name ?? "Guest";
 
     return (
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-            {/* ── Select Guests ────────────────────────────────────────── */}
-            <section className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-5">
+        <div className="flex flex-col gap-4">
+            {/* ── Send To (Jamal, 2026-12-15): on top, starts empty; the cards below show once chosen ── */}
+            <section className="rounded-xl border border-border bg-card p-5">
+                <p className="mb-2 text-[15px] font-bold text-foreground">Send To <span className="text-destructive">*</span></p>
+                <Select value={who ?? ""} onValueChange={(v) => switchWho(v as InviteAudience)}>
+                    <SelectTrigger className="h-11 w-full text-[13px] md:max-w-md" aria-label="Send to"><SelectValue placeholder="Choose who gets this invitation" /></SelectTrigger>
+                    <SelectContent>
+                        {AUDIENCE_OPTIONS.map((o) => (
+                            <SelectItem key={o.value} value={o.value} className="text-[13px]">
+                                <span className="font-semibold">{o.label}</span>
+                                <span className="ml-1.5 text-[11.5px] text-muted-foreground">— {o.hint}</span>
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+                {!who && <p className="mt-2 text-[12px] text-muted-foreground">Choose who to send to, then pick the channels, write each message and select the guests.</p>}
+            </section>
+
+            {who && (
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+            {/* ── Select Guests (right) ────────────────────────────────── */}
+            <section className="order-2 flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-5">
                 <div className="flex flex-wrap items-start gap-3">
                     <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Users className="size-5" /></span>
                     <div className="min-w-0 flex-1">
@@ -426,26 +479,11 @@ export function ShareGuests({
                 )}
             </section>
 
-            {/* ── Channel + message ────────────────────────────────────── */}
-            <section className="flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-5">
-                <div>
-                    <p className="mb-2 text-[15px] font-bold text-foreground">Send To <span className="text-destructive">*</span></p>
-                    <Select value={who} onValueChange={(v) => switchWho(v as InviteAudience)}>
-                        <SelectTrigger className="h-11 w-full text-[13px]" aria-label="Send to"><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                            {AUDIENCE_OPTIONS.map((o) => (
-                                <SelectItem key={o.value} value={o.value} className="text-[13px]">
-                                    <span className="font-semibold">{o.label}</span>
-                                    <span className="ml-1.5 text-[11.5px] text-muted-foreground">— {o.hint}</span>
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-
+            {/* ── Channels + messages (left) ───────────────────────────── */}
+            <section className="order-1 flex min-w-0 flex-col gap-4 rounded-xl border border-border bg-card p-5">
                 <div>
                     <p className="mb-2 text-[15px] font-bold text-foreground">Select Sharing Channels <span className="text-destructive">*</span> <span className="text-[12px] font-normal text-muted-foreground">— pick one or more</span></p>
-                    <div className={cn("grid gap-3", channels.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")} role="group" aria-label="Sharing channels">
+                    <div className={cn("grid gap-3", channels.length >= 2 && "sm:grid-cols-2")} role="group" aria-label="Sharing channels">
                         {([
                             { v: "whatsapp", title: "WhatsApp", text: "Send instantly via WhatsApp", icon: <FontAwesomeIcon icon={faWhatsapp} className="!size-6 text-emerald-500" />, tint: "bg-emerald-50 dark:bg-emerald-500/10" },
                             { v: "email", title: "Email", text: "Send a formatted invitation via email", icon: <Mail className="size-6 text-sky-600" />, tint: "bg-sky-50 dark:bg-sky-500/10" },
@@ -467,79 +505,67 @@ export function ShareGuests({
                     </div>
                 </div>
 
-                {hasEmail && (
-                    <div>
-                        <p className="mb-1.5 text-[14px] font-bold text-foreground">Email Subject <span className="text-destructive">*</span></p>
-                        <Input value={subject} maxLength={200} onChange={(e) => setSubject(e.target.value)} className="h-10 text-[13px]" aria-label="Email subject" />
-                    </div>
-                )}
-
+                {/* ── One editor per chosen channel, as tabs (Jamal, 2026-12-15) ── */}
                 <div>
-                    <p className="mb-1.5 text-[14px] font-bold text-foreground">{picks.length === 1 && hasEmail ? "Email Invitation Message" : "Invitation Message"} <span className="text-destructive">*</span></p>
-                    <div className="overflow-hidden rounded-xl border border-primary/40">
-                        <div className="flex flex-wrap items-center gap-0.5 border-b border-border bg-muted/30 px-2 py-1.5">
-                            <Tool label="Undo" onClick={() => history("undo")}><Undo2 className="size-4" /></Tool>
-                            <Tool label="Redo" onClick={() => history("redo")}><Redo2 className="size-4" /></Tool>
-                            <span className="mx-1 h-5 w-px bg-border" />
-                            <Tool label="Bold" onClick={() => insert("*", "*", "bold")}><Bold className="size-4" /></Tool>
-                            <Tool label="Italic" onClick={() => insert("_", "_", "italic")}><Italic className="size-4" /></Tool>
-                            <Tool label="Strikethrough" onClick={() => insert("~", "~", "text")}><Strikethrough className="size-4" /></Tool>
-                            <span className="mx-1 h-5 w-px bg-border" />
-                            <Tool label="Bulleted list" onClick={() => linePrefix(false)}><List className="size-4" /></Tool>
-                            <Tool label="Numbered list" onClick={() => linePrefix(true)}><ListOrdered className="size-4" /></Tool>
-                            <Tool label="Insert invitation link" onClick={() => insert("{invitation_link}")}><Link2 className="size-4" /></Tool>
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <button type="button" aria-label="Emoji" className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><Smile className="size-4" /></button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent className="grid w-48 grid-cols-6 gap-1 p-2">
-                                    {EMOJI.map((e) => (
-                                        <button key={e} type="button" className="grid size-7 place-items-center rounded hover:bg-muted" onClick={() => insert(e)}>{e}</button>
-                                    ))}
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                            <span className="mx-1 h-5 w-px bg-border" />
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <button type="button" className="flex h-8 items-center gap-1 rounded-md px-2 text-[12px] font-semibold text-foreground hover:bg-muted">
-                                        <Braces className="size-4" />Placeholders<ChevronDown className="size-3.5" />
+                    <p className="mb-1.5 text-[14px] font-bold text-foreground">Invitation Message <span className="text-destructive">*</span></p>
+                    {!openTab ? (
+                        <p className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-[12.5px] text-muted-foreground">Pick a channel above to write its message.</p>
+                    ) : (
+                        <>
+                            <div className="mb-3 flex gap-1 border-b border-border" role="tablist" aria-label="Message per channel">
+                                {picks.map((ch) => (
+                                    <button key={ch} type="button" role="tab" aria-selected={openTab === ch} data-message-tab={ch} onClick={() => setTab(ch)}
+                                        className={cn("-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-[13px] font-semibold transition",
+                                            openTab === ch ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
+                                        {ch === "email" ? <Mail className="size-4" /> : <Smartphone className="size-4" />}{CHANNEL_NAME[ch]}
                                     </button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="max-h-80 w-80 overflow-y-auto">
-                                    <p className="px-2 pb-1 pt-1.5 text-[11px] text-muted-foreground">Click to insert, or copy</p>
-                                    {PLACEHOLDERS.map((p) => (
-                                        <DropdownMenuItem key={p.token} onClick={() => insert(p.token)} className="gap-2 text-[12.5px]" data-placeholder={p.token}>
-                                            <span className="min-w-0 flex-1">
-                                                <span className="block font-mono text-primary">{p.token}</span>
-                                                <span className="block text-[11.5px] text-muted-foreground">{p.label}</span>
-                                            </span>
-                                            <button
-                                                type="button"
-                                                aria-label={`Copy ${p.token}`}
-                                                title="Copy"
-                                                className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-background hover:text-primary"
-                                                onClick={(e) => {
-                                                    e.preventDefault();
-                                                    e.stopPropagation();
-                                                    navigator.clipboard?.writeText(p.token).then(
-                                                        () => toast.success(`${p.token} copied`),
-                                                        () => toast.error("Could not copy"),
-                                                    );
-                                                }}
-                                            >
-                                                <Copy className="size-3.5" />
-                                            </button>
-                                        </DropdownMenuItem>
-                                    ))}
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        </div>
-                        <textarea ref={box} value={message} maxLength={MAX_CHARS} onChange={(e) => setMessage(e.target.value)} rows={7}
-                            aria-label="Invitation message" className="block w-full resize-y bg-transparent px-4 py-3 text-[13.5px] leading-relaxed outline-none" />
-                        <div className="border-t border-border bg-muted/20 px-4 py-1.5 text-right text-[11.5px] text-muted-foreground">
-                            Characters: {message.length} / {MAX_CHARS}
-                        </div>
-                    </div>
+                                ))}
+                            </div>
+
+                            {openTab === "email" ? (
+                                <div className="flex flex-col gap-3" data-editor="email">
+                                    <div>
+                                        <p className="mb-1.5 text-[13px] font-semibold text-foreground">Email Subject <span className="text-destructive">*</span></p>
+                                        <Input value={subject} maxLength={200} onChange={(e) => setSubject(e.target.value)} className="h-10 text-[13px]" aria-label="Email subject" />
+                                    </div>
+                                    <div>
+                                        <p className="mb-1.5 text-[13px] font-semibold text-foreground">Email Message <span className="text-[11.5px] font-normal text-muted-foreground">— use HTML to see or edit the code</span></p>
+                                        <RichTextEditor ref={emailEditor} value={emailMessage} onChange={setEmailMessage} variant="compact" minHeight={220}
+                                            customButtons={<PlaceholderMenu onPick={(tok) => emailEditor.current?.insertTextAtCursor(tok)} />} />
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="overflow-hidden rounded-xl border border-primary/40" data-editor="in_app">
+                                    <div className="flex flex-wrap items-center gap-0.5 border-b border-border bg-muted/30 px-2 py-1.5">
+                                        <Tool label="Undo" onClick={() => history("undo")}><Undo2 className="size-4" /></Tool>
+                                        <Tool label="Redo" onClick={() => history("redo")}><Redo2 className="size-4" /></Tool>
+                                        <span className="mx-1 h-5 w-px bg-border" />
+                                        <Tool label="Bulleted list" onClick={() => linePrefix(false)}><List className="size-4" /></Tool>
+                                        <Tool label="Numbered list" onClick={() => linePrefix(true)}><ListOrdered className="size-4" /></Tool>
+                                        <Tool label="Insert invitation link" onClick={() => insert("{invitation_link}")}><Link2 className="size-4" /></Tool>
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                                <button type="button" aria-label="Emoji" className="grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><Smile className="size-4" /></button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent className="grid w-48 grid-cols-6 gap-1 p-2">
+                                                {EMOJI.map((e) => (
+                                                    <button key={e} type="button" className="grid size-7 place-items-center rounded hover:bg-muted" onClick={() => insert(e)}>{e}</button>
+                                                ))}
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                        <span className="mx-1 h-5 w-px bg-border" />
+                                        <PlaceholderMenu onPick={(tok) => insert(tok)} />
+                                    </div>
+                                    <textarea ref={box} value={message} maxLength={MAX_CHARS} onChange={(e) => setMessage(e.target.value)} rows={7}
+                                        aria-label="In App message" className="block w-full resize-y bg-transparent px-4 py-3 text-[13.5px] leading-relaxed outline-none" />
+                                    <div className="flex justify-between border-t border-border bg-muted/20 px-4 py-1.5 text-[11.5px] text-muted-foreground">
+                                        <span>Title in the app: You&apos;re invited — {event.name}</span>
+                                        <span>Characters: {message.length} / {MAX_CHARS}</span>
+                                    </div>
+                                </div>
+                            )}
+                        </>
+                    )}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
@@ -567,11 +593,6 @@ export function ShareGuests({
                         Goes to each registered guest&apos;s EventInvit app (Notifications) with a push to their phone{schedule ? " at the time you choose" : ""}. Tapping it opens the invitation. Guests without the app are skipped.
                     </p>
                 )}
-                {picks.includes("whatsapp") && (
-                    <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11.5px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
-                        WhatsApp sending is not connected yet. Your invitation is saved for each guest and goes out once it is.
-                    </p>
-                )}
 
                 <div className="mt-auto flex flex-wrap gap-2.5 border-t border-border pt-4">
                     <Button variant="outline" className="h-10 text-[13px]" disabled={!picks.length} onClick={() => setPreview(true)}>
@@ -584,6 +605,8 @@ export function ShareGuests({
                     </Button>
                 </div>
             </section>
+            </div>
+            )}
 
             <Dialog open={!!emptyWho} onOpenChange={(o) => { if (!o) setEmptyWho(null); }}>
                 <DialogContent className="sm:max-w-sm" data-empty-audience>
@@ -614,15 +637,60 @@ export function ShareGuests({
                                 <p className="text-[12px] font-bold uppercase tracking-wide text-muted-foreground">{CHANNEL_NAME[ch]}</p>
                                 {ch === "email" && <p className="text-[13px]"><span className="text-muted-foreground">Subject: </span><span className="font-semibold">{subject}</span></p>}
                                 {ch === "in_app" && <p className="text-[13px] font-semibold">You&apos;re invited — {event.name}</p>}
-                                <div className={cn("whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl p-3 text-[13px] leading-relaxed", ch === "whatsapp" ? "bg-[#DCF8C6] text-neutral-900" : "border border-border bg-muted/30")}>
-                                    {renderInvite(message, event, sample, link, code)}
-                                </div>
+                                {ch === "email" ? (
+                                    <div className="email-preview rounded-xl border border-border bg-muted/30 p-3 text-[13px] leading-relaxed [overflow-wrap:anywhere] [&_a]:text-primary [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:min-h-[1em] [&_ul]:list-disc [&_ul]:pl-5"
+                                        dangerouslySetInnerHTML={{ __html: renderInviteHtml(emailMessage, event, sample, link, code) }} />
+                                ) : (
+                                    <div className={cn("whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl p-3 text-[13px] leading-relaxed", ch === "whatsapp" ? "bg-[#DCF8C6] text-neutral-900" : "border border-border bg-muted/30")}>
+                                        {renderInvite(message, event, sample, link, code)}
+                                    </div>
+                                )}
                             </div>
                         ))}
                     </div>
                 </DialogContent>
             </Dialog>
         </div>
+    );
+}
+
+/** The Placeholders dropdown: click to insert at the cursor, or copy. Used by both editors. */
+function PlaceholderMenu({ onPick }: { onPick: (token: string) => void }) {
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <button type="button" className="flex h-8 items-center gap-1 rounded-md px-2 text-[12px] font-semibold text-foreground hover:bg-muted">
+                    <Braces className="size-4" />Placeholders<ChevronDown className="size-3.5" />
+                </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="max-h-80 w-80 overflow-y-auto">
+                <p className="px-2 pb-1 pt-1.5 text-[11px] text-muted-foreground">Click to insert, or copy</p>
+                {PLACEHOLDERS.map((p) => (
+                    <DropdownMenuItem key={p.token} onClick={() => onPick(p.token)} className="gap-2 text-[12.5px]" data-placeholder={p.token}>
+                        <span className="min-w-0 flex-1">
+                            <span className="block font-mono text-primary">{p.token}</span>
+                            <span className="block text-[11.5px] text-muted-foreground">{p.label}</span>
+                        </span>
+                        <button
+                            type="button"
+                            aria-label={`Copy ${p.token}`}
+                            title="Copy"
+                            className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-background hover:text-primary"
+                            onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                navigator.clipboard?.writeText(p.token).then(
+                                    () => toast.success(`${p.token} copied`),
+                                    () => toast.error("Could not copy"),
+                                );
+                            }}
+                        >
+                            <Copy className="size-3.5" />
+                        </button>
+                    </DropdownMenuItem>
+                ))}
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 }
 

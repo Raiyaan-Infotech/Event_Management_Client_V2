@@ -23,9 +23,10 @@ export type InviteChannel = 'whatsapp' | 'email' | 'in_app';
  */
 export type InviteAudience = 'guest' | 'participant' | 'both';
 export const AUDIENCE_CHANNELS: Record<InviteAudience, InviteChannel[]> = {
-    guest: ['whatsapp', 'email'],
-    participant: ['email', 'in_app', 'whatsapp'],
-    both: ['email', 'in_app', 'whatsapp'],
+    // WhatsApp hidden from the send screen (Jamal, 2026-12-15) until a provider is connected.
+    guest: ['email'],
+    participant: ['email', 'in_app'],
+    both: ['email', 'in_app'],
 };
 export type InviteStatus = 'recorded' | 'scheduled' | 'sent' | 'delivered' | 'failed';
 
@@ -108,6 +109,8 @@ export interface SendInvitationPayload {
     guest_ids?: number[];
     subject?: string;
     message: string;
+    /** Each channel its own message (2026-12-15); email is HTML. */
+    messages?: Partial<Record<InviteChannel, string>>;
     scheduled_at?: string;
 }
 
