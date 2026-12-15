@@ -653,6 +653,21 @@ export function EventWizard({
     const homeTemplates = useHomeScreenTemplates(form.category_id || null);
     const selectedHomeTemplate =
         homeTemplates.data?.templates.find((t) => String(t.id) === form.home_screen_template_id) ?? null;
+    // Review → Images: the home screen as each event day shows it. Multi Day uses
+    // the design picked for each day (home_day_order, else Day 1, 2, 3…).
+    const reviewThemeShots = useMemo(() => {
+        const t = selectedHomeTemplate;
+        if (!t) return [] as { label: string; imageUrl: string | null }[];
+        if (t.screen_type !== "multi" || !t.day_images?.length) {
+            return [{ label: "Home Screen Theme", imageUrl: t.image_url }];
+        }
+        const days = eventDayCount(form.start_date, form.end_date);
+        return Array.from({ length: days }, (_, i) => {
+            const design = form.home_day_order?.[i] ?? i + 1;
+            const img = t.day_images.find((d) => d.day === design) ?? t.day_images[0];
+            return { label: `Theme · Day ${i + 1}`, imageUrl: img?.image_url ?? t.image_url };
+        });
+    }, [selectedHomeTemplate, form.start_date, form.end_date, form.home_day_order]);
     // A theme is required only when at least one theme can be used for this event's days
     // (Single Day themes always; Multi Day ones with a design for every day).
     const usableThemeCount = (homeTemplates.data?.templates ?? [])
@@ -1373,16 +1388,7 @@ export function EventWizard({
                                     : "Follow the steps below to create your perfect event."}
                         </p>
                     </div>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={askExit}
-                        disabled={saving}
-                        className="h-9 shrink-0 rounded-md text-[12.5px] font-medium"
-                    >
-                        <X className="mr-1.5 size-4" />
-                        Exit
-                    </Button>
+                    {/* Exit sits beside Next in the footer (Jamal, 2026-12-15). */}
                 </div>
 
                 {/* Confirms the template came across. Without it the choice made
@@ -1659,22 +1665,31 @@ export function EventWizard({
                                 <Field label="Event Status" required>
                                     <div className="grid gap-3 sm:grid-cols-2">
                                         {([
-                                            { value: "public", title: "Public", text: "Anyone with the link or QR" },
-                                            { value: "private", title: "Private", text: "Invite only" },
+                                            { value: "public", title: "Public", text: "Anyone with the link or QR", soon: false },
+                                            // Private is not ready yet (Jamal, 2026-12-15): shown, not choosable.
+                                            { value: "private", title: "Private", text: "Invite only", soon: true },
                                         ] as const).map((o) => {
                                             const active = form.privacy === o.value;
                                             return (
                                                 <button
                                                     key={o.value}
                                                     type="button"
-                                                    onClick={() => setField("privacy", o.value)}
+                                                    onClick={() => !o.soon && setField("privacy", o.value)}
+                                                    disabled={o.soon}
                                                     aria-pressed={active}
                                                     className={cn(
                                                         "rounded-lg border px-3 py-2 text-left transition",
-                                                        active ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "border-border hover:bg-muted/50"
+                                                        o.soon
+                                                            ? "cursor-not-allowed border-border bg-muted/40 opacity-60"
+                                                            : active ? "border-primary bg-primary/5 ring-2 ring-primary/20" : "border-border hover:bg-muted/50"
                                                     )}
                                                 >
-                                                    <p className={cn("text-[13.5px] font-semibold", active ? "text-primary" : "text-foreground")}>{o.title}</p>
+                                                    <p className={cn("flex items-center gap-2 text-[13.5px] font-semibold", active && !o.soon ? "text-primary" : "text-foreground")}>
+                                                        {o.title}
+                                                        {o.soon && (
+                                                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700">Coming soon</span>
+                                                        )}
+                                                    </p>
                                                     <p className="mt-0.5 text-[12px] text-muted-foreground">{o.text}</p>
                                                 </button>
                                             );
@@ -2616,6 +2631,53 @@ export function EventWizard({
                         {/* ── Step 8 — Review ────────────────────────────────── */}
                         {step === S_REVIEW && (
                             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                                {/* Every picture of the event on one card (Jamal, 2026-12-15):
+                                    the home screen theme (each day's design for a Multi Day
+                                    theme), the event photo and the organizer photo. */}
+                                <div className="min-w-0 rounded-lg border border-border p-3 md:col-span-2 xl:col-span-3" data-review-images>
+                                    <p className="mb-3 text-[13px] font-bold text-foreground">Images</p>
+                                    <div className="flex flex-wrap items-start gap-4">
+                                        {reviewThemeShots.length > 0 && selectedHomeTemplate ? (
+                                            reviewThemeShots.map((shot) => (
+                                                <ReviewImageTile key={shot.label} label={shot.label} go={() => setStep(S_HOME)}>
+                                                    <HomeScreenPreview
+                                                        imageUrl={shot.imageUrl}
+                                                        colors={selectedHomeTemplate.colors}
+                                                        title={
+                                                            form.host_one.trim() && form.host_two.trim()
+                                                                ? `${form.host_one.trim()} & ${form.host_two.trim()}`
+                                                                : form.name || undefined
+                                                        }
+                                                        date={form.start_date ? formatDate(form.start_date) : undefined}
+                                                        eventAt={form.start_date ? `${form.start_date}${form.start_time ? `T${String(form.start_time).slice(0, 5)}` : ''}` : undefined}
+                                                        menus={previewMenus}
+                                                        size="sm"
+                                                    />
+                                                </ReviewImageTile>
+                                            ))
+                                        ) : (
+                                            <ReviewImageTile label="Home Screen Theme" go={() => setStep(S_HOME)}>
+                                                <ReviewImageEmpty className="h-[260px] w-[130px]" />
+                                            </ReviewImageTile>
+                                        )}
+                                        <ReviewImageTile label="Event Photo" go={() => setStep(S_BASIC)}>
+                                            {form.cover_image ? (
+                                                // eslint-disable-next-line @next/next/no-img-element
+                                                <img src={mediaUrl(form.cover_image) ?? ""} alt="Event photo" className="size-[150px] rounded-lg border border-border object-cover" />
+                                            ) : (
+                                                <ReviewImageEmpty className="size-[150px]" />
+                                            )}
+                                        </ReviewImageTile>
+                                        <ReviewImageTile label="Organizer Photo" go={() => setStep(S_ORGANIZER)}>
+                                            {form.organizer_image ? (
+                                                // eslint-disable-next-line @next/next/no-img-element
+                                                <img src={mediaUrl(form.organizer_image) ?? ""} alt="Organizer photo" className="size-[150px] rounded-lg border border-border object-cover" />
+                                            ) : (
+                                                <ReviewImageEmpty className="size-[150px]" />
+                                            )}
+                                        </ReviewImageTile>
+                                    </div>
+                                </div>
                                 {/* Same order as the steps. */}
                                 {([
                                     {
@@ -2684,25 +2746,6 @@ export function EventWizard({
                                                 <SummaryRow key={label} label={label} value={value} />
                                             ))}
                                         </dl>
-
-                                        {/* The chosen home template, as the app will draw it. */}
-                                        {section.title === "Event Type" && selectedHomeTemplate && (
-                                            <div className="mt-3 flex justify-center rounded-lg bg-muted/40 py-3">
-                                                <HomeScreenPreview
-                                                    imageUrl={selectedHomeTemplate.image_url}
-                                                    colors={selectedHomeTemplate.colors}
-                                                    title={
-                                                        form.host_one.trim() && form.host_two.trim()
-                                                            ? `${form.host_one.trim()} & ${form.host_two.trim()}`
-                                                            : form.name || undefined
-                                                    }
-                                                    date={form.start_date ? formatDate(form.start_date) : undefined}
-                                    eventAt={form.start_date ? `${form.start_date}${form.start_time ? `T${String(form.start_time).slice(0, 5)}` : ''}` : undefined}
-                                                    menus={previewMenus}
-                                                    size="sm"
-                                                />
-                                            </div>
-                                        )}
 
                                         {/* Every menu that is on, in the app's order. */}
                                         {section.title === "App Menus" && previewMenus.length > 0 && (
@@ -2880,15 +2923,28 @@ export function EventWizard({
                                 <FontAwesomeIcon icon={faArrowLeft} className="mr-2 !size-[12px]" />
                                 {step === S_CARD_SETTINGS ? "Back to Preview" : sectionPages && pageIndex <= 0 ? "Cancel" : "Back"}
                             </Button>
+                            <div className="ml-auto flex items-center gap-2">
                             {section === "invitation" && step === S_PREVIEW && (
                                 <Button
                                     variant="outline"
                                     onClick={() => setStep(S_CARD_SETTINGS)}
                                     disabled={saving}
-                                    className="ml-auto h-10 rounded-md text-[13px] font-medium"
+                                    className="h-10 rounded-md text-[13px] font-medium"
                                 >
                                     <FontAwesomeIcon icon={faPalette} className="mr-2 !size-[12px]" />
                                     Card Settings
+                                </Button>
+                            )}
+                            {!embedded && (
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={askExit}
+                                    disabled={saving}
+                                    className="h-10 rounded-md text-[13px] font-medium"
+                                >
+                                    <X className="mr-1.5 size-4" />
+                                    Exit
                                 </Button>
                             )}
                             <Button
@@ -2909,6 +2965,7 @@ export function EventWizard({
                                     <FontAwesomeIcon icon={faArrowRight} className="ml-2 !size-[12px]" />
                                 )}
                             </Button>
+                            </div>
                         </div>
                     )}
                 </CardContent>
@@ -3085,7 +3142,7 @@ function CoverImageField({
                 // step — the raw <img> used to be shown at the card's full width.
                 <div className={cn("relative overflow-hidden rounded-lg border", previewClassName)}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={value} alt={label} className="h-full w-full object-cover" />
+                    <img src={mediaUrl(value) ?? ""} alt={label} className="h-full w-full object-cover" />
                     <div className="absolute right-2 top-2 flex gap-1.5">
                         <Button
                             type="button" size="sm" variant="secondary" className="h-8"
@@ -3181,7 +3238,7 @@ export function EventLogoField({
 }: { value: string; sample?: string | null; onChange: (url: string) => void }) {
     const upload = useUploadEventCover();
     const inputRef = useRef<HTMLInputElement>(null);
-    const shown = value || mediaUrl(sample) || "";
+    const shown = mediaUrl(value) || mediaUrl(sample) || ""; // a saved /uploads path is relative to the API
     return (
         <div className="flex items-center gap-3">
             <div className="grid size-[72px] shrink-0 place-items-center overflow-hidden rounded-lg border border-dashed border-border bg-muted/40">
@@ -3417,6 +3474,29 @@ function BookingStrip({ planName, booking, start, end }: { planName: string | nu
                     <p className="text-[15px] font-bold text-foreground">{dateText}</p>
                 </div>
             </div>
+        </div>
+    );
+}
+
+/** Review → Images: one picture with its name and an Edit link to its step. */
+function ReviewImageTile({ label, go, children }: { label: string; go: () => void; children: React.ReactNode }) {
+    return (
+        <div className="flex flex-col items-center gap-1.5">
+            {children}
+            <div className="flex items-center gap-2 text-[12px]">
+                <span className="font-medium text-foreground">{label}</span>
+                <button type="button" onClick={go} className="font-semibold text-primary hover:underline">
+                    Edit
+                </button>
+            </div>
+        </div>
+    );
+}
+
+function ReviewImageEmpty({ className }: { className?: string }) {
+    return (
+        <div className={cn("grid place-items-center rounded-lg border border-dashed border-border bg-muted/40 text-[12px] text-muted-foreground", className)}>
+            Not added
         </div>
     );
 }

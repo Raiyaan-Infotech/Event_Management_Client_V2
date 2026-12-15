@@ -475,8 +475,8 @@ export function VenueMapPicker({
             finished = true;
             navigator.geolocation.clearWatch(watchId);
             window.clearTimeout(timer);
-            setLocating(false);
             if (!best) {
+                setLocating(false);
                 toast.error('Could not get your location. Please search the venue or tap it on the map.');
                 return;
             }
@@ -492,6 +492,8 @@ export function VenueMapPicker({
                 onPick(p.lat, p.lng);
                 void lookup(null, p);
             }
+            // Off only once the pin is on the map, so the loader covers the whole wait.
+            setLocating(false);
             if (accuracy > 1000) {
                 toast.warning(
                     'Approximate location (±' + Math.round(accuracy / 1000) + ' km). Please search the venue or tap the exact spot on the map.',
@@ -580,6 +582,20 @@ export function VenueMapPicker({
                 {state === 'loading' && (
                     <div className="absolute inset-0 grid place-items-center text-[12px] text-muted-foreground">
                         Loading map…
+                    </div>
+                )}
+                {/* Use My Current Location: covers the map until the pin lands on
+                    the live location (Jamal, 2026-12-15). */}
+                {locating && state !== 'failed' && (
+                    <div
+                        className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-background/75 backdrop-blur-[2px]"
+                        role="status"
+                        aria-live="polite"
+                        data-locating
+                    >
+                        <span className="size-9 animate-spin rounded-full border-[3px] border-primary/25 border-t-primary" />
+                        <p className="text-[13px] font-medium text-foreground">Finding your current location…</p>
+                        <p className="text-[11.5px] text-muted-foreground">This can take up to 10 seconds.</p>
                     </div>
                 )}
                 {state === 'failed' && (
