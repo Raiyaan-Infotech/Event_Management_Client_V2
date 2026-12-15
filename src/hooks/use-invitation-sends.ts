@@ -76,6 +76,8 @@ export interface InvitationSendRow {
     sent_at: string | null;
     delivered_at: string | null;
     opened_at: string | null;
+    /** Email link / In App button / push tap (Invitation History). */
+    clicked_at?: string | null;
     failed_reason: string | null;
     created_at: string;
     guest: {
@@ -103,7 +105,8 @@ export interface InvitationStats {
 export interface InvitationSendList {
     rows: InvitationSendRow[];
     pagination: Pagination;
-    stats: InvitationStats;
+    /** null when the list is one campaign's (View Details). */
+    stats: InvitationStats | null;
     delivery_connected: boolean;
 }
 
@@ -122,6 +125,8 @@ export interface SendInvitationPayload {
     /** In App / Push fields, per channel. */
     payload?: { in_app?: InAppPayload; push?: PushPayload };
     template_code?: string;
+    /** Invitation History name (Review step). Empty = "Email Invitation – 15 Dec 2026". */
+    campaign_name?: string;
     /** The IANA zone the schedule was picked in (shown back later). */
     timezone?: string;
     scheduled_at?: string;
@@ -129,6 +134,8 @@ export interface SendInvitationPayload {
 
 export interface SendInvitationResult {
     batch_key: string;
+    campaign_key?: string;
+    campaign_name?: string;
     channel: InviteChannel;
     channels?: InviteChannel[];
     by_channel?: Partial<Record<InviteChannel, { recipients: number; delivered: number; failed: number; skipped: number; reasons?: string[] }>>;
@@ -162,18 +169,24 @@ export interface InvitationListParams {
     search?: string;
     status?: string;
     channel?: string;
+    /** One campaign's guests (View Details): "<batch_key>.<channel>". */
+    campaign?: string;
+    /** With `campaign`: 'yes' = opened, 'no' = not opened yet. */
+    opened?: 'yes' | 'no';
     page?: number;
     limit?: number;
 }
 
 export function useInvitationSends(p: InvitationListParams) {
     return useQuery({
-        queryKey: [...KEY, 'list', p.eventId, p.search ?? '', p.status ?? '', p.channel ?? '', p.page ?? 1, p.limit ?? 10],
+        queryKey: [...KEY, 'list', p.eventId, p.search ?? '', p.status ?? '', p.channel ?? '', p.campaign ?? '', p.opened ?? '', p.page ?? 1, p.limit ?? 10],
         queryFn: () => api.get<InvitationSendList>(ENDPOINT, {
             event_id: p.eventId!,
             search: p.search || undefined,
             status: p.status || undefined,
             channel: p.channel || undefined,
+            campaign: p.campaign || undefined,
+            opened: p.opened || undefined,
             page: p.page ?? 1,
             limit: p.limit ?? 10,
         }),
@@ -205,9 +218,10 @@ export function useSendInvitation(onDone?: (r: SendInvitationResult) => void) {
 export function useResendInvitation() {
     const qc = useQueryClient();
     return useMutation({
-        mutationFn: (id: number) => api.post<{ id: number }>(`${ENDPOINT}/${id}/resend`),
-        onSuccess: () => {
-            toast.success('Invitation sent again.', { description: 'Saved — it is delivered once WhatsApp / email is connected.' });
+        mutationFn: (id: number) => api.post<{ id: number; status: InviteStatus; failed_reason: string | null }>(`${ENDPOINT}/${id}/resend`),
+        onSuccess: (r) => {
+            if (r.status === 'failed') toast.error('Could not send it again.', { description: r.failed_reason ?? undefined });
+            else toast.success('Invitation sent again.');
             qc.invalidateQueries({ queryKey: KEY, refetchType: 'all' });
         },
         onError: (e) => fail(e, 'Could not resend the invitation.'),
@@ -223,5 +237,117 @@ export function useRemoveInvitationRecipient() {
             qc.invalidateQueries({ queryKey: KEY, refetchType: 'all' });
         },
         onError: (e) => fail(e, 'Could not remove the recipient.'),
+    });
+}
+
+/* ── Invitation History (design 00, 2026-12-15): one row per send ─────── */
+
+export type CampaignStatus = 'completed' | 'scheduled' | 'sending' | 'failed' | 'recorded';
+
+export interface InvitationCampaign {
+    /** "<batch_key>.<channel>" */
+    key: string;
+    batch_key: string;
+    name: string;
+    channel: InviteChannel;
+    template_code: string | null;
+    subject: string | null;
+    status: CampaignStatus;
+    /** Sent time, or the scheduled time while scheduled. */
+    sent_on: string | null;
+    scheduled_at: string | null;
+    recipients: number;
+    delivered: number;
+    opened: number;
+    clicked: number;
+    rsvp: number;
+    failed: number;
+    created_at: string;
+}
+
+export interface CampaignStats {
+    campaigns: number;
+    recipients: number;
+    delivered: number;
+    opened: number;
+    clicked: number;
+    rsvp: number;
+    by_channel: Record<InviteChannel, number>;
+}
+
+export interface InvitationCampaignList {
+    rows: InvitationCampaign[];
+    pagination: Pagination;
+    stats: CampaignStats;
+    /** Template codes used by this event's sends (the Template filter). */
+    templates: string[];
+}
+
+/** Everything Edit & Send Again needs. */
+export interface InvitationCampaignDetail extends InvitationCampaign {
+    event_id: number;
+    message: string;
+    payload: InvitationSendRow['payload'];
+    timezone: string | null;
+    guest_ids: number[];
+}
+
+export interface CampaignListParams {
+    eventId: number | null;
+    channel?: string;
+    status?: string;
+    template?: string;
+    range?: string;
+    search?: string;
+    page?: number;
+    limit?: number;
+}
+
+export function useInvitationCampaigns(p: CampaignListParams) {
+    return useQuery({
+        queryKey: [...KEY, 'campaigns', p.eventId, p.channel ?? '', p.status ?? '', p.template ?? '', p.range ?? '', p.search ?? '', p.page ?? 1, p.limit ?? 10],
+        queryFn: () => api.get<InvitationCampaignList>(`${ENDPOINT}/campaigns`, {
+            event_id: p.eventId!,
+            channel: p.channel || undefined,
+            status: p.status || undefined,
+            template: p.template || undefined,
+            range: p.range || undefined,
+            search: p.search || undefined,
+            page: p.page ?? 1,
+            limit: p.limit ?? 10,
+        }),
+        enabled: !!p.eventId,
+        placeholderData: (prev) => prev,
+    });
+}
+
+export const fetchCampaign = (key: string) => api.get<InvitationCampaignDetail>(`${ENDPOINT}/campaigns/${encodeURIComponent(key)}`);
+/** Export Report: every guest row of one campaign. */
+export const fetchCampaignRows = (eventId: number, key: string) =>
+    api.get<InvitationSendList>(ENDPOINT, { event_id: eventId, campaign: key, all: 1 });
+
+export function useResendCampaign() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (key: string) => api.post<{ recipients: number; delivered: number; failed: number; reasons: string[] }>(`${ENDPOINT}/campaigns/${encodeURIComponent(key)}/resend`),
+        onSuccess: (r) => {
+            const s = (n: number) => `${n} guest${n === 1 ? '' : 's'}`;
+            if (!r.delivered) toast.error('Could not send it again.', { description: r.reasons[0] });
+            else toast.success(`Invitation sent again to ${s(r.delivered)}.`, r.failed ? { description: `${s(r.failed)} could not be reached${r.reasons[0] ? `: ${r.reasons[0]}` : '.'}` } : undefined);
+            qc.invalidateQueries({ queryKey: KEY, refetchType: 'all' });
+        },
+        onError: (e) => fail(e, 'Could not resend the invitation.'),
+    });
+}
+
+export function useDeleteCampaign() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (key: string) => api.del<{ key: string; removed: number }>(`${ENDPOINT}/campaigns/${encodeURIComponent(key)}`),
+        onSuccess: () => {
+            toast.success('Invitation deleted.');
+            qc.invalidateQueries({ queryKey: KEY, refetchType: 'all' });
+        },
+        onError: (e) => fail(e, 'Could not delete the invitation.'),
     });
 }

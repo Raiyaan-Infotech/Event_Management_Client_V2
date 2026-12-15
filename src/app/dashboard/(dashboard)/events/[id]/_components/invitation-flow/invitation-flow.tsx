@@ -2,24 +2,24 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, Loader2, Mail, MessageSquareText, Palette } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, MessageSquareText, Palette, Send } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useEventOptions, type TemplateOption } from "@/hooks/use-client-portal";
 import { useUpdateEvent, useUploadInvitationImage, type ClientEvent } from "@/hooks/use-client-events";
-import { useInvitationAudience } from "@/hooks/use-invitation-sends";
+import { useInvitationAudience, type InvitationCampaignDetail } from "@/hooks/use-invitation-sends";
 import { InvitationCard } from "@/components/common/invitation-card";
 import { eventShareLink } from "@/components/common/share-event-dialog";
 import { nodeToPngBlob } from "@/lib/export-invitation";
 import { ChooseTemplate } from "./choose-template";
 import { CardDesign } from "./customize";
 import { ComposeMessage, composeError } from "./compose-message";
-import { CHANNEL_SHORT, clearCompose, defaultCompose, loadCompose, saveCompose, type Compose, type FlowChannel } from "./compose";
+import { CHANNEL_SHORT, clearCompose, composeFromCampaign, defaultCompose, loadCompose, saveCompose, type Compose, type FlowChannel } from "./compose";
+import { InvitationHistory } from "./invitation-history";
 import { ReviewSend, ScheduledScreen, SentScreen, type SendOutcome } from "./review-send";
 import { SelectChannel } from "./select-channel";
 import { SelectGuests } from "./select-guests";
-import { TrackResponses } from "./track-responses";
 import {
     FlowHeader, FlowStepper, LIST_STEP, designFromEvent, designPayload, invitationDataFor, templateComponents, templateOrder,
     type FlowStep, type InvitationDesign,
@@ -29,8 +29,8 @@ import {
  * The event's Invitation page = Send Invitation (Jamal's mockups, 2026-12-15):
  * ONE channel per send, five steps — 1 Select Channel → 2 Select Template →
  * 3 Customize (Message + Card Design) → 4 Select Guests → 5 Review & Send —
- * then the Sent / Scheduled screen. `step=6` is the invitations list (no step
- * bar); it becomes Invitation History in part 2.
+ * then the Sent / Scheduled screen. No step (or `step=6`) = Invitation
+ * History (design 00), the page's landing; "Send New Invitation" starts step 1.
  *
  * The step lives in the address (`?tab=invitation&step=N`); the send being
  * made (channel, message, guests) is kept for this browser tab, so a reload
@@ -52,7 +52,7 @@ export function InvitationFlow({ event, code }: { event: ClientEvent; code: stri
     const audience = useInvitationAudience(event.id);
 
     const raw = Number(params.get("step"));
-    const step: FlowStep = raw >= 1 && raw <= 6 ? (raw as FlowStep) : event.theme_id ? LIST_STEP : 1;
+    const step: FlowStep = raw >= 1 && raw <= 6 ? (raw as FlowStep) : LIST_STEP;
     const goStep = (n: FlowStep) => {
         const next = new URLSearchParams(params.toString());
         next.set("tab", "invitation");
@@ -163,6 +163,17 @@ export function InvitationFlow({ event, code }: { event: ClientEvent; code: stri
         goStep(4);
     };
 
+    /** Edit & Send Again: the wizard filled from that send, opened on Customize. */
+    const editAgain = (d: InvitationCampaignDetail) => {
+        const next = composeFromCampaign(event, d);
+        if (!next.channel) return;
+        setComposeState(next);
+        const t = d.template_code ? allTemplates.find((x) => x.code === d.template_code) : null;
+        if (t && t.code !== design.theme_id) pickTemplate(t);
+        setCustTab("message");
+        goStep(3);
+    };
+
     const guestName = useMemo(() => {
         const list = audience.data?.guests ?? [];
         return list.find((g) => compose.guests.includes(g.id))?.name ?? list[0]?.name ?? "Guest";
@@ -170,18 +181,18 @@ export function InvitationFlow({ event, code }: { event: ClientEvent; code: stri
     const previewProps = { event, compose, template, data, componentsOverride: design.components, orderOverride: design.component_order, link, code, guestName };
 
     const channel = compose.channel;
-    const subtitle = step === LIST_STEP ? "Every invitation sent for this event, per guest."
+    const subtitle = step === LIST_STEP ? "View and track all invitations sent for this event, including delivery and guest responses."
         : !channel || step === 1 ? "Invite your guests to the event using email, WhatsApp, in-app or push notification."
             : `Create and send event invitations through ${CHANNEL_SHORT[channel]}.`;
 
     return (
         <div className="flex flex-col gap-5 rounded-xl border border-border bg-card p-5 md:p-6" data-invitation-flow>
-            <FlowHeader title={step === LIST_STEP ? "Invitations" : "Send Invitation"} subtitle={subtitle} icon={step === LIST_STEP ? Mail : undefined} />
+            <FlowHeader title={step === LIST_STEP ? "Invitation History" : "Send Invitation"} subtitle={subtitle} icon={step === LIST_STEP ? Send : undefined} />
             {step !== LIST_STEP && <FlowStepper step={outcome ? 6 : step} canOpen={(n) => !outcome && canOpen(n)} onStep={goStep} />}
 
             {step === 1 && (
                 <SelectChannel value={channel} onChange={pickChannel}
-                    onCancel={() => (event.theme_id ? goStep(LIST_STEP) : router.push(`${pathname}?tab=overview`))}
+                    onCancel={() => goStep(LIST_STEP)}
                     onNext={() => goStep(2)} />
             )}
 
@@ -272,6 +283,8 @@ export function InvitationFlow({ event, code }: { event: ClientEvent; code: stri
                     templateCode={baseTemplate?.code ?? ""}
                     onPrevious={() => goStep(4)}
                     onEditStep={(n) => goStep(n)}
+                    campaignName={compose.campaign_name}
+                    onCampaignName={(v) => setCompose((c) => ({ ...c, campaign_name: v }))}
                     onDone={(o) => { clearCompose(event.id); setOutcome(o); window.scrollTo({ top: 0, behavior: "smooth" }); }}
                 />
             )}
@@ -283,13 +296,12 @@ export function InvitationFlow({ event, code }: { event: ClientEvent; code: stri
                 : <SentScreen o={outcome} onHistory={() => goStep(LIST_STEP)} onDashboard={() => router.push("/dashboard")} />)}
 
             {step === LIST_STEP && (
-                <TrackResponses
+                <InvitationHistory
                     event={event}
-                    template={saved.theme_id ? template : null}
+                    templates={allTemplates}
                     data={data}
-                    onShareAgain={() => { setComposeState(defaultCompose(event)); goStep(1); }}
-                    onCreate={() => { setComposeState(defaultCompose(event)); goStep(1); }}
-                    onViewTemplates={() => goStep(compose.channel ? 2 : 1)}
+                    onNew={() => { setComposeState(defaultCompose(event)); goStep(1); }}
+                    onEditAgain={editAgain}
                 />
             )}
 

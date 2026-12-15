@@ -1,5 +1,5 @@
 import type { ClientEvent } from "@/hooks/use-client-events";
-import type { InAppPayload, InviteAudience, PushPayload } from "@/hooks/use-invitation-sends";
+import type { InAppPayload, InvitationCampaignDetail, InviteAudience, InviteDestination, PushPayload } from "@/hooks/use-invitation-sends";
 import { hostsOf, prettyDate, prettyTime } from "./shared";
 
 /**
@@ -98,6 +98,8 @@ export interface Compose {
     /** Step 4: Send To, and the guests ticked. */
     who: InviteAudience | null;
     guests: number[];
+    /** Step 5: the name shown in Invitation History ('' = the automatic "Email Invitation – 15 Dec 2026"). */
+    campaign_name: string;
 }
 
 export const EVENT_DETAILS_HTML = "<p><strong>Date:</strong> {event_date}</p><p><strong>Time:</strong> {event_time}</p><p><strong>Venue:</strong> {venue_name}</p><p>{venue_address}</p>";
@@ -132,7 +134,41 @@ export const defaultCompose = (event: ClientEvent): Compose => ({
     },
     who: null,
     guests: [],
+    campaign_name: "",
 });
+
+/** The name a send gets when the host leaves Campaign Name as it is. */
+export const autoCampaignName = (channel: FlowChannel, when = new Date()) =>
+    `${CHANNEL_SHORT[channel]} Invitation – ${when.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`;
+
+/**
+ * Edit & Send Again (Invitation History): the wizard filled from a past send —
+ * same channel, message, fields, guests and name; the host edits, then it goes
+ * as a NEW send. An email's greeting line is split back off its message.
+ */
+export const composeFromCampaign = (event: ClientEvent, d: InvitationCampaignDetail): Compose => {
+    const base = defaultCompose(event);
+    const channel = d.channel === "whatsapp" ? null : d.channel;
+    const p = d.payload ?? {};
+    const c: Compose = { ...base, channel, who: channel === "email" ? "both" : "participant", guests: d.guest_ids, campaign_name: d.name };
+    if (channel === "email") {
+        const m = /^<p>([^<]*)<\/p>/.exec(d.message);
+        const g = m ? m[1].replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'") : "";
+        const known = (GREETINGS as readonly string[]).includes(g);
+        c.email = { subject: d.subject ?? base.email.subject, greeting: known ? g : NO_GREETING, body: known && m ? d.message.slice(m[0].length) : d.message };
+    } else if (channel === "in_app") {
+        c.in_app = {
+            title: p.title ?? base.in_app.title, short_message: p.short_message ?? "", message: d.message,
+            image: p.image ?? "", button_label: p.button_label ?? "", destination: (p.destination as InviteDestination) ?? base.in_app.destination,
+        };
+    } else if (channel === "push") {
+        c.push = {
+            title: p.title ?? base.push.title, message: d.message, image: p.image ?? "",
+            destination: (p.destination as InviteDestination) ?? base.push.destination, sound: p.sound !== false, badge: p.badge !== false,
+        };
+    }
+    return c;
+};
 
 /** The email as sent: the greeting line, then the message. */
 export const emailHtml = (e: EmailCompose) =>

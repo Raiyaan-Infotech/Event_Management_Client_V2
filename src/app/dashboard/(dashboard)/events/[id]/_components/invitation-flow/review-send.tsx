@@ -1,18 +1,19 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
     ArrowLeft, Bell, CalendarDays, CalendarPlus, Check, CircleCheck, Clock, ExternalLink, FileText, Globe, Home,
-    Info, Layers, List, Loader2, Mail, Pencil, Send, Smartphone, Users, X,
+    Info, Layers, List, Loader2, Mail, Pencil, Send, Smartphone, Tag, Users, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { useInvitationAudience, useSendInvitation, type SendInvitationPayload, type SendInvitationResult } from "@/hooks/use-invitation-sends";
 import { ChannelPreview, type PreviewProps } from "./channel-preview";
 import {
-    CHANNEL_SHORT, defaultTimeZone, emailHtml, isCustomized, renderInviteHtml, renderLine, timeZoneOptions, todayIn, zoneAbbr, zonedToUtc,
+    CHANNEL_SHORT, autoCampaignName, defaultTimeZone, emailHtml, isCustomized, renderInviteHtml, renderLine, timeZoneOptions, todayIn, zoneAbbr, zonedToUtc,
     type FlowChannel,
 } from "./compose";
 import { composeError } from "./compose-message";
@@ -46,6 +47,9 @@ export function ReviewSend(p: Omit<PreviewProps, "guestName" | "mobile"> & {
     onPrevious: () => void;
     onEditStep: (n: 3 | 4) => void;
     onDone: (o: SendOutcome) => void;
+    /** Invitation History name, kept in the send's state. */
+    campaignName: string;
+    onCampaignName: (v: string) => void;
 }) {
     const { event, compose, channel } = p;
     const audience = useInvitationAudience(event.id);
@@ -63,6 +67,12 @@ export function ReviewSend(p: Omit<PreviewProps, "guestName" | "mobile"> & {
     const [date, setDate] = useState(() => todayIn(defaultTimeZone()));
     const [time, setTime] = useState("10:00");
     const send = useSendInvitation();
+
+    // Pre-filled (Jamal, 2026-12-15): "Email Invitation – 15 Dec 2026"; the host may rename it.
+    useEffect(() => {
+        if (!p.campaignName) p.onCampaignName(autoCampaignName(channel));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [channel]);
 
     const contactWord = channel === "email" ? "Email" : "App Account";
     const guestName = recipients[0]?.name ?? "Guest";
@@ -94,6 +104,7 @@ export function ReviewSend(p: Omit<PreviewProps, "guestName" | "mobile"> & {
                     ? { push: { title: compose.push.title, image: compose.push.image, destination: compose.push.destination, sound: compose.push.sound, badge: compose.push.badge } }
                     : undefined,
             template_code: p.templateCode || undefined,
+            campaign_name: p.campaignName.trim() || autoCampaignName(channel),
             timezone: tz,
             scheduled_at,
         };
@@ -156,7 +167,13 @@ ${renderInviteHtml(emailHtml(compose.email), event, guestName, p.link, p.code)}
 
                 {/* ── Delivery Options ── */}
                 <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-5" data-delivery-options>
-                    <h2 className="flex items-center gap-2 text-[17px] font-bold text-foreground"><Send className="size-5 text-primary" />Delivery Options</h2>
+                    <label className="flex flex-col gap-1.5 text-[13px] font-semibold" data-campaign-name-field>
+                        <span className="flex items-center gap-2 text-[15px] font-bold"><Tag className="size-4 text-primary" />Campaign Name</span>
+                        <Input value={p.campaignName} maxLength={120} onChange={(e) => p.onCampaignName(e.target.value)}
+                            placeholder={autoCampaignName(channel)} aria-label="Campaign name" className="h-10 text-[13px] font-normal" />
+                        <span className="text-[11.5px] font-normal text-muted-foreground">Shown in Invitation History. Only you see it.</span>
+                    </label>
+                    <h2 className="flex items-center gap-2 border-t border-border pt-3 text-[17px] font-bold text-foreground"><Send className="size-5 text-primary" />Delivery Options</h2>
                     {([
                         { v: "now", title: "Send Immediately", text: "Send the invitation to the selected guests now." },
                         { v: "later", title: "Schedule for Later", text: "Choose a date and time to send the invitation." },
