@@ -376,6 +376,34 @@ export function useChangePassword() {
 }
 
 /**
+ * Set Password for an account with none (Google sign-up), Jamal 2026-12-15.
+ * Step 1 emails a 6-digit code to the account's own address; step 2 sends it with the new
+ * password. On success the profile is re-read, so `has_password` flips and the card becomes
+ * the normal Change Password.
+ */
+export function useSendSetPasswordCode() {
+    return useMutation({
+        mutationFn: () => api.post<{ email: string; resend_in?: number }>('/client/me/password/set-code'),
+        onError: (error) =>
+            toast.error(error instanceof ApiError ? error.message : 'Could not send the code.'),
+    });
+}
+
+export function useSetPassword() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (body: { otp: string; password: string; confirm_password: string }) =>
+            api.post('/client/me/password/set', body),
+        onSuccess: () => {
+            toast.success('Password set. You can now also log in with your email and password.');
+            void qc.invalidateQueries({ queryKey: ['client', 'me'] });
+        },
+        onError: (error) =>
+            toast.error(error instanceof ApiError ? error.message : 'Could not set your password.'),
+    });
+}
+
+/**
  * Close the signed-in client's own account.
  *
  * The server clears the session cookies, so there is nothing to sign out of

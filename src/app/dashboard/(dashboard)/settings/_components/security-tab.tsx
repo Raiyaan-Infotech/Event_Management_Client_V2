@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { toast } from 'sonner';
 import {
     ShieldCheck, KeyRound, Loader2, Eye, EyeOff, ChevronRight, Monitor,
     Smartphone, Bell, CheckCircle2, Trash2,
@@ -15,7 +16,7 @@ import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 
-import { useClientProfile, useChangePassword } from '@/hooks/use-client-portal';
+import { useClientProfile, useChangePassword, useSendSetPasswordCode, useSetPassword } from '@/hooks/use-client-portal';
 import {
     useClientSettings, useUpdateNotifications, useDateFormatter,
 } from '@/hooks/use-client-settings';
@@ -48,7 +49,7 @@ export function SecurityTab() {
     return (
         <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
             <div className="flex min-w-0 flex-col gap-4">
-                <ChangePasswordCard hasPassword={!!client?.has_password} />
+                <ChangePasswordCard hasPassword={!!client?.has_password} email={client?.email ?? ''} />
                 <TwoFactorCard />
                 <LoginAlertsCard />
             </div>
@@ -70,7 +71,7 @@ export function SecurityTab() {
  * device kept its stateless token and stayed signed in for up to seven days,
  * which is the opposite of what somebody changing a password wants.
  */
-function ChangePasswordCard({ hasPassword }: { hasPassword: boolean }) {
+function ChangePasswordCard({ hasPassword, email }: { hasPassword: boolean; email: string }) {
     const change = useChangePassword();
     const [pw, setPw] = useState({ current_password: '', new_password: '', confirm: '' });
     const [visible, setVisible] = useState({ current_password: false, new_password: false, confirm: false });
@@ -94,17 +95,17 @@ function ChangePasswordCard({ hasPassword }: { hasPassword: boolean }) {
                         <KeyRound className="size-4" />
                     </span>
                     <div className="min-w-0">
-                        <h2 className="text-base font-semibold">Change Password</h2>
+                        <h2 className="text-base font-semibold">{hasPassword ? 'Change Password' : 'Set Password'}</h2>
                         <p className="mt-0.5 text-[12.5px] break-words text-muted-foreground">
-                            We recommend a long, random password that you don&rsquo;t use elsewhere.
+                            {hasPassword
+                                ? <>We recommend a long, random password that you don&rsquo;t use elsewhere.</>
+                                : 'Your account signs in with Google. Set a password to also log in with your email.'}
                         </p>
                     </div>
                 </div>
 
                 {!hasPassword ? (
-                    <p className="mt-5 rounded-md border bg-muted/40 p-4 text-[12.5px] text-muted-foreground">
-                        This account signs in with Google or Facebook and has no password to change.
-                    </p>
+                    <SetPasswordForm email={email} />
                 ) : (
                     <div className="mt-5 flex max-w-md flex-col gap-4">
                         <PasswordField
@@ -163,6 +164,107 @@ function ChangePasswordCard({ hasPassword }: { hasPassword: boolean }) {
                 )}
             </CardContent>
         </Card>
+    );
+}
+
+/**
+ * Set Password (Jamal, 2026-12-15, the Notion pattern) for a Google sign-up with no password:
+ * a code to the account's own email proves it is them, not just whoever has this session.
+ * Once set, the profile re-reads and this card turns into Change Password.
+ */
+function SetPasswordForm({ email }: { email: string }) {
+    const sendCode = useSendSetPasswordCode();
+    const save = useSetPassword();
+    const [sentTo, setSentTo] = useState('');
+    const [otp, setOtp] = useState('');
+    const [pw, setPw] = useState({ password: '', confirm: '' });
+    const [visible, setVisible] = useState({ password: false, confirm: false });
+
+    const mismatch = pw.confirm.length > 0 && pw.password !== pw.confirm;
+    /* The rules the SERVER enforces (assertPasswordValid). */
+    const rules = [
+        { label: 'At least 8 characters', met: pw.password.length >= 8 },
+        { label: 'At least one number', met: /\d/.test(pw.password) },
+        { label: 'At least one uppercase letter', met: /[A-Z]/.test(pw.password) },
+        { label: 'Both passwords match', met: pw.confirm.length > 0 && !mismatch },
+    ];
+    const canSave = /^\d{6}$/.test(otp) && rules.every((r) => r.met);
+
+    const send = () =>
+        sendCode.mutate(undefined, {
+            onSuccess: (r) => {
+                setSentTo(r?.email || email);
+                toast.success(`We have sent a 6-digit code to ${r?.email || email}.`);
+            },
+        });
+
+    if (!sentTo) {
+        return (
+            <div className="mt-5 flex max-w-md flex-col gap-3" data-set-password>
+                <p className="text-[12.5px] break-words text-muted-foreground">
+                    We will email a 6-digit code to <span className="font-medium text-foreground">{email}</span> to
+                    confirm it is you.
+                </p>
+                <Button className="self-start" disabled={sendCode.isPending} onClick={send}>
+                    {sendCode.isPending && <Loader2 className="size-4 animate-spin" />}
+                    Send Code
+                </Button>
+            </div>
+        );
+    }
+
+    return (
+        <div className="mt-5 flex max-w-md flex-col gap-4" data-set-password>
+            <div className="flex min-w-0 flex-col gap-1.5">
+                <Label className="text-xs font-medium text-muted-foreground">Code from your email</Label>
+                <Input
+                    inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="6-digit code"
+                    value={otp} aria-label="Code from your email"
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                />
+                <p className="text-[11.5px] break-words text-muted-foreground">
+                    Sent to {sentTo}.{' '}
+                    <button type="button" className="font-medium text-primary hover:underline disabled:opacity-50"
+                        disabled={sendCode.isPending} onClick={send}>
+                        Resend code
+                    </button>
+                </p>
+            </div>
+            <PasswordField
+                label="Password" value={pw.password}
+                autoComplete="new-password" visible={visible.password}
+                onToggle={() => setVisible((v) => ({ ...v, password: !v.password }))}
+                onChange={(v) => setPw((p) => ({ ...p, password: v }))}
+            />
+            <PasswordField
+                label="Confirm Password" value={pw.confirm}
+                autoComplete="new-password" visible={visible.confirm}
+                onToggle={() => setVisible((v) => ({ ...v, confirm: !v.confirm }))}
+                onChange={(v) => setPw((p) => ({ ...p, confirm: v }))}
+            />
+            <div className="rounded-lg border bg-muted/30 p-3.5">
+                <p className="text-[12px] font-medium">Password must:</p>
+                <ul className="mt-2 flex flex-col gap-1.5">
+                    {rules.map((r) => (
+                        <li key={r.label} className="flex items-center gap-2 text-[11.5px]">
+                            <CheckCircle2 className={`size-3.5 shrink-0 ${r.met ? 'text-emerald-600' : 'text-muted-foreground/40'}`} />
+                            <span className={r.met ? '' : 'text-muted-foreground'}>{r.label}</span>
+                        </li>
+                    ))}
+                </ul>
+            </div>
+            <p className="text-[11.5px] break-words text-muted-foreground">
+                Setting a password signs you out everywhere else. This device stays signed in. Login with Google keeps working.
+            </p>
+            <Button
+                className="self-start"
+                disabled={!canSave || save.isPending}
+                onClick={() => save.mutate({ otp, password: pw.password, confirm_password: pw.confirm })}
+            >
+                {save.isPending && <Loader2 className="size-4 animate-spin" />}
+                Set Password
+            </Button>
+        </div>
     );
 }
 
