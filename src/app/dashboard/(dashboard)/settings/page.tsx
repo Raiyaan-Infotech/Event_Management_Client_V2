@@ -351,29 +351,18 @@ function ShortcutRow({
 function AccountOverview() {
     const fmt = useDateFormatter();
     const { data: client } = useClientProfile();
-    const { data: billing } = useBillingOverview();
-    const next = billing?.subscription?.next_billing_date ?? null;
 
     return (
         <Card className="py-0">
             <CardContent className="p-5">
                 <h3 className="text-sm font-semibold">Account Overview</h3>
                 <dl className="mt-4 flex flex-col gap-3 text-sm">
-                    <Row label="Plan" value={client?.plan?.name ?? 'No plan assigned'} />
+                    <Row label="Plan" value="Per event" />
                     <Row label="Member Since" value={fmt(client?.created_at)} />
-                {/* Real since §313 — `client_subscriptions` records the term.
-                    A cancelled or lifetime term has no next charge, and says so
-                    rather than printing a dash that reads as missing data. */}
-                    <Row
-                        label="Next Billing Date"
-                        value={next ? fmt(next) : 'No upcoming charge'}
-                        muted={!next}
-                    />
+                    {/* No account term any more (plans are per event, 2026-12-16) — no next billing date. */}
                 </dl>
-                {/* The billing screens exist now (§323), so this leads somewhere
-                    instead of being disabled with a note that is no longer true. */}
                 <Button asChild variant="outline" className="mt-4 w-full">
-                    <Link href="/dashboard/billing">Manage Billing</Link>
+                    <Link href="/dashboard/billing">View Event Plans</Link>
                 </Button>
             </CardContent>
         </Card>
@@ -538,11 +527,11 @@ function AccountTab() {
                             <AccountDetailRow
                                 icon={Crown}
                                 iconClassName="bg-amber-500/10 text-amber-600"
-                                label="Current Plan"
-                                value={client?.plan?.name ?? 'No plan assigned'}
+                                label="Plans"
+                                value="Per event — chosen when you book each date"
                                 action={
                                     <Button asChild size="sm" variant="outline">
-                                        <Link href="/dashboard/billing/change-plan">Change Plan</Link>
+                                        <Link href="/dashboard/billing">View Event Plans</Link>
                                     </Button>
                                 }
                             />

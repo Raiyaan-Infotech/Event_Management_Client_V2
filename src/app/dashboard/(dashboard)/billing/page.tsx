@@ -4,11 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
-    Calendar, Users, Mail, HardDrive, CheckCircle2, AlertTriangle, Crown,
-    Headphones, ArrowRight, Loader2, Info, Clock, RotateCcw,
-    FileText, Receipt, Search, CreditCard, Plus, Pencil, MapPin, Lock,
-    Download, X, ChevronLeft, ChevronRight, MoreVertical, Eye, UserCheck,
-} from 'lucide-react';
+    CheckCircle2, Headphones, Loader2, Info, Clock, FileText, Receipt, Search, Download, X, ChevronLeft, ChevronRight, MoreVertical, Eye, } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 import { toast } from 'sonner';
 
@@ -17,12 +13,10 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { PaymentMethodsPanel, BrandMark } from './_components/payment-methods-panel';
 import { HistoryPanel } from './_components/history-panel';
-import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
+import { EventPlansPanel } from './_components/event-plans-panel';
 import { Input } from '@/components/ui/input';
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -31,27 +25,20 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-    Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from '@/components/ui/dialog';
 
 import {
-    useBillingOverview, useInvoices, usePaymentMethods,
-    useCancelSubscription, useResumeSubscription,
-    formatMoney, formatDate, CYCLE_LABEL, CYCLE_SUFFIX,
-    type BillingStatus, type UsageMetric, type PaymentMethodList,
-    type Invoice, type InvoiceList,
+    useInvoices, formatMoney, formatDate, type Invoice, type InvoiceList,
 } from '@/hooks/use-billing';
-import { useClientProfile } from '@/hooks/use-client-portal';
 import { api } from '@/lib/api-client';
 
 /**
- * Billing.
+ * Subscription (sidebar) — was Billing.
  *
- * ── WHAT IS REAL ON THIS SCREEN ─────────────────────────────────────────────
- * The plan, its price and billing cycle, the term dates, the next billing date,
- * cancel and resume, a scheduled plan change, and the events/guests figures —
- * all from `client_subscriptions` and the client's own rows.
+ * ── EVENT PLANS (Jamal, 2026-12-16) ─────────────────────────────────────────
+ * Every event is booked with its own plan and new hosts hold no account plan, so the
+ * first tab lists each booked date / event with ITS plan (EventPlansPanel,
+ * GET /client/billing/event-plans). The old account-plan Overview (plan card, usage,
+ * cancel / resume) is gone from this page.
  *
  * ── WHAT IS NOT, AND WHY IT SAYS SO RATHER THAN SHOWING A NUMBER ────────────
  * The supplied design also has Invoices, Payment Methods, Billing History as
@@ -70,16 +57,6 @@ import { api } from '@/lib/api-client';
  * pictures — the same rule the gallery upload enforces.
  */
 
-const STATUS_STYLE: Record<BillingStatus, { label: string; className: string }> = {
-    active: { label: 'Active', className: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' },
-    trialing: { label: 'Trial', className: 'bg-blue-500/15 text-blue-600 dark:text-blue-400' },
-    // Distinct from both Active and Cancelled on purpose: access continues, and
-    // no renewal will follow. Showing "Active" here would hide the ending.
-    cancelling: { label: 'Ending soon', className: 'bg-amber-500/15 text-amber-600 dark:text-amber-400' },
-    cancelled: { label: 'Cancelled', className: 'bg-rose-500/15 text-rose-600 dark:text-rose-400' },
-    expired: { label: 'Expired', className: 'bg-muted text-muted-foreground' },
-};
-
 /** A card that names what it is waiting on, rather than rendering empty. */
 function NotAvailable({ title, reason, icon: Icon }: {
     title: string; reason?: string; icon?: React.ElementType;
@@ -91,99 +68,6 @@ function NotAvailable({ title, reason, icon: Icon }: {
             <p className="max-w-md text-[12.5px] text-muted-foreground">
                 {reason ?? 'This is not available yet.'}
             </p>
-        </div>
-    );
-}
-
-/**
- * One usage tile.
- *
- * Three distinct renderings, because they are three different claims:
- *   available + limit    a figure and its ceiling, with a bar
- *   available, no limit  a figure and "No limit set" — the plan sets none
- *   not available        an em dash and the reason. NEVER a zero.
- */
-function UsageTile({ icon: Icon, label, metric, unit, tint, perEventLimit }: {
-    icon: React.ElementType;
-    label: string;
-    metric: UsageMetric & { used_gb?: number | null; limit_gb?: number | null };
-    unit?: string;
-    tint: string;
-    /** Guests: the plan caps guests PER EVENT, not as a running total — see the note below. */
-    perEventLimit?: number | null;
-}) {
-    const used = metric.used ?? metric.used_gb ?? null;
-    const limit = metric.limit ?? metric.limit_gb ?? null;
-    const known = metric.available && used !== null;
-    const pct = known && limit ? Math.min(100, Math.round((Number(used) / limit) * 100)) : null;
-    const over = known && limit !== null && Number(used) > limit;
-
-    return (
-        <div className="flex flex-col gap-2.5">
-            <div className="flex items-center gap-2">
-                <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${tint}`}>
-                    <Icon className="size-4" />
-                </span>
-                <span className="min-w-0 text-[12.5px] font-medium text-muted-foreground">{label}</span>
-            </div>
-
-            <div className="flex items-baseline gap-1.5">
-                <span className={`text-2xl font-semibold tabular-nums ${known ? '' : 'text-muted-foreground/50'}`}>
-                    {known ? Number(used).toLocaleString('en-IN') : '—'}
-                </span>
-                {unit && known ? <span className="text-xs text-muted-foreground">{unit}</span> : null}
-                {limit !== null ? (
-                    <span className="text-xs text-muted-foreground">
-                        / {limit.toLocaleString('en-IN')}{unit ? ` ${unit}` : ''}
-                    </span>
-                ) : null}
-            </div>
-
-            {pct !== null ? (
-                <div className="flex flex-col gap-1">
-                    <Progress value={Math.min(100, pct)} className={over ? '[&>*]:bg-rose-500' : ''} />
-                    <span className={`text-[11px] ${over ? 'font-medium text-rose-600 dark:text-rose-400' : 'text-muted-foreground'}`}>
-                        {over ? `Over your plan limit by ${Number(used) - limit}` : `${pct}%`}
-                    </span>
-                </div>
-            ) : (
-                <span className="text-[11px] break-words text-muted-foreground">
-                    {!metric.available
-                        ? metric.reason ?? 'Not available yet'
-                        // A per-event ceiling has no total to be a ratio of, but it is
-                        // still a real limit — saying "No limit set" here would be wrong.
-                        : perEventLimit
-                            ? `Up to ${perEventLimit.toLocaleString('en-IN')} per event`
-                            : 'No limit set on your plan'}
-                </span>
-            )}
-        </div>
-    );
-}
-
-/**
- * Max RSVP per event. A PER-EVENT ceiling, so there is no account total to put
- * against it — the tile states the allowance; each event's own RSVPs tab shows
- * its "used / limit" bar.
- */
-function RsvpLimitTile({ limit }: { limit: number | null }) {
-    return (
-        <div className="flex flex-col gap-2.5">
-            <div className="flex items-center gap-2">
-                <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-rose-500/15 text-rose-600 dark:text-rose-400">
-                    <UserCheck className="size-4" />
-                </span>
-                <span className="min-w-0 text-[12.5px] font-medium text-muted-foreground">RSVPs per Event</span>
-            </div>
-            <div className="flex items-baseline gap-1.5">
-                <span className="text-2xl font-semibold tabular-nums">
-                    {limit === null ? '∞' : limit.toLocaleString('en-IN')}
-                </span>
-                <span className="text-xs text-muted-foreground">participants</span>
-            </div>
-            <span className="text-[11px] break-words text-muted-foreground">
-                {limit === null ? 'No limit set on your plan' : 'Allowed on each event — see the event’s RSVPs tab'}
-            </span>
         </div>
     );
 }
@@ -217,28 +101,10 @@ function BillingSkeleton() {
 }
 
 function BillingScreen() {
-    const { data, isLoading } = useBillingOverview();
-    const { data: pm } = usePaymentMethods();
-    const cancel = useCancelSubscription();
-    const resume = useResumeSubscription();
-
-    const [cancelOpen, setCancelOpen] = useState(false);
-    const [reason, setReason] = useState('');
-
-    /*
-      Controlled, because the Overview now links INTO the other tabs:
-      "View All Invoices", "Manage" and "Manage Payment Method" are the
-      design's own affordances, and each moves the tab rather than
-      navigating to a page that does not exist.
-    */
     /*
       `?tab=` so the invoice screen's "Back to Invoices" and "View Billing
-      History" land where they say they will.
-
-      Seeded from the URL on the FIRST render, not pushed in by an effect — an
-      effect would paint Overview and then swap, and setState in an effect body
-      is a cascading render. `useSearchParams` is why the export below wraps
-      this component in Suspense.
+      History" land where they say they will. Seeded from the URL on the first
+      render; `useSearchParams` is why the export wraps this in Suspense.
     */
     const params = useSearchParams();
     const wanted = params.get('tab');
@@ -246,348 +112,26 @@ function BillingScreen() {
         wanted && TABS.includes(wanted) ? wanted : 'overview',
     );
 
-    const sub = data?.subscription ?? null;
-    const unavailable = data?.unavailable ?? {};
-    const status = sub?.status;
-    const cycleSuffix = sub ? CYCLE_SUFFIX[sub.billing_cycle] ?? '' : '';
-
-    if (isLoading) return <BillingSkeleton />;
-
     return (
         <div className="flex min-w-0 flex-col gap-5 p-4 md:p-6">
             <div className="flex flex-col gap-1">
-                <h1 className="text-2xl font-semibold tracking-tight">Billing</h1>
+                <h1 className="text-2xl font-semibold tracking-tight">Subscription</h1>
                 <p className="text-sm text-muted-foreground">
-                    Manage your subscription and see what you have used.
+                    Every event has its own plan, chosen when you book its date.
                 </p>
             </div>
 
             <Tabs value={tab} onValueChange={setTab} className="gap-5">
                 <TabsList variant="line" className="w-full justify-start overflow-x-auto">
-                    <TabsTrigger value="overview">Overview</TabsTrigger>
+                    <TabsTrigger value="overview">Event Plans</TabsTrigger>
                     <TabsTrigger value="invoices">Invoices</TabsTrigger>
                     <TabsTrigger value="payment">Payment Methods</TabsTrigger>
                     <TabsTrigger value="history">History</TabsTrigger>
                 </TabsList>
 
-                {/* ── OVERVIEW ─────────────────────────────────────────────── */}
+                {/* ── EVENT PLANS (Jamal, 2026-12-16: plans are per event, no account plan) ── */}
                 <TabsContent value="overview" className="flex flex-col gap-5">
-                    {!sub ? (
-                        <Card className="py-0">
-                            <CardContent className="p-6">
-                                <NotAvailable
-                                    icon={AlertTriangle}
-                                    title="No active subscription"
-                                    reason={data?.reason ?? undefined}
-                                />
-                            </CardContent>
-                        </Card>
-                    ) : (
-                        <>
-                            {sub.pending_change ? (
-                                <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3">
-                                    <Clock className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                                    <p className="min-w-0 text-[12.5px] break-words">
-                                        <span className="font-medium">
-                                            Switching to {sub.pending_change.plan?.name ?? 'another plan'}
-                                        </span>{' '}
-                                        on {formatDate(sub.pending_change.effective_at)}. You stay on{' '}
-                                        {sub.plan?.name} until then.
-                                    </p>
-                                </div>
-                            ) : null}
-
-                            {sub.cancel_at_period_end ? (
-                                <div className="flex flex-wrap items-center gap-3 rounded-lg border border-rose-500/30 bg-rose-500/5 px-4 py-3">
-                                    <AlertTriangle className="size-4 shrink-0 text-rose-600 dark:text-rose-400" />
-                                    <p className="min-w-0 flex-1 text-[12.5px] break-words">
-                                        Your subscription ends on{' '}
-                                        <span className="font-medium">{formatDate(sub.current_period_end)}</span>.
-                                        You keep full access until then.
-                                    </p>
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        disabled={resume.isPending}
-                                        onClick={() => resume.mutate()}
-                                    >
-                                        {resume.isPending
-                                            ? <Loader2 className="size-3.5 animate-spin" />
-                                            : <RotateCcw className="size-3.5" />}
-                                        Resume
-                                    </Button>
-                                </div>
-                            ) : null}
-
-                            <div className="grid min-w-0 gap-5 lg:grid-cols-[1.4fr_1fr]">
-                                {/* Current plan */}
-                                <Card className="py-0">
-                                    <CardContent className="flex flex-col gap-5 p-5">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className="text-sm font-bold text-muted-foreground">
-                                                Current Plan
-                                            </span>
-                                            {status ? (
-                                                <Badge variant="ghost" className={STATUS_STYLE[status].className}>
-                                                    {STATUS_STYLE[status].label}
-                                                </Badge>
-                                            ) : null}
-                                        </div>
-
-                                        <div className="grid min-w-0 gap-5 sm:grid-cols-[1fr_auto_1fr]">
-                                            <div className="flex min-w-0 flex-col gap-2">
-                                                <h2 className="text-xl font-semibold break-words">
-                                                    {sub.plan?.name ?? 'Unknown plan'}
-                                                </h2>
-                                                {sub.plan?.short_description ? (
-                                                    <p className="text-[12.5px] break-words text-muted-foreground">
-                                                        {sub.plan.short_description}
-                                                    </p>
-                                                ) : null}
-                                                <div className="mt-1 flex items-baseline gap-1">
-                                                    <span className="text-3xl font-semibold">
-                                                        {formatMoney(sub.amount.subtotal, sub.currency_code)}
-                                                    </span>
-                                                    <span className="text-sm text-muted-foreground">{cycleSuffix}</span>
-                                                </div>
-                                                <span className="text-[12.5px] text-muted-foreground">
-                                                    {CYCLE_LABEL[sub.billing_cycle]}
-                                                    {' · plus '}
-                                                    {formatMoney(sub.amount.tax_amount, sub.currency_code)}
-                                                    {` tax (${sub.amount.tax_rate}%)`}
-                                                </span>
-                                            </div>
-
-                                            <Separator orientation="vertical" className="hidden self-stretch sm:block" />
-
-                                            {/*
-                                              The feature list is the menus this plan actually GRANTS —
-                                              the only per-plan feature data in the database that is true.
-                                            */}
-                                            <div className="flex min-w-0 flex-col gap-1.5">
-                                                {(data?.features ?? []).map((f) => (
-                                                    <div key={f.id} className="flex items-start gap-2">
-                                                        <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-500" />
-                                                        <span className="min-w-0 text-[12.5px] break-words">{f.label}</span>
-                                                    </div>
-                                                ))}
-                                                {!data?.features?.length ? (
-                                                    <span className="text-[12.5px] text-muted-foreground">
-                                                        This plan grants no modules yet.
-                                                    </span>
-                                                ) : null}
-                                            </div>
-                                        </div>
-
-                                        <Separator />
-
-                                        <div className="flex flex-col gap-3">
-                                            <span className="text-[12.5px] text-muted-foreground">
-                                                {sub.next_billing_date
-                                                    ? <>Next billing date: <span className="font-medium text-foreground">{formatDate(sub.next_billing_date)}</span></>
-                                                    : sub.billing_cycle === 'lifetime'
-                                                        ? 'This plan does not renew.'
-                                                        : 'No further billing is scheduled.'}
-                                            </span>
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <Button asChild variant="outline" size="sm">
-                                                    <Link href="/dashboard/billing/change-plan">Change Plan</Link>
-                                                </Button>
-                                                {!sub.cancel_at_period_end && status !== 'cancelled' ? (
-                                                    <Button
-                                                        size="sm"
-                                                        variant="ghost"
-                                                        className="text-rose-600 hover:text-rose-600 dark:text-rose-400"
-                                                        onClick={() => setCancelOpen(true)}
-                                                    >
-                                                        Cancel Subscription
-                                                    </Button>
-                                                ) : null}
-                                            </div>
-                                        </div>
-                                    </CardContent>
-                                </Card>
-
-                                {/* Summary */}
-                                <Card className="py-0">
-                                    <CardContent className="flex flex-col gap-4 p-5">
-                                        <span className="text-sm font-bold text-muted-foreground">
-                                            Billing Summary
-                                        </span>
-                                        <dl className="flex flex-col gap-3 text-[12.5px]">
-                                            {[
-                                                ['Plan', sub.plan?.name ?? '—'],
-                                                ['Billing Cycle', CYCLE_LABEL[sub.billing_cycle] ?? sub.billing_cycle],
-                                                ['Amount', `${formatMoney(sub.amount.subtotal, sub.currency_code)} + tax`],
-                                                ['Tax', `${formatMoney(sub.amount.tax_amount, sub.currency_code)} (${sub.amount.tax_rate}%)`],
-                                                ['Total', formatMoney(sub.amount.total, sub.currency_code)],
-                                                ['Started', formatDate(sub.started_at)],
-                                                ['Next Billing Date', sub.next_billing_date ? formatDate(sub.next_billing_date) : '—'],
-                                            ].map(([label, value]) => (
-                                                <div key={label} className="flex items-start justify-between gap-3">
-                                                    <dt className="shrink-0 text-muted-foreground">{label}</dt>
-                                                    <dd className="min-w-0 text-end font-medium break-words">{value}</dd>
-                                                </div>
-                                            ))}
-                                            <div className="flex items-center justify-between gap-3">
-                                                <dt className="shrink-0 text-muted-foreground">Payment Method</dt>
-                                                <dd className="min-w-0 text-end">
-                                                    {/*
-                                                      The server's own label. A UPI address has no
-                                                      last four, so "•••• 4242" only works for a
-                                                      card — and the label is already worded once,
-                                                      centrally, for exactly this reason.
-                                                    */}
-                                                    {pm?.default_method ? (
-                                                        <span className="font-medium break-words">
-                                                            {pm.default_method.label}
-                                                        </span>
-                                                    ) : (
-                                                        <span className="font-medium text-muted-foreground">Not set up yet</span>
-                                                    )}
-                                                </dd>
-                                            </div>
-                                        </dl>
-
-                                        <Separator />
-
-                                        {/*
-                                          The design's "Manage Payment Method" button. It moves to the
-                                          Payment Methods tab, which is a screen that exists — not to a
-                                          gateway portal, which does not.
-                                        */}
-                                        <Button
-                                            variant="outline"
-                                            className="w-full"
-                                            onClick={() => setTab('payment')}
-                                        >
-                                            Manage Payment Method
-                                        </Button>
-
-                                        {!pm?.gateway.enabled ? (
-                                            <p className="text-[11px] break-words text-muted-foreground">
-                                                {pm?.manual.reason ?? unavailable.payment_methods}
-                                            </p>
-                                        ) : null}
-                                    </CardContent>
-                                </Card>
-                            </div>
-
-                            {/* Usage */}
-                            <Card className="py-0">
-                                <CardContent className="flex flex-col gap-5 p-5">
-                                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                                        <span className="text-sm font-bold">Usage this billing period</span>
-                                        {/*
-                                          Labelled by the PERIOD, not "this month". The design says
-                                          "Usage This Month", but a plan ceiling applies to the term —
-                                          on a yearly plan a monthly count against an annual allowance
-                                          is a number that means nothing.
-                                        */}
-                                        <span className="text-[11px] text-muted-foreground">
-                                            {formatDate(data?.usage.period_start)} – {formatDate(data?.usage.period_end)}
-                                        </span>
-                                    </div>
-                                    <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-5 xl:gap-0 xl:divide-x xl:divide-border">
-                                        <div className="xl:pr-6">
-                                            <UsageTile
-                                                icon={Calendar} label="Events" tint="bg-violet-500/15 text-violet-600 dark:text-violet-400"
-                                                metric={data!.usage.events}
-                                            />
-                                        </div>
-                                        <div className="xl:px-6">
-                                            <UsageTile
-                                                icon={Users} label="Guests" tint="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                                                metric={data!.usage.guests}
-                                                perEventLimit={data!.usage.guests.per_event_limit}
-                                            />
-                                        </div>
-                                        <div className="xl:px-6">
-                                            <UsageTile
-                                                icon={Mail} label="Messages Sent" tint="bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                                                metric={data!.usage.messages}
-                                            />
-                                        </div>
-                                        <div className="xl:px-6">
-                                            <RsvpLimitTile limit={data!.usage.rsvps?.limit ?? null} />
-                                        </div>
-                                        <div className="xl:pl-6">
-                                            <UsageTile
-                                                icon={HardDrive} label="Storage Used" unit={data!.usage.storage.unit ?? 'GB'}
-                                                tint="bg-blue-500/15 text-blue-600 dark:text-blue-400"
-                                                metric={data!.usage.storage as never}
-                                            />
-                                        </div>
-                                    </div>
-
-                                    <Separator />
-
-                                    {/*
-                                      The design's "View Usage Details". It points at Analytics —
-                                      the one screen that actually breaks these figures down — rather
-                                      than at a usage page that was never built.
-                                    */}
-                                    <Link
-                                        href="/dashboard/analytics"
-                                        className="inline-flex w-fit items-center gap-1.5 text-[12.5px] font-medium text-primary hover:underline"
-                                    >
-                                        View usage details <ArrowRight className="size-3.5" />
-                                    </Link>
-                                </CardContent>
-                            </Card>
-
-                            {/* ── Recent invoices · payment method · billing details ── */}
-                            <div className="grid min-w-0 gap-5 lg:grid-cols-[1.4fr_1fr]">
-                                <RecentInvoicesCard onViewAll={() => setTab('invoices')} />
-
-                                <div className="flex min-w-0 flex-col gap-5">
-                                    <PaymentMethodCard
-                                        data={pm}
-                                        onManage={() => setTab('payment')}
-                                    />
-                                    <BillingDetailsCard reason={unavailable.billing_address} />
-                                </div>
-                            </div>
-                        </>
-                    )}
-
-                    <div className="grid gap-5 md:grid-cols-2">
-                        <Card className="py-0">
-                            <CardContent className="flex flex-wrap items-center gap-4 p-5">
-                                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10">
-                                    <Crown className="size-5 text-primary" />
-                                </span>
-                                <div className="min-w-0 flex-1">
-                                    <p className="text-sm font-medium">Need more power?</p>
-                                    <p className="text-[12.5px] break-words text-muted-foreground">
-                                        Compare every plan and switch whenever you like.
-                                    </p>
-                                </div>
-                                <Button asChild size="sm">
-                                    <Link href="/dashboard/billing/upgrade">
-                                        See plans <ArrowRight className="size-3.5" />
-                                    </Link>
-                                </Button>
-                            </CardContent>
-                        </Card>
-
-                        <Card className="py-0">
-                            <CardContent className="flex flex-wrap items-center gap-4 p-5">
-                                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted">
-                                    <Headphones className="size-5 text-muted-foreground" />
-                                </span>
-                                <div className="min-w-0 flex-1">
-                                    <p className="text-sm font-medium">Need help?</p>
-                                    <p className="text-[12.5px] break-words text-muted-foreground">
-                                        Questions about your plan or your usage.
-                                    </p>
-                                </div>
-                                <Button asChild size="sm" variant="outline">
-                                    <Link href="/dashboard/billing/contact-sales">Contact us</Link>
-                                </Button>
-                            </CardContent>
-                        </Card>
-                    </div>
+                    <EventPlansPanel />
                 </TabsContent>
 
                 {/* ── INVOICES ─────────────────────────────────────────────── */}
@@ -607,55 +151,6 @@ function BillingScreen() {
 
             </Tabs>
 
-            {/* Cancel confirmation */}
-            <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Cancel your subscription?</DialogTitle>
-                        <DialogDescription>
-                            {/*
-                              States what actually happens. "Cancel" beside a plan name
-                              reads as though access stops immediately, and it does not.
-                            */}
-                            You keep full access until{' '}
-                            <span className="font-medium text-foreground">
-                                {formatDate(sub?.current_period_end)}
-                            </span>
-                            . Nothing is charged after that, and you can resume any time before then.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="flex flex-col gap-2">
-                        <Label htmlFor="cancel-reason">Why are you cancelling? (optional)</Label>
-                        <Textarea
-                            id="cancel-reason"
-                            value={reason}
-                            onChange={(e) => setReason(e.target.value)}
-                            placeholder="This helps us improve."
-                            rows={3}
-                        />
-                    </div>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setCancelOpen(false)}>
-                            Keep my plan
-                        </Button>
-                        <Button
-                            variant="destructive"
-                            disabled={cancel.isPending}
-                            onClick={() =>
-                                cancel.mutate(
-                                    { reason: reason.trim() || undefined },
-                                    // Closes only on success — on failure the subscription
-                                    // is still live and dismissing would imply otherwise.
-                                    { onSuccess: () => { setCancelOpen(false); setReason(''); } },
-                                )
-                            }
-                        >
-                            {cancel.isPending ? <Loader2 className="size-3.5 animate-spin" /> : null}
-                            Cancel subscription
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
         </div>
     );
 }
@@ -1295,93 +790,6 @@ function csvCell(v: unknown) {
  * carries no search box and no pagination of its own.
  * -------------------------------------------------------------------------- */
 
-function RecentInvoicesCard({ onViewAll }: { onViewAll: () => void }) {
-    const { data, isLoading } = useInvoices({ page: 1 });
-    const invoices = (data?.invoices ?? []).slice(0, 5);
-
-    return (
-        <Card className="py-0">
-            <CardContent className="flex flex-col gap-4 p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[13px] font-semibold">Recent Invoices</span>
-                    {data?.stats?.total_invoices ? (
-                        <button
-                            type="button"
-                            onClick={onViewAll}
-                            className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-primary hover:underline"
-                        >
-                            View all invoices <ArrowRight className="size-3.5" />
-                        </button>
-                    ) : null}
-                </div>
-
-                {isLoading && !data ? (
-                    <Skeleton className="h-48 rounded-lg" />
-                ) : invoices.length === 0 ? (
-                    <NotAvailable
-                        icon={FileText}
-                        title="No invoices yet"
-                        reason="An invoice is raised at the start of each billing term."
-                    />
-                ) : (
-                    <div className="w-full overflow-x-auto">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead className="min-w-[150px]">Invoice ID</TableHead>
-                                    <TableHead className="min-w-[110px]">Date</TableHead>
-                                    <TableHead className="min-w-[110px] text-end">Amount</TableHead>
-                                    <TableHead className="min-w-[100px] ps-6">Status</TableHead>
-                                    {/*
-                                      Labelled "Download" to match the design. It still opens the
-                                      invoice page -- the print action there is the only thing that
-                                      actually produces a file, so the icon points at where that
-                                      really happens rather than promising a direct download.
-                                    */}
-                                    <TableHead className="min-w-[70px] text-end">Download</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {invoices.map((inv) => (
-                                    <TableRow key={inv.id}>
-                                        <TableCell className="max-w-[200px] font-medium break-all">
-                                            {inv.invoice_number}
-                                        </TableCell>
-                                        <TableCell className="text-[12.5px] whitespace-nowrap">
-                                            {formatDate(inv.issue_date)}
-                                        </TableCell>
-                                        <TableCell className="text-end tabular-nums whitespace-nowrap">
-                                            {formatMoney(inv.total, inv.currency_code)}
-                                        </TableCell>
-                                        <TableCell className="ps-6">
-                                            <Badge
-                                                variant="ghost"
-                                                className={`${INVOICE_STATUS_STYLE[inv.status] ?? 'bg-muted text-muted-foreground'} capitalize`}
-                                            >
-                                                {prettyStatus(inv.status)}
-                                            </Badge>
-                                        </TableCell>
-                                        <TableCell className="text-end">
-                                            <Button asChild size="icon" variant="ghost" className="size-8">
-                                                <Link
-                                                    href={`/dashboard/billing/invoices/${inv.id}`}
-                                                    title="Download this invoice"
-                                                >
-                                                    <Download className="size-3.5" />
-                                                </Link>
-                                            </Button>
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </div>
-                )}
-            </CardContent>
-        </Card>
-    );
-}
-
 /* -----------------------------------------------------------------------------
  * Overview: the default payment method
  *
@@ -1389,85 +797,6 @@ function RecentInvoicesCard({ onViewAll }: { onViewAll: () => void }) {
  * button carries the server's own reason rather than a string typed here -- so
  * it switches itself on the day a gateway is configured.
  * -------------------------------------------------------------------------- */
-
-function PaymentMethodCard({
-    data, onManage,
-}: {
-    data: PaymentMethodList | undefined;
-    onManage: () => void;
-}) {
-    const def = data?.default_method ?? null;
-    // No longer gated on a provider: the manual route needs none, so the cap is
-    // the only thing that can stop an add.
-    const canAdd = Boolean(data?.can_add);
-
-    return (
-        <Card className="py-0">
-            <CardContent className="flex flex-col gap-4 p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[13px] font-semibold">Payment Method</span>
-                    <button
-                        type="button"
-                        onClick={onManage}
-                        className="text-[12.5px] font-medium text-primary hover:underline"
-                    >
-                        Manage
-                    </button>
-                </div>
-
-                {def ? (
-                    <div className="flex min-w-0 items-center gap-3">
-                        <BrandMark brand={def.method_type === 'card' ? def.brand : null} />
-                        <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <p className="text-[13px] font-medium break-words">{def.label}</p>
-                                <Badge variant="secondary" className="h-5 text-[10.5px]">Default</Badge>
-                                {def.is_expired ? (
-                                    <Badge variant="destructive" className="h-5 text-[10.5px]">Expired</Badge>
-                                ) : null}
-                            </div>
-                            <p className="mt-0.5 text-[11.5px] break-words text-muted-foreground">
-                                {def.method_type === 'card'
-                                    ? def.expiry_label ? `Expires ${def.expiry_label}` : 'No expiry recorded'
-                                    : `${def.type_label} · ${def.is_verified ? 'verified' : 'not verified'}`}
-                            </p>
-                        </div>
-                    </div>
-                ) : (
-                    <div className="flex min-w-0 items-center gap-3 rounded-lg border border-dashed p-4">
-                        <CreditCard className="size-4 shrink-0 text-muted-foreground" />
-                        <p className="min-w-0 text-[12.5px] break-words text-muted-foreground">
-                            {data?.methods.length
-                                ? 'None of your saved methods is set as the default.'
-                                : 'No payment method saved yet.'}
-                        </p>
-                    </div>
-                )}
-
-                {/*
-                  Disabled with the reason beside it, not hidden: the design has
-                  this button, and a client who cannot find it assumes the feature
-                  is broken rather than not yet launched.
-                */}
-                <Button
-                    variant="outline"
-                    className="w-full border-dashed"
-                    disabled={!canAdd}
-                    onClick={onManage}
-                >
-                    <Plus className="size-4" /> Add Payment Method
-                </Button>
-
-                {!data?.gateway.enabled ? (
-                    <p className="flex min-w-0 items-start gap-2 text-[11px] break-words text-muted-foreground">
-                        <Lock className="mt-0.5 size-3 shrink-0" />
-                        {data?.manual.reason ?? 'Nothing is charged automatically.'}
-                    </p>
-                ) : null}
-            </CardContent>
-        </Card>
-    );
-}
 
 /* -----------------------------------------------------------------------------
  * Overview: billing details
@@ -1481,40 +810,3 @@ function PaymentMethodCard({
  * own words instead of rendering a plausible address nobody entered. Edit goes
  * to Profile, which is where these four fields are actually changed.
  * -------------------------------------------------------------------------- */
-
-function BillingDetailsCard({ reason }: { reason?: string }) {
-    const { data: me } = useClientProfile();
-
-    const phone = me?.mobile ? `${me.dial_code ?? ''} ${me.mobile}`.trim() : null;
-
-    return (
-        <Card className="py-0">
-            <CardContent className="flex flex-col gap-4 p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[13px] font-semibold">Billing Details</span>
-                    <Link
-                        href="/dashboard/profile"
-                        className="text-[12.5px] font-medium text-primary hover:underline"
-                    >
-                        <Pencil className="me-1 inline size-3" />Edit
-                    </Link>
-                </div>
-
-                <div className="flex min-w-0 flex-col gap-1 text-[12.5px]">
-                    <p className="font-medium break-words">{me?.name ?? '—'}</p>
-                    {me?.company_name ? (
-                        <p className="break-words text-muted-foreground">{me.company_name}</p>
-                    ) : null}
-                    {/* Invoices are addressed to the account's own email. */}
-                    <p className="break-all text-muted-foreground">{me?.email ?? '—'}</p>
-                    {phone ? <p className="break-words text-muted-foreground">{phone}</p> : null}
-                </div>
-
-                <p className="flex min-w-0 items-start gap-2 rounded-lg border border-dashed px-3 py-2 text-[11px] break-words text-muted-foreground">
-                    <MapPin className="mt-0.5 size-3 shrink-0" />
-                    {reason ?? 'No billing address is stored on your account yet.'}
-                </p>
-            </CardContent>
-        </Card>
-    );
-}

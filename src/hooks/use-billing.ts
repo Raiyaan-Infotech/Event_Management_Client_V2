@@ -302,6 +302,47 @@ export function useBillingOverview() {
     });
 }
 
+/* Subscription page (Jamal, 2026-12-16): plans are per event — every booked date / event with ITS plan. */
+export interface EventPlanRow {
+    key: string;
+    booking: { id: number; status: 'reserved' | 'used' | 'cancelled'; booking_type: string } | null;
+    event: { id: number; name: string; status: string; stage: 'draft' | 'cancelled' | 'upcoming' | 'live' | 'completed'; start_date: string | null; end_date: string | null } | null;
+    /** reserved = booked date, no event yet · event = made into an event · removed = its event was deleted */
+    state: 'reserved' | 'event' | 'removed';
+    plan_id: number | null;
+    plan_name: string | null;
+    amount: number | null;
+    currency_code: string | null;
+    payment_status: 'free' | 'pending' | 'paid' | null;
+    start_date: string | null;
+    end_date: string | null;
+    booked_at: string | null;
+}
+export interface EventPlanDetail {
+    id: number;
+    name: string;
+    short_description: string | null;
+    billing_cycle: string | null;
+    currency_code: string;
+    price: number;
+    is_active: boolean;
+    limits: { guests: number | null; rsvps: number | null; photos: number | null; videos: number | null; storage: string | null };
+    features: { id: number; label: string; group: string }[];
+}
+export interface EventPlans {
+    summary: { booked_dates: number; events_created: number; waiting: number; paid_plans: number; paid_total: number; currency_code: string };
+    rows: EventPlanRow[];
+    plans: Record<string, EventPlanDetail>;
+}
+
+export function useEventPlans() {
+    return useQuery({
+        queryKey: ['client', 'billing', 'event-plans'],
+        queryFn: () => api.get<EventPlans>('/client/billing/event-plans'),
+        staleTime: 30 * 1000,
+    });
+}
+
 export function useBillingPlans() {
     return useQuery({
         queryKey: KEY.plans,

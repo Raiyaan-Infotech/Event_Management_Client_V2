@@ -23,7 +23,7 @@ import { Label } from '@/components/ui/label';
 
 import {
     usePaymentMethods, useSetDefaultPaymentMethod, useRemovePaymentMethod,
-    useAddPaymentMethod, useBillingOverview, formatMoney,
+    useAddPaymentMethod, useEventPlans, formatMoney,
     type PaymentMethod, type PaymentMethodList,
 } from '@/hooks/use-billing';
 import { useDateFormatter } from '@/hooks/use-client-settings';
@@ -67,7 +67,7 @@ import { useDateFormatter } from '@/hooks/use-client-settings';
 
 export function PaymentMethodsPanel() {
     const { data, isLoading } = usePaymentMethods();
-    const { data: billing } = useBillingOverview();
+    const { data: plans } = useEventPlans();
     const setDefault = useSetDefaultPaymentMethod();
     const remove = useRemovePaymentMethod();
     const fmt = useDateFormatter();
@@ -77,7 +77,6 @@ export function PaymentMethodsPanel() {
 
     const { methods, default_method: def, gateway, max_methods, manual } = data;
     const others = methods.filter((m) => !m.is_default);
-    const sub = billing?.subscription ?? null;
     const busy = setDefault.isPending || remove.isPending;
 
     return (
@@ -173,15 +172,12 @@ export function PaymentMethodsPanel() {
                     <CardContent className="p-5">
                         <h3 className="text-[13.5px] font-semibold">Billing Summary</h3>
                         <dl className="mt-3.5 flex flex-col gap-2.5 text-[12.5px]">
-                            <SummaryRow label="Current Plan" value={sub?.plan?.name ?? 'No plan'} />
-                            <SummaryRow label="Billing Cycle" value={sub?.billing_cycle ?? '—'} capitalize />
+                            {/* Plans are per event (2026-12-16): no account plan, cycle or next charge. */}
+                            <SummaryRow label="Plans" value="Per event" />
+                            <SummaryRow label="Paid Plans" value={String(plans?.summary.paid_plans ?? 0)} />
                             <SummaryRow
-                                label="Next Billing Date"
-                                value={sub?.next_billing_date ? fmt(sub.next_billing_date) : 'No upcoming charge'}
-                            />
-                            <SummaryRow
-                                label="Amount"
-                                value={sub ? formatMoney(sub.amount?.total ?? null, sub.currency_code) : '—'}
+                                label="Total Paid"
+                                value={formatMoney(plans?.summary.paid_total ?? 0, plans?.summary.currency_code || 'INR')}
                             />
                             <SummaryRow
                                 label="Payment Method"
@@ -189,7 +185,7 @@ export function PaymentMethodsPanel() {
                             />
                         </dl>
                         <Button asChild variant="outline" size="sm" className="mt-4 w-full">
-                            <Link href="/dashboard/billing/change-plan">Manage Plan</Link>
+                            <Link href="/dashboard/billing?tab=overview">View Event Plans</Link>
                         </Button>
                     </CardContent>
                 </Card>

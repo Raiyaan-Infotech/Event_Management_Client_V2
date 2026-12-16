@@ -20,7 +20,7 @@ import {
 } from '@/components/ui/select';
 
 import {
-    useBillingHistory, useBillingOverview, formatMoney, type BillingHistoryRow,
+    useBillingHistory, useEventPlans, formatMoney, type BillingHistoryRow,
 } from '@/hooks/use-billing';
 import { useClientSettings, useDateFormatter } from '@/hooks/use-client-settings';
 
@@ -69,14 +69,13 @@ export function HistoryPanel() {
         from: from || undefined, to: to || undefined,
         page, limit: Number(limit),
     });
-    const { data: billing } = useBillingOverview();
+    const { data: plans } = useEventPlans();
     const { data: settings } = useClientSettings();
     const fmt = useDateFormatter();
 
     const rows = data?.transactions ?? [];
     const summary = data?.summary ?? {};
     const pagination = data?.pagination;
-    const sub = billing?.subscription ?? null;
 
     /** Any filter narrowing the list, so a "clear" control only shows when it would do something. */
     const filtered = type !== 'all' || !!search.trim() || !!from || !!to;
@@ -262,19 +261,14 @@ export function HistoryPanel() {
                     <CardContent className="p-5">
                         <h3 className="text-[13.5px] font-semibold">Billing Summary</h3>
                         <dl className="mt-3.5 flex flex-col gap-2.5 text-[12.5px]">
-                            <Row label="Current Plan" value={sub?.plan?.name ?? 'No plan'} />
-                            <Row label="Billing Cycle" value={sub?.billing_cycle ?? '—'} capitalize />
-                            <Row
-                                label="Amount"
-                                value={sub ? formatMoney(sub.amount?.total ?? null, sub.currency_code) : '—'}
-                            />
-                            <Row
-                                label="Next Billing Date"
-                                value={sub?.next_billing_date ? fmt(sub.next_billing_date) : 'No upcoming charge'}
-                            />
+                            {/* Plans are per event (2026-12-16): no account plan, cycle or next charge. */}
+                            <Row label="Plans" value="Per event" />
+                            <Row label="Booked Dates" value={String(plans?.summary.booked_dates ?? 0)} />
+                            <Row label="Paid Plans" value={String(plans?.summary.paid_plans ?? 0)} />
+                            <Row label="Total Paid" value={formatMoney(plans?.summary.paid_total ?? 0, plans?.summary.currency_code || 'INR')} />
                         </dl>
                         <Button asChild variant="outline" size="sm" className="mt-4 w-full">
-                            <Link href="/dashboard/billing/change-plan">Manage Billing</Link>
+                            <Link href="/dashboard/billing?tab=overview">View Event Plans</Link>
                         </Button>
                     </CardContent>
                 </Card>

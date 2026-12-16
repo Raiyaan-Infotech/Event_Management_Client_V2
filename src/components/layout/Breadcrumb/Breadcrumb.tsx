@@ -68,7 +68,7 @@ export default function Breadcrumb({ inline = false }: { inline?: boolean } = {}
       segments.forEach((segment, index) => {
         const url = `/dashboard/${segments.slice(0, index + 1).join("/")}`;
         // Known words keep their own spelling ("rsvps" → "RSVPs", not "Rsvps").
-        const NAMES: Record<string, string> = { rsvps: "RSVPs" };
+        const NAMES: Record<string, string> = { rsvps: "RSVPs", billing: "Subscription" };
         // The event's id → its name ("36" → "Jamal And Fahmi"); the id stays until it loads.
         const label = eventName && eventId !== null && segment === String(eventId)
           ? eventName

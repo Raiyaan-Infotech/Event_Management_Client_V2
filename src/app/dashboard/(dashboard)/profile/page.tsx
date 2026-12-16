@@ -97,9 +97,6 @@ function HeaderCard() {
                         <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                                 <h2 className="text-xl font-bold">{client?.name || '—'}</h2>
-                                {client?.plan?.name && (
-                                    <Badge variant="secondary">{client.plan.name}</Badge>
-                                )}
                             </div>
 
                             <div className="mt-1 flex flex-wrap items-center gap-2">
@@ -210,7 +207,6 @@ function AccountInformation() {
 /* ── Plan & usage ────────────────────────────────────────────────────────── */
 
 function PlanAndUsage() {
-    const { data: client } = useClientProfile();
     const events = useDashboardStats();
     const guests = useGuestStats();
     // Plan limits (wizard step 4 on the admin side) — same source Billing reads,
@@ -227,18 +223,14 @@ function PlanAndUsage() {
 
                 <div className="mt-5 grid gap-6 sm:grid-cols-[220px_minmax(0,1fr)]">
                     <div className="min-w-0">
-                        <p className="text-xs text-muted-foreground">Current Plan</p>
-                        <p className="mt-1 text-lg font-bold text-primary break-words">
-                            {client?.plan?.name ?? 'No plan assigned'}
-                        </p>
+                        {/* Plans are per event (Jamal, 2026-12-16) — no account plan to show. */}
+                        <p className="text-xs text-muted-foreground">Plans</p>
+                        <p className="mt-1 text-lg font-bold text-primary break-words">Per event</p>
                         <p className="mt-1 text-xs text-muted-foreground">
-                            {client?.plan?.short_description ?? 'Contact us to have a plan added to your account.'}
+                            Each event has its own plan, chosen when you book its date.
                         </p>
-                        {/* No billing or checkout exists, so this cannot lead
-                            anywhere. Disabled rather than pointed at a dead route. */}
-                        <Button variant="outline" size="sm" disabled className="mt-3"
-                            title="Billing is not available yet">
-                            Upgrade Plan
+                        <Button asChild variant="outline" size="sm" className="mt-3">
+                            <Link href="/dashboard/billing">View Event Plans</Link>
                         </Button>
                     </div>
 
