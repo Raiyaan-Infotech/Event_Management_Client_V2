@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { cn } from '@/lib/utils';
 import { formatDate, formatMoney, useEventPlans, type EventPlanDetail, type EventPlanRow } from '@/hooks/use-billing';
 import { BookingCreateButton } from '@/components/common/booking-create-button';
-import { CREATE_STEP_COUNT, CREATE_STEP_LABELS, useBookingProgress } from '@/lib/booking-progress';
+import { CREATE_STEP_COUNT, CREATE_STEP_LABELS, progressEventName, useBookingProgress } from '@/lib/booking-progress';
 
 /**
  * Subscription → Event Plans (Jamal, 2026-12-16). Every event is booked with its OWN plan, so
@@ -129,6 +129,15 @@ function SetupStatus({ bookingId }: { bookingId: number }) {
     );
 }
 
+/** No event row yet: the name typed in its Create Event form, so the client can tell which one it is. */
+function PendingName({ row: r }: { row: EventPlanRow }) {
+    const name = progressEventName(useBookingProgress(r.state === 'reserved' ? r.booking?.id : null));
+    if (r.state === 'removed') return <p className="font-medium text-muted-foreground">Event deleted</p>;
+    return name
+        ? <p className="truncate font-semibold text-foreground" title={name}>{name}</p>
+        : <p className="font-medium text-muted-foreground">No event yet</p>;
+}
+
 function PlanRow({ index, row: r, onView }: { index: number; row: EventPlanRow; onView: () => void }) {
     const pay = r.payment_status ? PAYMENT[r.payment_status] : null;
     const stage = r.event ? STAGE[r.event.stage] : null;
@@ -138,7 +147,7 @@ function PlanRow({ index, row: r, onView }: { index: number; row: EventPlanRow; 
             <TableCell className="max-w-[240px]">
                 {r.event
                     ? <p className="truncate font-semibold text-foreground">{r.event.name || 'Untitled event'}</p>
-                    : <p className="font-medium text-muted-foreground">{r.state === 'removed' ? 'Event deleted' : 'No event yet'}</p>}
+                    : <PendingName row={r} />}
                 {r.booking && <p className="text-[11.5px] text-muted-foreground">{r.booking.booking_type}</p>}
             </TableCell>
             <TableCell className="whitespace-nowrap">{dates(r)}</TableCell>

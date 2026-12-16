@@ -22,17 +22,29 @@ export interface BookingProgress<F = Record<string, unknown>> {
     savedAt: string;
 }
 
-/** Create Event step names, by step number (event-wizard.tsx S_TYPE … S_REVIEW). */
+/** Create Event step names, by step number — must match event-wizard.tsx STEPS (S_TYPE … S_REVIEW;
+ *  Theme became step 4 on 2026-12-12, so there are 8). */
 export const CREATE_STEP_LABELS: Record<number, string> = {
     1: "Category",
     2: "Basic Details",
     3: "Date & Time",
-    4: "Venue",
-    5: "App Menus",
-    6: "Organizer Details",
-    7: "Review",
+    4: "Theme",
+    5: "Venue",
+    6: "App Menus",
+    7: "Organizer Details",
+    8: "Review",
 };
-export const CREATE_STEP_COUNT = 7;
+export const CREATE_STEP_COUNT = 8;
+
+/** The name typed in a saved Create Event form: the title, else "Host & Host", else null. */
+export function progressEventName(progress: BookingProgress | null): string | null {
+    const f = (progress?.form ?? {}) as Record<string, unknown>;
+    const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+    const name = text(f.name);
+    if (name) return name;
+    const hosts = [text(f.host_one), text(f.host_two)].filter(Boolean).join(" & ");
+    return hosts || null;
+}
 
 const key = (bookingId: number) => `ei.create-event.booking.${bookingId}`;
 const EVENT = "ei-booking-progress";

@@ -47,7 +47,8 @@ import { eventCustomImage } from "@/lib/event-templates";
 import { ShareEventDialog } from "@/components/common/share-event-dialog";
 import { DeleteEventDialog } from "@/components/common/delete-event-dialog";
 import { useEventOptions } from "@/hooks/use-client-portal";
-import { useBookings } from "@/hooks/use-bookings";
+import { useBookings, type Booking } from "@/hooks/use-bookings";
+import { progressEventName, useBookingProgress } from "@/lib/booking-progress";
 import { BookingCreateButton } from "@/components/common/booking-create-button";
 import {
     useClientEvents,
@@ -180,19 +181,32 @@ function PendingSetupList() {
                     <p className="text-[12.5px] text-muted-foreground">Booked dates with no event created yet. Create the event any time before its date.</p>
                 </div>
                 <ul className="flex flex-col gap-2">
-                    {list.map((b) => (
-                        <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3">
-                            <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-1 text-[13px]">
-                                <span><span className="text-muted-foreground">Event Date </span><b>{day(b.start_date)}{b.end_date && b.end_date !== b.start_date ? ` – ${day(b.end_date)}` : ""}</b></span>
-                                <span><span className="text-muted-foreground">Plan </span><b>{b.plan.name}</b></span>
-                                <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">Slot Reserved</Badge>
-                            </div>
-                            <BookingCreateButton bookingId={b.id} align="start" />
-                        </li>
-                    ))}
+                    {list.map((b) => <PendingSetupRow key={b.id} booking={b} day={day} />)}
                 </ul>
             </CardContent>
         </Card>
+    );
+}
+
+/** One booked date: the event name typed so far (so the client can tell which event it is), date, plan. */
+function PendingSetupRow({ booking: b, day }: { booking: Booking; day: (d: string) => string }) {
+    const progress = useBookingProgress(b.id);
+    const name = progressEventName(progress);
+    return (
+        <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3">
+            <div className="flex min-w-0 flex-col gap-1">
+                <p className="truncate text-[14px] font-bold text-foreground">
+                    {name ?? <span className="font-semibold text-muted-foreground">{progress ? "Event name not added yet" : "New event — not started"}</span>}
+                </p>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-1 text-[13px]">
+                    <span><span className="text-muted-foreground">Event Date </span><b>{day(b.start_date)}{b.end_date && b.end_date !== b.start_date ? ` – ${day(b.end_date)}` : ""}</b></span>
+                    <span><span className="text-muted-foreground">Type </span><b>{b.booking_type}</b></span>
+                    <span><span className="text-muted-foreground">Plan </span><b>{b.plan.name}</b></span>
+                    <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">Slot Reserved</Badge>
+                </div>
+            </div>
+            <BookingCreateButton bookingId={b.id} align="start" />
+        </li>
     );
 }
 
