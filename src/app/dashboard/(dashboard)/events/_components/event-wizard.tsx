@@ -653,7 +653,7 @@ export function EventWizard({
     const homeTemplates = useHomeScreenTemplates(form.category_id || null);
     const selectedHomeTemplate =
         homeTemplates.data?.templates.find((t) => String(t.id) === form.home_screen_template_id) ?? null;
-    // Review → Images: the home screen as each event day shows it. Multi Day uses
+    // Review → Theme card: the theme screen for each event day. Multi Day uses
     // the design picked for each day (home_day_order, else Day 1, 2, 3…).
     const reviewThemeShots = useMemo(() => {
         const t = selectedHomeTemplate;
@@ -2631,53 +2631,6 @@ export function EventWizard({
                         {/* ── Step 8 — Review ────────────────────────────────── */}
                         {step === S_REVIEW && (
                             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                                {/* Every picture of the event on one card (Jamal, 2026-12-15):
-                                    the home screen theme (each day's design for a Multi Day
-                                    theme), the event photo and the organizer photo. */}
-                                <div className="min-w-0 rounded-lg border border-border p-3 md:col-span-2 xl:col-span-3" data-review-images>
-                                    <p className="mb-3 text-[13px] font-bold text-foreground">Images</p>
-                                    <div className="flex flex-wrap items-start gap-4">
-                                        {reviewThemeShots.length > 0 && selectedHomeTemplate ? (
-                                            reviewThemeShots.map((shot) => (
-                                                <ReviewImageTile key={shot.label} label={shot.label} go={() => setStep(S_HOME)}>
-                                                    <HomeScreenPreview
-                                                        imageUrl={shot.imageUrl}
-                                                        colors={selectedHomeTemplate.colors}
-                                                        title={
-                                                            form.host_one.trim() && form.host_two.trim()
-                                                                ? `${form.host_one.trim()} & ${form.host_two.trim()}`
-                                                                : form.name || undefined
-                                                        }
-                                                        date={form.start_date ? formatDate(form.start_date) : undefined}
-                                                        eventAt={form.start_date ? `${form.start_date}${form.start_time ? `T${String(form.start_time).slice(0, 5)}` : ''}` : undefined}
-                                                        menus={previewMenus}
-                                                        size="sm"
-                                                    />
-                                                </ReviewImageTile>
-                                            ))
-                                        ) : (
-                                            <ReviewImageTile label="Home Screen Theme" go={() => setStep(S_HOME)}>
-                                                <ReviewImageEmpty className="h-[260px] w-[130px]" />
-                                            </ReviewImageTile>
-                                        )}
-                                        <ReviewImageTile label="Event Photo" go={() => setStep(S_BASIC)}>
-                                            {form.cover_image ? (
-                                                // eslint-disable-next-line @next/next/no-img-element
-                                                <img src={mediaUrl(form.cover_image) ?? ""} alt="Event photo" className="size-[150px] rounded-lg border border-border object-cover" />
-                                            ) : (
-                                                <ReviewImageEmpty className="size-[150px]" />
-                                            )}
-                                        </ReviewImageTile>
-                                        <ReviewImageTile label="Organizer Photo" go={() => setStep(S_ORGANIZER)}>
-                                            {form.organizer_image ? (
-                                                // eslint-disable-next-line @next/next/no-img-element
-                                                <img src={mediaUrl(form.organizer_image) ?? ""} alt="Organizer photo" className="size-[150px] rounded-lg border border-border object-cover" />
-                                            ) : (
-                                                <ReviewImageEmpty className="size-[150px]" />
-                                            )}
-                                        </ReviewImageTile>
-                                    </div>
-                                </div>
                                 {/* Same order as the steps. */}
                                 {([
                                     {
@@ -3503,29 +3456,6 @@ function BookingStrip({ planName, booking, start, end }: { planName: string | nu
                     <p className="text-[15px] font-bold text-foreground">{dateText}</p>
                 </div>
             </div>
-        </div>
-    );
-}
-
-/** Review → Images: one picture with its name and an Edit link to its step. */
-function ReviewImageTile({ label, go, children }: { label: string; go: () => void; children: React.ReactNode }) {
-    return (
-        <div className="flex flex-col items-center gap-1.5">
-            {children}
-            <div className="flex items-center gap-2 text-[12px]">
-                <span className="font-medium text-foreground">{label}</span>
-                <button type="button" onClick={go} className="font-semibold text-primary hover:underline">
-                    Edit
-                </button>
-            </div>
-        </div>
-    );
-}
-
-function ReviewImageEmpty({ className }: { className?: string }) {
-    return (
-        <div className={cn("grid place-items-center rounded-lg border border-dashed border-border bg-muted/40 text-[12px] text-muted-foreground", className)}>
-            Not added
         </div>
     );
 }
