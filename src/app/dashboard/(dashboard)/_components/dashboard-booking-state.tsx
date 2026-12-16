@@ -3,8 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-    Activity, CalendarCheck2, CalendarDays, CalendarSearch, CheckCircle2, Clock, FileText, Info, Layers,
-    PartyPopper, Play, PlayCircle, Rocket, ShieldCheck, Star, Archive, type LucideIcon,
+    Activity, CalendarCheck2, CalendarDays, CheckCircle2, Clock, FileText, Info, Layers,
+    PartyPopper, Play, Rocket, ShieldCheck, Star, Archive, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -124,7 +124,7 @@ function ZeroState() {
         <>
             <div className="grid gap-4 xl:grid-cols-[1.65fr_1fr]">
                 <Card className="items-center gap-0 rounded-xl border px-8 py-6 text-center shadow-none">
-                    <Illustration icon={CalendarSearch} />
+                    <Illustration badge="search" />
                     <p className="mt-4 text-[22px] font-bold leading-tight text-foreground">No Event Date Booked Yet</p>
                     <p className="mt-2 max-w-xl text-[14px] leading-relaxed text-muted-foreground">You haven&apos;t booked any event date yet. To create an event, you must first check date availability and book a date.</p>
                     <div className="mt-5 flex flex-wrap justify-center gap-4">
@@ -182,7 +182,7 @@ function AllottedCard({ bookings, booking, step, onPick, onDetails }: AllottedCa
     return (
         <div className="grid gap-4 xl:grid-cols-[1.65fr_1fr]">
             <Card className="items-center gap-0 rounded-xl border px-8 py-6 text-center shadow-none">
-                <Illustration icon={step ? PlayCircle : CalendarCheck2} done={!step} />
+                <Illustration badge={step ? "play" : "check"} />
                 <p className="mt-4 text-[22px] font-bold leading-tight text-foreground">
                     {step ? "Event Setup Incomplete — Continue Your Event" : "Event Date Allotted — Create Your Event Now"}
                 </p>
@@ -253,12 +253,42 @@ function BookingOption({ booking, selected, onSelect }: { booking: Booking; sele
     );
 }
 
-function Illustration({ icon: Icon, done }: { icon: LucideIcon; done?: boolean }) {
+/** Calendar illustration (mockup): pink calendar on a soft blob, sparks, and a round badge — tick when the
+ *  date is booked, play when setup was started, search when nothing is booked yet. Theme colour via currentColor. */
+function Illustration({ badge }: { badge: "check" | "play" | "search" }) {
     return (
-        <span className="relative grid h-24 w-24 place-items-center rounded-full bg-primary/10">
-            <Icon className="h-14 w-14 text-primary" strokeWidth={1.6} />
-            {done && <span className="absolute bottom-1 right-1 grid h-7 w-7 place-items-center rounded-full bg-primary text-primary-foreground"><CheckCircle2 className="h-4 w-4" /></span>}
-        </span>
+        <svg viewBox="0 0 170 120" className="h-[128px] w-[182px] text-primary" aria-hidden>
+            <defs>
+                <linearGradient id="ill-head" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stopColor="currentColor" stopOpacity="0.72" />
+                    <stop offset="1" stopColor="currentColor" />
+                </linearGradient>
+                <filter id="ill-shadow" x="-20%" y="-20%" width="140%" height="150%">
+                    <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="currentColor" floodOpacity="0.18" />
+                </filter>
+            </defs>
+            {/* soft blob */}
+            <path d="M22 78c-6-26 20-48 58-52 40-4 74 8 78 34 4 28-24 50-64 52-38 2-66-10-72-34z" fill="currentColor" opacity="0.1" />
+            {/* sparks */}
+            <g stroke="currentColor" strokeWidth="3.2" strokeLinecap="round">
+                <path d="M30 22l7 8" /><path d="M44 12l2 10" /><path d="M20 38l9 3" />
+            </g>
+            {/* calendar */}
+            <g filter="url(#ill-shadow)">
+                <rect x="50" y="20" width="84" height="76" rx="11" fill="#fff" />
+                <path d="M50 31a11 11 0 0 1 11-11h62a11 11 0 0 1 11 11v10H50z" fill="url(#ill-head)" />
+            </g>
+            <rect x="67" y="12" width="7" height="17" rx="3.5" fill="currentColor" />
+            <rect x="110" y="12" width="7" height="17" rx="3.5" fill="currentColor" />
+            <g fill="currentColor" opacity="0.16">
+                {[0, 1, 2].map((r) => [0, 1, 2, 3].map((c) => <rect key={`${r}${c}`} x={60 + c * 17} y={49 + r * 14} width="12" height="9" rx="2.5" />))}
+            </g>
+            {/* badge */}
+            <circle cx="130" cy="90" r="19" fill="currentColor" stroke="#fff" strokeWidth="4" />
+            {badge === "check" && <path d="M121 90l6.5 6.5L140 84" fill="none" stroke="#fff" strokeWidth="4.2" strokeLinecap="round" strokeLinejoin="round" />}
+            {badge === "play" && <path d="M126 81.5v17l13.5-8.5z" fill="#fff" strokeLinejoin="round" stroke="#fff" strokeWidth="1.5" />}
+            {badge === "search" && <g fill="none" stroke="#fff" strokeWidth="3.6" strokeLinecap="round"><circle cx="127.5" cy="87.5" r="6.5" /><path d="M132.5 92.5l5.5 5.5" /></g>}
+        </svg>
     );
 }
 
