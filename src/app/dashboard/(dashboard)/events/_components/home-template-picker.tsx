@@ -328,7 +328,7 @@ export function HomeTemplatePicker({
 }
 
 /** The theme screenshot in a phone frame. */
-function PhoneShot({ src, width, children }: { src?: string | null; width: number; children?: React.ReactNode }) {
+export function PhoneShot({ src, width, children }: { src?: string | null; width: number; children?: React.ReactNode }) {
     const url = mediaUrl(src);
     const r = Math.round(width * 0.14);
     const pad = Math.max(3, Math.round(width * 0.04));

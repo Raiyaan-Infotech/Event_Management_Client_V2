@@ -51,7 +51,7 @@ import {
     type ClientEvent,
 } from "@/hooks/use-client-events";
 import { PRIMARY_SWATCHES } from "@/lib/event-themes";
-import { HomeTemplatePicker } from "./home-template-picker";
+import { HomeTemplatePicker, PhoneShot } from "./home-template-picker";
 import { HomeScreenPreview } from "@/components/common/home-screen-preview";
 import { eventDayCount, themeUnfitReason, useHomeScreenTemplates } from "@/hooks/use-home-screen-templates";
 import { SplashStep } from "./splash-step";
@@ -2746,6 +2746,20 @@ export function EventWizard({
                                                 <SummaryRow key={label} label={label} value={value} />
                                             ))}
                                         </dl>
+
+                                        {/* The chosen theme's own screen images (Multi Day: one per event day, in the picked order). */}
+                                        {section.title === "Theme" && reviewThemeShots.length > 0 && (
+                                            <div className="mt-2.5 flex flex-wrap gap-3 border-t border-border pt-2.5">
+                                                {reviewThemeShots.map((shot, i) => (
+                                                    <figure key={shot.label} className="flex flex-col items-center gap-1.5">
+                                                        <PhoneShot src={shot.imageUrl} width={92} />
+                                                        <figcaption className="text-[11.5px] font-medium text-muted-foreground">
+                                                            {reviewThemeShots.length > 1 ? `Day ${i + 1}` : (selectedHomeTemplate?.name ?? "Theme")}
+                                                        </figcaption>
+                                                    </figure>
+                                                ))}
+                                            </div>
+                                        )}
 
                                         {/* Every menu that is on, in the app's order. */}
                                         {section.title === "App Menus" && previewMenus.length > 0 && (
