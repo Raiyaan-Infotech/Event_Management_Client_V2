@@ -3,8 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
-    Activity, CalendarCheck2, CalendarDays, CalendarPlus, CalendarSearch, CheckCircle2, Clock, FileText, Info, Layers,
-    Lock, PartyPopper, Play, Rocket, ShieldCheck, Star, Archive, type LucideIcon,
+    Activity, CalendarCheck2, CalendarDays, CalendarSearch, CheckCircle2, Clock, FileText, Info, Layers,
+    PartyPopper, Play, PlayCircle, Rocket, ShieldCheck, Star, Archive, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -13,13 +13,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { cn } from "@/lib/utils";
 import { useBookings, useBookingSummary, type Booking } from "@/hooks/use-bookings";
 import { BookingCreateButton } from "@/components/common/booking-create-button";
+import { CREATE_STEP_COUNT, CREATE_STEP_LABELS, useBookingProgress } from "@/lib/booking-progress";
 
 /**
  * The dashboard's top half (Jamal's "Create Event updated v4" designs, 2026-11-19):
  *
  *   zero state     no booked date, no event      → Welcome + "No Event Date Booked Yet" + Getting Started
  *   initial state  a booked date, no event yet   → "Your event date is reserved!" + "Create Your Event Now"
- *   returning      events + a new booked date    → "New event date booked" + a Pending Setup card per booking
+ *   returning      events + a new booked date    → "New event date booked" + the same allotted card
  *   after          events, nothing pending       → "Your event is ready to manage!"
  *
  * Four tiles in every state: Total Booked Dates (booked dates waiting + events), Draft, Published, Past.
@@ -49,18 +50,26 @@ export function DashboardBookingState({ counts, loading }: { counts: DashboardCo
     const reserved = useBookings("reserved");
     const all = useBookings();
     const [details, setDetails] = useState<Booking | null>(null);
+    const [pickedId, setPickedId] = useState<number | null>(null);
 
     const waiting = reserved.data ?? [];
     const hasEvents = counts.total > 0;
     const busy = loading || summary.isLoading || reserved.isLoading;
     const state: "zero" | "initial" | "returning" | "after" = !hasEvents ? (waiting.length ? "initial" : "zero") : waiting.length ? "returning" : "after";
 
-    const banner = {
-        zero: { title: "Welcome to Event Invite! 👋", text: "You're all set to start managing your events. First, check date availability and book an event date, then create your event and share it with your guests." },
-        initial: { title: "Your event date is reserved! 🎉", text: "You have successfully booked an event date. Complete your event setup any time before the event date." },
-        returning: { title: "New event date booked — event setup pending ✨", text: "Your new event date has been allotted. Create the event any time before the booked date to start invitations and RSVP." },
-        after: { title: "Your event is ready to manage! 🎉", text: "You've successfully booked a date and created your event. Now you can send invitations, track RSVPs, and follow your event activity all in one place." },
-    }[state];
+    // The booked date selected in the allotted card; the banner and the card both follow it.
+    const picked = waiting.find((b) => b.id === pickedId) ?? waiting[0];
+    const step = stepOf(useBookingProgress(picked?.id));
+
+    const banner = step && picked && (state === "initial" || state === "returning")
+        ? { title: "Event setup in progress — continue where you left off ⏳", text: `You started creating the event for ${dayText(picked.start_date)} but haven't finished. Continue from Step ${step} of ${CREATE_STEP_COUNT} – ${CREATE_STEP_LABELS[step]} any time before the event date; your answers are saved.` }
+        : {
+            zero: { title: "Welcome to Event Invite! 👋", text: "You're all set to start managing your events. First, check date availability and book an event date, then create your event and share it with your guests." },
+            initial: { title: "Your event date is reserved! 🎉", text: "You have successfully booked an event date. Complete your event setup any time before the event date." },
+            returning: { title: "New event date booked — event setup pending ✨", text: "Your new event date has been allotted. Create the event any time before the booked date to start invitations and RSVP." },
+            after: { title: "Your event is ready to manage! 🎉", text: "You've successfully booked a date and created your event. Now you can send invitations, track RSVPs, and follow your event activity all in one place." },
+        }[state];
+    const card = { bookings: waiting, booking: picked, step, onPick: setPickedId, onDetails: setDetails };
 
     const tiles: { label: string; value: number | undefined; Icon: LucideIcon; cls: string }[] = [
         { label: "Total Booked Dates", value: summary.data?.total_booked_dates, Icon: CalendarDays, cls: "bg-pink-50 text-pink-600" },
@@ -100,12 +109,8 @@ export function DashboardBookingState({ counts, loading }: { counts: DashboardCo
             </div>
 
             {!busy && state === "zero" && <ZeroState />}
-            {!busy && state === "initial" && waiting[0] && <InitialState booking={waiting[0]} more={waiting.slice(1)} onDetails={setDetails} activity={all.data ?? []} />}
-            {!busy && state === "returning" && (
-                <div className="flex flex-col gap-3">
-                    {waiting.map((b) => <PendingSetup key={b.id} booking={b} onDetails={setDetails} />)}
-                </div>
-            )}
+            {!busy && state === "initial" && picked && <InitialState card={{ ...card, booking: picked }} activity={all.data ?? []} />}
+            {!busy && state === "returning" && picked && <AllottedCard {...card} booking={picked} />}
 
             <BookingDetails booking={details} onClose={() => setDetails(null)} />
         </>
@@ -143,36 +148,11 @@ function ZeroState() {
 
 /* ── Initial state (mockup 2) ────────────────────────────────────────────── */
 
-function InitialState({ booking, more, onDetails, activity }: { booking: Booking; more: Booking[]; onDetails: (b: Booking) => void; activity: Booking[] }) {
+/** First event: the allotted card + slot note + Recent Activity. */
+function InitialState({ card, activity }: { card: AllottedCardProps; activity: Booking[] }) {
     return (
         <>
-            <div className="grid gap-4 xl:grid-cols-[1.45fr_1fr]">
-                <Card className="items-center gap-0 rounded-xl border px-6 py-5 text-center shadow-none">
-                    <Illustration icon={CalendarCheck2} done />
-                    <p className="mt-3 text-[19px] font-bold text-foreground">Event Date Allotted — Create Your Event Now</p>
-                    <p className="mt-1 max-w-xl text-[12.5px] text-muted-foreground">Your event date is reserved, but you haven&apos;t created the event yet. Set up your event details now and publish your invitation for your guests.</p>
-                    <div className="mt-3 grid w-full grid-cols-2 gap-3 rounded-xl border px-3 py-2.5 text-left md:grid-cols-4">
-                        <Fact icon={CalendarDays} label="Event Date" value={bookingDates(booking)} />
-                        <Fact icon={Layers} label="Booking Type" value={booking.booking_type} />
-                        <Fact icon={Star} label="Selected Plan" value={booking.plan.name} />
-                        <Fact icon={ShieldCheck} label="Slot Status" value={<ReservedChip />} />
-                    </div>
-                    <p className="mt-3 flex items-center gap-1.5 text-[12.5px] text-muted-foreground"><Info className="h-3.5 w-3.5" />You can create the event anytime before the event date.</p>
-                    <div className="mt-3 flex flex-wrap items-start justify-center gap-3">
-                        <BookingCreateButton bookingId={booking.id} />
-                        <Button variant="outline" className="h-9 px-8 font-semibold" onClick={() => onDetails(booking)}><Play className="mr-1.5 h-4 w-4" />View Booking Details</Button>
-                    </div>
-                </Card>
-                <Steps
-                    icon={Rocket} title="Next Steps" text="Follow these simple steps to set up and publish your event."
-                    steps={[
-                        ["Complete event details", "Add event information such as title, venue, time, and other key details."],
-                        ["Choose menus and theme", "Select your food menus and a beautiful invitation theme that fits your event."],
-                        ["Preview and publish invitation", "Review your event, make any final changes, and publish the invitation for your guests."],
-                    ]}
-                />
-            </div>
-            {more.map((b) => <PendingSetup key={b.id} booking={b} onDetails={onDetails} />)}
+            <AllottedCard {...card} />
             <p className="flex items-center gap-4 rounded-xl border border-primary/20 bg-primary/5 px-5 py-2.5 text-[12.5px]">
                 <ShieldCheck className="h-5 w-5 shrink-0 text-primary" />
                 <span className="border-l border-primary/20 pl-4"><b className="text-primary">Your booking slot is secured.</b> <span className="text-muted-foreground">The event will remain in pending setup until you create it.</span></span>
@@ -182,38 +162,95 @@ function InitialState({ booking, more, onDetails, activity }: { booking: Booking
     );
 }
 
-/* ── Returning client with a new booked date (mockup 3) ─────────────────── */
+/**
+ * The big "Event Date Allotted" card, used whether or not the client already has events (Jamal, 2026-12-16).
+ * One booked date → its facts row. Several → one selectable card per booking; the headline, text, icon and
+ * buttons follow the selected one (setup started and left → "Event Setup Incomplete — Continue Your Event").
+ */
+interface AllottedCardProps {
+    bookings: Booking[];
+    /** The selected booked date (state lives in DashboardBookingState so the banner follows it too). */
+    booking: Booking;
+    /** Step its Create Event form was left on, 0 = not started. */
+    step: number;
+    onPick: (id: number) => void;
+    onDetails: (b: Booking) => void;
+}
 
-function PendingSetup({ booking, onDetails }: { booking: Booking; onDetails: (b: Booking) => void }) {
+function AllottedCard({ bookings, booking, step, onPick, onDetails }: AllottedCardProps) {
+    const many = bookings.length > 1;
     return (
-        <Card className="gap-0 rounded-xl border border-primary/20 bg-primary/5 p-4 shadow-none xl:max-w-4xl">
-            <div className="flex items-start gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary"><CalendarDays className="h-5 w-5" /></span>
-                <div>
-                    <p className="text-[16px] font-bold text-foreground">Pending Setup: Create Your New Event</p>
-                    <p className="text-[12.5px] text-muted-foreground">You have a booked date with no event created yet. Set up your event now to start invitations and RSVP.</p>
-                </div>
-            </div>
-            <div className="mt-3 flex flex-wrap items-center gap-4 rounded-lg bg-card/70 p-3">
-                <span className="relative hidden h-16 w-16 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary sm:grid"><CalendarPlus className="h-9 w-9" /></span>
-                <div className="flex min-w-0 flex-1 flex-col gap-3">
-                    <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <div className="grid gap-4 xl:grid-cols-[1.45fr_1fr]">
+            <Card className="items-center gap-0 rounded-xl border px-6 py-5 text-center shadow-none">
+                <Illustration icon={step ? PlayCircle : CalendarCheck2} done={!step} />
+                <p className="mt-3 text-[19px] font-bold text-foreground">
+                    {step ? "Event Setup Incomplete — Continue Your Event" : "Event Date Allotted — Create Your Event Now"}
+                </p>
+                <p className="mt-1 max-w-xl text-[12.5px] text-muted-foreground">
+                    {step
+                        ? `You started setting up the event for ${dayText(booking.start_date)} but didn't finish. Continue from Step ${step} of ${CREATE_STEP_COUNT} – ${CREATE_STEP_LABELS[step]}; your answers are saved.`
+                        : many
+                            ? `You have ${bookings.length} reserved event dates with no event created yet. Select a booking below, then set up its event details.`
+                            : "Your event date is reserved, but you haven't created the event yet. Set up your event details now and publish your invitation for your guests."}
+                </p>
+                {many ? (
+                    <div role="radiogroup" aria-label="Select a booked date" className="mt-3 flex w-full flex-col gap-2 text-left">
+                        {bookings.map((b) => <BookingOption key={b.id} booking={b} selected={b.id === booking.id} onSelect={() => onPick(b.id)} />)}
+                    </div>
+                ) : (
+                    <div className="mt-3 grid w-full grid-cols-2 gap-3 rounded-xl border px-3 py-2.5 text-left md:grid-cols-4">
                         <Fact icon={CalendarDays} label="Event Date" value={bookingDates(booking)} />
                         <Fact icon={Layers} label="Booking Type" value={booking.booking_type} />
-                        <Fact icon={Star} label="Plan" value={booking.plan.name} />
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[12.5px] font-semibold text-emerald-700"><Lock className="h-3.5 w-3.5" />Slot Reserved</span>
+                        <Fact icon={Star} label="Selected Plan" value={booking.plan.name} />
+                        <Fact icon={ShieldCheck} label="Slot Status" value={<StatusChip step={step} />} />
                     </div>
-                    <div className="flex flex-wrap items-start gap-3">
-                        <BookingCreateButton bookingId={booking.id} className="min-w-56" align="start" />
-                        <Button variant="outline" className="h-9 min-w-48 font-semibold" onClick={() => onDetails(booking)}><Play className="mr-1.5 h-4 w-4" />View Booking</Button>
-                    </div>
+                )}
+                <p className="mt-3 flex items-center gap-1.5 text-[12.5px] text-muted-foreground"><Info className="h-3.5 w-3.5" />You can create the event anytime before the event date.</p>
+                <div className="mt-3 flex flex-wrap items-start justify-center gap-3">
+                    <BookingCreateButton key={booking.id} bookingId={booking.id} />
+                    <Button variant="outline" className="h-9 px-8 font-semibold" onClick={() => onDetails(booking)}><Play className="mr-1.5 h-4 w-4" />View Booking Details</Button>
                 </div>
-            </div>
-        </Card>
+            </Card>
+            <Steps
+                icon={Rocket} title="Next Steps" text="Follow these simple steps to set up and publish your event."
+                steps={[
+                    ["Complete event details", "Add event information such as title, venue, time, and other key details."],
+                    ["Choose menus and theme", "Select your food menus and a beautiful invitation theme that fits your event."],
+                    ["Preview and publish invitation", "Review your event, make any final changes, and publish the invitation for your guests."],
+                ]}
+            />
+        </div>
     );
 }
 
 /* ── Small parts ─────────────────────────────────────────────────────────── */
+
+/** A selectable booked date inside the "Event Date Allotted" card (several bookings). */
+function BookingOption({ booking, selected, onSelect }: { booking: Booking; selected: boolean; onSelect: () => void }) {
+    const step = stepOf(useBookingProgress(booking.id));
+    return (
+        <button
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            onClick={onSelect}
+            className={cn(
+                "flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors",
+                selected ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:border-primary/40 hover:bg-muted/40",
+            )}
+        >
+            <span className={cn("grid h-4 w-4 shrink-0 place-items-center rounded-full border-2", selected ? "border-primary" : "border-muted-foreground/40")}>
+                {selected && <span className="h-2 w-2 rounded-full bg-primary" />}
+            </span>
+            <div className="grid min-w-0 flex-1 grid-cols-2 gap-3 md:grid-cols-4">
+                <Fact icon={CalendarDays} label="Event Date" value={bookingDates(booking)} />
+                <Fact icon={Layers} label="Booking Type" value={booking.booking_type} />
+                <Fact icon={Star} label="Selected Plan" value={booking.plan.name} />
+                <Fact icon={ShieldCheck} label="Slot Status" value={<StatusChip step={step} />} />
+            </div>
+        </button>
+    );
+}
 
 function Illustration({ icon: Icon, done }: { icon: LucideIcon; done?: boolean }) {
     return (
@@ -238,6 +275,22 @@ function Fact({ icon: Icon, label, value }: { icon: LucideIcon; label: string; v
 
 function ReservedChip() {
     return <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[12px] font-semibold text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" />Reserved</span>;
+}
+
+/** Step the booking's Create Event form was left on (1..7), or 0 when it was never started. */
+function stepOf(progress: { step: number } | null) {
+    return progress ? Math.min(Math.max(progress.step, 1), CREATE_STEP_COUNT) : 0;
+}
+
+/** Reserved, or — setup started and left — "In Progress" with the step it stopped on. */
+function StatusChip({ step }: { step: number }) {
+    if (!step) return <ReservedChip />;
+    return (
+        <span className="inline-flex flex-col items-start gap-0.5">
+            <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[12px] font-semibold text-amber-700"><Clock className="h-3.5 w-3.5" />Setup In Progress</span>
+            <span className="text-[11px] font-medium text-muted-foreground">Step {step} of {CREATE_STEP_COUNT} – {CREATE_STEP_LABELS[step]}</span>
+        </span>
+    );
 }
 
 function Steps({ id, icon: Icon, title, text, steps }: { id?: string; icon: LucideIcon; title: string; text: string; steps: [string, string][] }) {
