@@ -299,7 +299,7 @@ function ImportGuests() {
                                     <div className="min-w-0">
                                         <p className="mb-2 text-[12.5px] font-semibold text-foreground">Required Columns</p>
                                         <div className="flex flex-wrap gap-2">
-                                            {["First Name*", "Mobile Number*"].map((c) => (
+                                            {["First Name*", "Mobile Number*", "Email*"].map((c) => (
                                                 <Badge key={c} variant="ghost" className="rounded bg-primary/10 text-[10.5px] font-semibold text-primary">
                                                     {c}
                                                 </Badge>
@@ -311,7 +311,7 @@ function ImportGuests() {
 
                                         <p className="mb-2 mt-3 text-[12.5px] font-semibold text-foreground">Optional Columns</p>
                                         <div className="flex flex-wrap gap-2">
-                                            {["Guest Group", "Email", "Notes"].map((c) => (
+                                            {["Guest Group", "Notes"].map((c) => (
                                                 <Badge key={c} variant="secondary" className="rounded text-[10.5px]">{c}</Badge>
                                             ))}
                                         </div>

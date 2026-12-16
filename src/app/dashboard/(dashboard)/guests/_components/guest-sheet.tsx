@@ -47,6 +47,7 @@ export function GuestSheet({ eventId, guest, defaultGroup, onClose }: {
         const bad: Record<string, boolean> = {};
         if (!name.trim()) bad.name = true;
         if (!mobile.trim()) bad.mobile = true;
+        if (!email.trim()) bad.email = true; // mandatory: email is how the guest is invited
         if (!group) bad.group = true;
         if (Object.keys(bad).length) { setErrors(bad); toast.error("Please fill all mandatory fields."); return; }
         const phone = mobileNumberError(countryForDial(dial), mobile);
@@ -96,7 +97,7 @@ export function GuestSheet({ eventId, guest, defaultGroup, onClose }: {
                     </Select>
                 )}
             </FormField>
-            <FormField label="Email" hint=" (Optional)">
+            <FormField label="Email" required>
                 <Input type="email" value={email} maxLength={255} placeholder="Enter email address" onChange={(e) => setEmail(e.target.value)} className={cn("h-9", errors.email && "border-destructive")} />
             </FormField>
             <FormField label="Note" hint=" (Optional)">

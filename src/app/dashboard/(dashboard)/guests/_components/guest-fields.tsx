@@ -56,7 +56,7 @@ export const draftOf = (g: Guest): GuestDraft => ({
 
 /** The first problem with a draft, or null. Same order and wording as the form's toasts. */
 export function draftError(d: GuestDraft, { needChannel }: { needChannel: boolean }): string | null {
-    if (!d.name.trim() || !d.mobile.trim() || !d.relation || !d.side || d.count < 1) return "Please fill all mandatory fields.";
+    if (!d.name.trim() || !d.mobile.trim() || !d.email.trim() || !d.relation || !d.side || d.count < 1) return "Please fill all mandatory fields.";
     const phone = mobileNumberError(countryForDial(d.dial), d.mobile);
     if (phone) return phone;
     if (d.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(d.email.trim())) return "Please enter a valid email address.";
@@ -115,7 +115,7 @@ export function GuestFields({
                 <FormField label="Mobile Number" required>
                     <PhoneInput country={countryForDial(d.dial)} number={d.mobile} onChange={(iso, num) => set({ dial: dialOf(iso), mobile: num })} />
                 </FormField>
-                <FormField label="Email Address" hint=" (Optional)">
+                <FormField label="Email Address" required>
                     <Input type="email" value={d.email} placeholder="Enter email address" onChange={(e) => set({ email: e.target.value })} className="h-9" />
                 </FormField>
                 <FormField label="Relationship" required>

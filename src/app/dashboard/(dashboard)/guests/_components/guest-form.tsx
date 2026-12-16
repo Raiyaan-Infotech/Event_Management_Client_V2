@@ -207,13 +207,15 @@ export function GuestForm({ guestId }: { guestId?: number }) {
     const selectedGroup = (groups.data ?? []).find((g) => String(g.id) === form.group_id);
 
     /**
-     * The app's rules. Add: Full Name, Mobile and Group required; Email and Note
-     * optional. Edit: First Name and Phone required (the app's full form).
+     * Add: Full Name, Mobile, Email and Group required; Note optional. Edit: First Name, Phone and
+     * Email required. Email is mandatory since 2026-12-16 (Jamal): WhatsApp sending is off, so
+     * email is how a guest is invited before the event.
      */
     const validate = () => {
         const next: Record<string, boolean> = {};
         if (!form.first_name.trim()) next.first_name = true;
         if (!form.mobile.trim()) next.mobile = true;
+        if (!form.email.trim()) next.email = true;
         if (!isEdit && !form.group_id) next.group_id = true;
 
         if (Object.keys(next).length) {
@@ -355,7 +357,7 @@ export function GuestForm({ guestId }: { guestId?: number }) {
                                             </Select>
                                         )}
                                     </Field>
-                                    <Field label="Email (Optional)" error={errors.email} message="Enter a valid email address">
+                                    <Field label="Email" required error={errors.email} message="Enter a valid email address">
                                         <div className="relative">
                                             <FontAwesomeIcon
                                                 icon={faEnvelope}
@@ -406,7 +408,7 @@ export function GuestForm({ guestId }: { guestId?: number }) {
                                     />
                                 </Field>
 
-                                <Field label="Email Address" error={errors.email}>
+                                <Field label="Email Address" required error={errors.email}>
                                     <div className="relative">
                                         <FontAwesomeIcon
                                             icon={faEnvelope}
