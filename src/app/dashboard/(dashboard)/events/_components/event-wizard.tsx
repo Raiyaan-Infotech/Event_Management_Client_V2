@@ -2698,7 +2698,7 @@ export function EventWizard({
                                             ["Tagline", form.tagline || "—"],
                                             ["Short Description", form.description || "—"],
                                             ["Event Status", form.privacy === "private" ? "Private" : "Public"],
-                                            ["Event Photo", form.cover_image ? "Added" : "—"],
+                                            ...(form.cover_image ? [] : [["Event Photo", "—"] as [string, string]]),
                                         ],
                                     },
                                     {
@@ -2722,7 +2722,7 @@ export function EventWizard({
                                     },
                                     {
                                         title: "Organizer Details", go: S_ORGANIZER, rows: [
-                                            ["Organizer Photo", form.organizer_image ? "Added" : "—"],
+                                            ...(form.organizer_image ? [] : [["Organizer Photo", "—"] as [string, string]]),
                                             ["Hosted By", form.organizer || "—"],
                                             ["Contact Number", splitPhone(form.contact_phone).number ? form.contact_phone : "—"],
                                             ["Contact Email", form.contact_email || "—"],
@@ -2759,6 +2759,21 @@ export function EventWizard({
                                                     </figure>
                                                 ))}
                                             </div>
+                                        )}
+
+                                        {/* The photo itself instead of "Added". */}
+                                        {((section.title === "Basic Details" && form.cover_image) || (section.title === "Organizer Details" && form.organizer_image)) && (
+                                            <figure className="mt-2.5 flex flex-col items-start gap-1.5 border-t border-border pt-2.5">
+                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                <img
+                                                    src={mediaUrl(section.title === "Basic Details" ? form.cover_image : form.organizer_image) ?? ""}
+                                                    alt={section.title === "Basic Details" ? "Event photo" : "Organizer photo"}
+                                                    className="size-[120px] rounded-lg border border-border object-cover"
+                                                />
+                                                <figcaption className="text-[11.5px] font-medium text-muted-foreground">
+                                                    {section.title === "Basic Details" ? "Event Photo" : "Organizer Photo"}
+                                                </figcaption>
+                                            </figure>
                                         )}
 
                                         {/* Every menu that is on, in the app's order. */}
