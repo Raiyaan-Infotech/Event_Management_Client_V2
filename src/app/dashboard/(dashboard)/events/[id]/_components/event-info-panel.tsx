@@ -1,16 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
     BadgeCheck, CalendarDays, Clock, Contact, ExternalLink, FileText, Globe, Hash, Hourglass, ImageIcon, KeyRound, Layers, Lock, MapPin,
-    MapPinned, MoreHorizontal, Palette, Pencil, QrCode, Share2, ShieldCheck, Smartphone, SquareCheck, Star, Tag, Timer, Users, type LucideIcon,
+    Download, MapPinned, MoreHorizontal, Palette, Pencil, QrCode, Share2, ShieldCheck, Smartphone, SquareCheck, Star, Tag, Timer, Users, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { StyledQrSvg, toQrStyle } from "@/components/common/styled-qr";
+import { downloadQrAsPng } from "@/lib/export-invitation";
 import { useDateFormatter } from "@/hooks/use-client-settings";
 import { useEventOptions } from "@/hooks/use-client-portal";
 import { useHomeScreenTemplates } from "@/hooks/use-home-screen-templates";
@@ -116,6 +120,7 @@ export function EventInfoPanel({ event, status, code, onShare, onQr }: {
                             <span className="flex items-center gap-1.5"><MapPin className="size-4 text-muted-foreground" /> {[event.venue_name, city].filter(Boolean).join(", ")}</span>
                         )}
                         {event.category?.name && <span className="flex items-center gap-1.5"><Layers className="size-4 text-muted-foreground" /> {event.category.name}</span>}
+                        <EventQrChip event={event} />
                     </div>
                     {(event.tagline || event.description) && (
                         <p className="mt-2 line-clamp-2 text-[13px] text-muted-foreground">{event.tagline || event.description}</p>
@@ -256,5 +261,48 @@ function Pill({ tone, icon: Icon, children }: { tone: keyof typeof PILL; icon?: 
         <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-semibold", PILL[tone])}>
             {Icon && <Icon className="size-3.5" />} {children}
         </span>
+    );
+}
+
+/**
+ * Event QR after the category in the header (Jamal, 2026-12-16): a small code, tap to see it
+ * large and download it. Same code and style as Share Event (value = qr_token, events.qr_style).
+ */
+function EventQrChip({ event }: { event: ClientEvent }) {
+    const [open, setOpen] = useState(false);
+    const bigRef = useRef<HTMLDivElement>(null);
+    if (!event.qr_token) return null;
+    const style = toQrStyle(event.qr_style);
+    const download = async () => {
+        if (!bigRef.current) return;
+        const slug = event.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "event";
+        try { await downloadQrAsPng(bigRef.current, slug); } catch { toast.error("Could not read the QR image."); }
+    };
+    return (
+        <>
+            <button
+                type="button"
+                onClick={() => setOpen(true)}
+                className="flex items-center gap-1.5 rounded-md border border-border bg-white p-1 pr-2 text-[12px] font-semibold text-foreground hover:border-primary/50 hover:text-primary"
+                title="Show event QR"
+            >
+                <StyledQrSvg value={event.qr_token} size={30} qrStyle={style} level="M" marginSize={0} style={{ width: 30, height: 30, display: "block" }} />
+                Event QR
+            </button>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent className="sm:max-w-[360px]">
+                    <DialogHeader>
+                        <DialogTitle>Event QR Code</DialogTitle>
+                        <DialogDescription>Guests scan it in the Event Invite app to open {event.name} and RSVP.</DialogDescription>
+                    </DialogHeader>
+                    <div ref={bigRef} className="mx-auto rounded-lg border border-border bg-white p-3">
+                        <span data-qr-svg className="block">
+                            <StyledQrSvg value={event.qr_token} size={240} qrStyle={style} level="M" marginSize={1} style={{ width: 240, height: 240, display: "block" }} />
+                        </span>
+                    </div>
+                    <Button className="h-9" onClick={download}><Download className="size-4" />Download QR</Button>
+                </DialogContent>
+            </Dialog>
+        </>
     );
 }
