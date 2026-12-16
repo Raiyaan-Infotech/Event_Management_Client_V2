@@ -154,7 +154,7 @@ function PlanRow({ index, row: r, onView }: { index: number; row: EventPlanRow; 
                 <div className="flex items-center justify-end gap-2">
                     <Button size="sm" variant="outline" className="h-8" onClick={onView} disabled={!r.plan_id}><Eye className="size-3.5" />View Plan</Button>
                     {r.state === 'reserved' && r.booking && (
-                        <BookingCreateButton bookingId={r.booking.id} className="h-8 px-3 text-[12.5px]" align="start" />
+                        <BookingCreateButton bookingId={r.booking.id} className="h-8 px-3 text-[12.5px]" inline />
                     )}
                     {r.event && (
                         <Button asChild size="sm" variant="outline" className="h-8">

@@ -12,8 +12,9 @@ import { clearBookingProgress, CREATE_STEP_COUNT, CREATE_STEP_LABELS, useBooking
  * The button on a booked date with no event yet (dashboard, Booking Details, My Events).
  * Nothing started → "Create Event Now". Form started and left → "Continue Setup" + the step it
  * stopped on + "Start Over" (forgets the saved answers; the booking itself stays).
+ * `inline` (table rows): one line, button + outline "Start Over", no step text (the row shows it).
  */
-export function BookingCreateButton({ bookingId, className, align = "center" }: { bookingId: number; className?: string; align?: "center" | "start" }) {
+export function BookingCreateButton({ bookingId, className, align = "center", inline = false }: { bookingId: number; className?: string; align?: "center" | "start"; inline?: boolean }) {
     const progress = useBookingProgress(bookingId);
     const [askReset, setAskReset] = useState(false);
     const href = `/dashboard/events/create?booking=${bookingId}`;
@@ -27,6 +28,29 @@ export function BookingCreateButton({ bookingId, className, align = "center" }: 
     }
 
     const step = Math.min(Math.max(progress.step, 1), CREATE_STEP_COUNT);
+    const resetPopup = (
+        <DeletePopup
+            open={askReset}
+            onClose={() => setAskReset(false)}
+            title="Start over?"
+            description="The answers you entered for this event will be cleared. Your booked date stays reserved."
+            confirmLabel="Start Over"
+            onConfirm={() => { clearBookingProgress(bookingId); setAskReset(false); }}
+        />
+    );
+    if (inline) {
+        return (
+            <>
+                <Button asChild className={cn("h-9 px-8 font-semibold", className)}>
+                    <Link href={href}><PlayCircle className="mr-1.5 h-4 w-4" />Continue Setup</Link>
+                </Button>
+                <Button size="sm" variant="outline" className="h-8 text-primary" onClick={() => setAskReset(true)}>
+                    <RotateCcw className="size-3.5" />Start Over
+                </Button>
+                {resetPopup}
+            </>
+        );
+    }
     return (
         <div className={cn("flex flex-col gap-1", align === "center" ? "items-center" : "items-start")}>
             <Button asChild className={cn("h-9 px-8 font-semibold", className)}>
@@ -43,14 +67,7 @@ export function BookingCreateButton({ bookingId, className, align = "center" }: 
                     <RotateCcw className="h-3 w-3" />Start Over
                 </button>
             </p>
-            <DeletePopup
-                open={askReset}
-                onClose={() => setAskReset(false)}
-                title="Start over?"
-                description="The answers you entered for this event will be cleared. Your booked date stays reserved."
-                confirmLabel="Start Over"
-                onConfirm={() => { clearBookingProgress(bookingId); setAskReset(false); }}
-            />
+            {resetPopup}
         </div>
     );
 }
