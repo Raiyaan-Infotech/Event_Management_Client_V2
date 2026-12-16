@@ -255,9 +255,9 @@ function BookingOption({ booking, selected, onSelect }: { booking: Booking; sele
 
 function Illustration({ icon: Icon, done }: { icon: LucideIcon; done?: boolean }) {
     return (
-        <span className="relative grid h-24 w-36 place-items-center rounded-[48%] bg-primary/10">
+        <span className="relative grid h-24 w-24 place-items-center rounded-full bg-primary/10">
             <Icon className="h-14 w-14 text-primary" strokeWidth={1.6} />
-            {done && <span className="absolute bottom-2 right-7 grid h-7 w-7 place-items-center rounded-full bg-primary text-primary-foreground"><CheckCircle2 className="h-4 w-4" /></span>}
+            {done && <span className="absolute bottom-1 right-1 grid h-7 w-7 place-items-center rounded-full bg-primary text-primary-foreground"><CheckCircle2 className="h-4 w-4" /></span>}
         </span>
     );
 }
