@@ -13,8 +13,9 @@ import { clearBookingProgress, CREATE_STEP_COUNT, CREATE_STEP_LABELS, useBooking
  * Nothing started → "Create Event Now". Form started and left → "Continue Setup" + the step it
  * stopped on + "Start Over" (forgets the saved answers; the booking itself stays).
  * `inline` (table rows): one line, button + outline "Start Over", no step text (the row shows it).
+ * `bare`: the button only — place <BookingStartOver> yourself (dashboard card keeps its buttons level).
  */
-export function BookingCreateButton({ bookingId, className, align = "center", inline = false }: { bookingId: number; className?: string; align?: "center" | "start"; inline?: boolean }) {
+export function BookingCreateButton({ bookingId, className, align = "center", inline = false, bare = false }: { bookingId: number; className?: string; align?: "center" | "start"; inline?: boolean; bare?: boolean }) {
     const progress = useBookingProgress(bookingId);
     const [askReset, setAskReset] = useState(false);
     const href = `/dashboard/events/create?booking=${bookingId}`;
@@ -38,6 +39,13 @@ export function BookingCreateButton({ bookingId, className, align = "center", in
             onConfirm={() => { clearBookingProgress(bookingId); setAskReset(false); }}
         />
     );
+    if (bare) {
+        return (
+            <Button asChild className={cn("h-9 px-8 font-semibold", className)}>
+                <Link href={href}><PlayCircle className="mr-1.5 h-4 w-4" />Continue Setup</Link>
+            </Button>
+        );
+    }
     if (inline) {
         return (
             <>
@@ -69,5 +77,30 @@ export function BookingCreateButton({ bookingId, className, align = "center", in
             </p>
             {resetPopup}
         </div>
+    );
+}
+
+/** "Start Over" link for a booking whose Create Event form was started; nothing when it was not. */
+export function BookingStartOver({ bookingId, className }: { bookingId: number; className?: string }) {
+    const progress = useBookingProgress(bookingId);
+    const [askReset, setAskReset] = useState(false);
+    if (!progress) return null;
+    return (
+        <>
+            <p className={cn("flex items-center justify-center gap-1.5 text-[12.5px] text-muted-foreground", className)}>
+                Want to begin again?
+                <button type="button" className="inline-flex items-center gap-1 font-semibold text-primary hover:underline" onClick={() => setAskReset(true)}>
+                    <RotateCcw className="h-3.5 w-3.5" />Start Over
+                </button>
+            </p>
+            <DeletePopup
+                open={askReset}
+                onClose={() => setAskReset(false)}
+                title="Start over?"
+                description="The answers you entered for this event will be cleared. Your booked date stays reserved."
+                confirmLabel="Start Over"
+                onConfirm={() => { clearBookingProgress(bookingId); setAskReset(false); }}
+            />
+        </>
     );
 }

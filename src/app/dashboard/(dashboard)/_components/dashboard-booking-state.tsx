@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { useBookings, useBookingSummary, type Booking } from "@/hooks/use-bookings";
-import { BookingCreateButton } from "@/components/common/booking-create-button";
+import { BookingCreateButton, BookingStartOver } from "@/components/common/booking-create-button";
 import { CREATE_STEP_COUNT, CREATE_STEP_LABELS, useBookingProgress } from "@/lib/booking-progress";
 
 /**
@@ -122,14 +122,14 @@ export function DashboardBookingState({ counts, loading }: { counts: DashboardCo
 function ZeroState() {
     return (
         <>
-            <div className="grid gap-4 xl:grid-cols-[1.45fr_1fr]">
-                <Card className="items-center gap-0 rounded-xl border px-6 py-5 text-center shadow-none">
+            <div className="grid gap-4 xl:grid-cols-[1.65fr_1fr]">
+                <Card className="items-center gap-0 rounded-xl border px-8 py-6 text-center shadow-none">
                     <Illustration icon={CalendarSearch} />
-                    <p className="mt-3 text-[19px] font-bold text-foreground">No Event Date Booked Yet</p>
-                    <p className="mt-1 max-w-md text-[12.5px] text-muted-foreground">You haven&apos;t booked any event date yet. To create an event, you must first check date availability and book a date.</p>
-                    <div className="mt-4 flex flex-wrap justify-center gap-3">
-                        <Button asChild className="h-9 px-6 font-semibold"><Link href="/dashboard/events/check-availability"><CalendarDays className="mr-1.5 h-4 w-4" />Check Event Availability</Link></Button>
-                        <Button asChild variant="outline" className="h-9 px-6 font-semibold"><a href="#how-it-works"><Play className="mr-1.5 h-4 w-4" />View How It Works</a></Button>
+                    <p className="mt-4 text-[22px] font-bold leading-tight text-foreground">No Event Date Booked Yet</p>
+                    <p className="mt-2 max-w-xl text-[14px] leading-relaxed text-muted-foreground">You haven&apos;t booked any event date yet. To create an event, you must first check date availability and book a date.</p>
+                    <div className="mt-5 flex flex-wrap justify-center gap-4">
+                        <Button asChild className="h-10 min-w-[240px] px-6 text-[14px] font-semibold"><Link href="/dashboard/events/check-availability"><CalendarDays className="mr-1.5 h-4 w-4" />Check Event Availability</Link></Button>
+                        <Button asChild variant="outline" className="h-10 min-w-[240px] px-6 text-[14px] font-semibold"><a href="#how-it-works"><Play className="mr-1.5 h-4 w-4" />View How It Works</a></Button>
                     </div>
                 </Card>
                 <Steps
@@ -180,13 +180,13 @@ interface AllottedCardProps {
 function AllottedCard({ bookings, booking, step, onPick, onDetails }: AllottedCardProps) {
     const many = bookings.length > 1;
     return (
-        <div className="grid gap-4 xl:grid-cols-[1.45fr_1fr]">
-            <Card className="items-center gap-0 rounded-xl border px-6 py-5 text-center shadow-none">
+        <div className="grid gap-4 xl:grid-cols-[1.65fr_1fr]">
+            <Card className="items-center gap-0 rounded-xl border px-8 py-6 text-center shadow-none">
                 <Illustration icon={step ? PlayCircle : CalendarCheck2} done={!step} />
-                <p className="mt-3 text-[19px] font-bold text-foreground">
+                <p className="mt-4 text-[22px] font-bold leading-tight text-foreground">
                     {step ? "Event Setup Incomplete — Continue Your Event" : "Event Date Allotted — Create Your Event Now"}
                 </p>
-                <p className="mt-1 max-w-xl text-[12.5px] text-muted-foreground">
+                <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-muted-foreground">
                     {step
                         ? `You started setting up the event for ${dayText(booking.start_date)} but didn't finish. Continue from Step ${step} of ${CREATE_STEP_COUNT} – ${CREATE_STEP_LABELS[step]}; your answers are saved.`
                         : many
@@ -194,22 +194,23 @@ function AllottedCard({ bookings, booking, step, onPick, onDetails }: AllottedCa
                             : "Your event date is reserved, but you haven't created the event yet. Set up your event details now and publish your invitation for your guests."}
                 </p>
                 {many ? (
-                    <div role="radiogroup" aria-label="Select a booked date" className="mt-3 flex w-full flex-col gap-2 text-left">
+                    <div role="radiogroup" aria-label="Select a booked date" className="mt-5 flex w-full flex-col gap-2 text-left">
                         {bookings.map((b) => <BookingOption key={b.id} booking={b} selected={b.id === booking.id} onSelect={() => onPick(b.id)} />)}
                     </div>
                 ) : (
-                    <div className="mt-3 grid w-full grid-cols-2 gap-3 rounded-xl border px-3 py-2.5 text-left md:grid-cols-4">
+                    <div className="mt-5 grid w-full grid-cols-2 gap-y-3 rounded-xl border py-3.5 text-left md:grid-cols-4 md:divide-x">
                         <Fact icon={CalendarDays} label="Event Date" value={bookingDates(booking)} />
                         <Fact icon={Layers} label="Booking Type" value={booking.booking_type} />
                         <Fact icon={Star} label="Selected Plan" value={booking.plan.name} />
                         <Fact icon={ShieldCheck} label="Slot Status" value={<StatusChip step={step} />} />
                     </div>
                 )}
-                <p className="mt-3 flex items-center gap-1.5 text-[12.5px] text-muted-foreground"><Info className="h-3.5 w-3.5" />You can create the event anytime before the event date.</p>
-                <div className="mt-3 flex flex-wrap items-start justify-center gap-3">
-                    <BookingCreateButton key={booking.id} bookingId={booking.id} />
-                    <Button variant="outline" className="h-9 px-8 font-semibold" onClick={() => onDetails(booking)}><Play className="mr-1.5 h-4 w-4" />View Booking Details</Button>
+                <p className="mt-4 flex items-center gap-1.5 text-[13px] text-muted-foreground"><Info className="h-4 w-4" />You can create the event anytime before the event date.</p>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-4">
+                    <BookingCreateButton key={booking.id} bookingId={booking.id} bare className="h-10 min-w-[240px] px-6 text-[14px]" />
+                    <Button variant="outline" className="h-10 min-w-[240px] px-6 text-[14px] font-semibold" onClick={() => onDetails(booking)}><Play className="mr-1.5 h-4 w-4" />View Booking Details</Button>
                 </div>
+                <BookingStartOver key={`reset-${booking.id}`} bookingId={booking.id} className="mt-2.5" />
             </Card>
             <Steps
                 icon={Rocket} title="Next Steps" text="Follow these simple steps to set up and publish your event."
@@ -254,20 +255,20 @@ function BookingOption({ booking, selected, onSelect }: { booking: Booking; sele
 
 function Illustration({ icon: Icon, done }: { icon: LucideIcon; done?: boolean }) {
     return (
-        <span className="relative grid h-20 w-28 place-items-center rounded-[48%] bg-primary/10">
-            <Icon className="h-11 w-11 text-primary" strokeWidth={1.6} />
-            {done && <span className="absolute bottom-2 right-5 grid h-6 w-6 place-items-center rounded-full bg-primary text-primary-foreground"><CheckCircle2 className="h-4 w-4" /></span>}
+        <span className="relative grid h-24 w-36 place-items-center rounded-[48%] bg-primary/10">
+            <Icon className="h-14 w-14 text-primary" strokeWidth={1.6} />
+            {done && <span className="absolute bottom-2 right-7 grid h-7 w-7 place-items-center rounded-full bg-primary text-primary-foreground"><CheckCircle2 className="h-4 w-4" /></span>}
         </span>
     );
 }
 
 function Fact({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: React.ReactNode }) {
     return (
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-3 px-4">
             <Icon className="h-5 w-5 shrink-0 text-primary" />
             <div className="min-w-0">
-                <p className="text-[11.5px] text-muted-foreground">{label}</p>
-                <div className="text-[13.5px] font-bold text-foreground">{value}</div>
+                <p className="text-[12px] text-muted-foreground">{label}</p>
+                <div className="text-[14.5px] font-bold text-foreground">{value}</div>
             </div>
         </div>
     );
@@ -295,21 +296,21 @@ function StatusChip({ step }: { step: number }) {
 
 function Steps({ id, icon: Icon, title, text, steps }: { id?: string; icon: LucideIcon; title: string; text: string; steps: [string, string][] }) {
     return (
-        <Card id={id} className="gap-0 rounded-xl border p-4 shadow-none scroll-mt-20">
+        <Card id={id} className="gap-0 rounded-xl border px-6 py-5 shadow-none scroll-mt-20">
             <div className="flex items-start gap-3">
-                <Icon className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-                <div><p className="text-[16px] font-bold text-foreground">{title}</p><p className="text-[12.5px] text-muted-foreground">{text}</p></div>
+                <Icon className="mt-0.5 h-6 w-6 shrink-0 text-primary" />
+                <div><p className="text-[19px] font-bold text-foreground">{title}</p><p className="text-[13.5px] text-muted-foreground">{text}</p></div>
             </div>
-            <ol className="mt-3 flex flex-col">
+            <ol className="mt-6 flex flex-col">
                 {steps.map(([t, d], i) => (
-                    <li key={t} className="flex gap-3">
+                    <li key={t} className="flex gap-4">
                         <div className="flex flex-col items-center">
-                            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary/10 text-[13px] font-bold text-primary">{i + 1}</span>
+                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary/10 text-[15px] font-bold text-primary">{i + 1}</span>
                             {i < steps.length - 1 && <span className="my-1 w-px flex-1 border-l-2 border-dotted border-primary/30" aria-hidden />}
                         </div>
-                        <div className={cn(i < steps.length - 1 && "pb-3")}>
-                            <p className="text-[13.5px] font-bold text-foreground">{t}</p>
-                            <p className="text-[12px] text-muted-foreground">{d}</p>
+                        <div className={cn("pt-1", i < steps.length - 1 && "pb-7")}>
+                            <p className="text-[15.5px] font-bold text-foreground">{t}</p>
+                            <p className="mt-0.5 text-[13.5px] text-muted-foreground">{d}</p>
                         </div>
                     </li>
                 ))}
