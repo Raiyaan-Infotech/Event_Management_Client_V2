@@ -107,7 +107,7 @@ export function EventInfoPanel({ event, status, code, onShare, onQr }: {
                         ? <img src={cover} alt="" className="size-full object-cover" />
                         : <div className="grid size-full place-items-center text-muted-foreground"><ImageIcon className="size-7" /></div>}
                 </div>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 md:max-w-[640px]">
                     <div className="flex flex-wrap items-center gap-2">
                         <h2 className="text-[22px] leading-tight font-bold break-words">{event.name}</h2>
                         <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-semibold", status.className)}>
@@ -120,13 +120,13 @@ export function EventInfoPanel({ event, status, code, onShare, onQr }: {
                             <span className="flex items-center gap-1.5"><MapPin className="size-4 text-muted-foreground" /> {[event.venue_name, city].filter(Boolean).join(", ")}</span>
                         )}
                         {event.category?.name && <span className="flex items-center gap-1.5"><Layers className="size-4 text-muted-foreground" /> {event.category.name}</span>}
-                        <EventQrChip event={event} />
                     </div>
                     {(event.tagline || event.description) && (
                         <p className="mt-2 line-clamp-2 text-[13px] text-muted-foreground">{event.tagline || event.description}</p>
                     )}
                 </div>
-                <div className="flex shrink-0 flex-wrap gap-2">
+                <EventQrChip event={event} />
+                <div className="flex shrink-0 flex-wrap gap-2 md:ml-auto">
                     <Button size="sm" className="h-9" onClick={onShare}><Share2 className="size-4" /> Share Event</Button>
                     <Button size="sm" variant="outline" className="h-9" asChild>
                         <Link href={href(`/dashboard/events/${event.id}/edit`)}><Pencil className="size-4" /> {event.status === "draft" ? "Continue Editing" : "Edit Event"}</Link>
@@ -265,7 +265,7 @@ function Pill({ tone, icon: Icon, children }: { tone: keyof typeof PILL; icon?: 
 }
 
 /**
- * Event QR after the category in the header (Jamal, 2026-12-16): a small code, tap to see it
+ * Event QR in the header after the event text, same size as the event photo (Jamal, 2026-12-16); tap to see it
  * large and download it. Same code and style as Share Event (value = qr_token, events.qr_style).
  */
 function EventQrChip({ event }: { event: ClientEvent }) {
@@ -280,14 +280,16 @@ function EventQrChip({ event }: { event: ClientEvent }) {
     };
     return (
         <>
+            {/* Same height as the event photo beside it (112px). */}
             <button
                 type="button"
                 onClick={() => setOpen(true)}
-                className="flex items-center gap-1.5 rounded-md border border-border bg-white p-1 pr-2 text-[12px] font-semibold text-foreground hover:border-primary/50 hover:text-primary"
-                title="Show event QR"
+                className="group relative size-[112px] shrink-0 overflow-hidden rounded-lg border border-border bg-white p-2 hover:border-primary/50"
+                title="View event QR"
+                aria-label="View event QR"
             >
-                <StyledQrSvg value={event.qr_token} size={30} qrStyle={style} level="M" marginSize={0} style={{ width: 30, height: 30, display: "block" }} />
-                Event QR
+                <StyledQrSvg value={event.qr_token} size={94} qrStyle={style} level="M" marginSize={0} style={{ width: "100%", height: "100%", display: "block" }} />
+                <span className="absolute inset-0 grid place-items-center bg-black/55 text-[12px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">View QR</span>
             </button>
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent className="sm:max-w-[360px]">
