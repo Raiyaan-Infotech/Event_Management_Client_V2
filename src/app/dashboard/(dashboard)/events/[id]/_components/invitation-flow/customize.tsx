@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { mediaUrl } from "@/lib/media-url";
 import { PRIMARY_SWATCHES } from "@/lib/event-themes";
 import type { ClientEvent } from "@/hooks/use-client-events";
 import { useUploadEventCover } from "@/hooks/use-client-events";
@@ -193,7 +194,7 @@ export function CardDesign({
                         <div>
                             <p className="text-[13px] font-semibold text-foreground">Your Image</p>
                             {isCustom ? (
-                                <CustomImage value={design.custom_image} onChange={(url) => setDesign((d) => ({ ...d, custom_image: url }))} />
+                                <CustomImage value={design.custom_image} eventPhoto={event.cover_image} onChange={(url) => setDesign((d) => ({ ...d, custom_image: url }))} />
                             ) : (
                                 <p className="mt-1 text-[12px] text-muted-foreground">This template uses its own artwork. Only custom templates take your picture.</p>
                             )}
@@ -323,7 +324,8 @@ function ColorRow({
 }
 
 /** The host's picture for a custom template — cropped to the card's 9:16. */
-function CustomImage({ value, onChange }: { value: string; onChange: (url: string) => void }) {
+function CustomImage({ value, eventPhoto, onChange }: { value: string; eventPhoto?: string | null; onChange: (url: string) => void }) {
+    const isEventPhoto = !!value && value === eventPhoto;
     const upload = useUploadEventCover();
     const input = useRef<HTMLInputElement>(null);
     const [picked, setPicked] = useState<File | null>(null);
@@ -332,11 +334,14 @@ function CustomImage({ value, onChange }: { value: string; onChange: (url: strin
             <span className="grid h-[86px] w-[50px] place-items-center overflow-hidden rounded-md border border-dashed border-border bg-muted/40">
                 {upload.isPending ? <Loader2 className="size-4 animate-spin text-muted-foreground" />
                     // eslint-disable-next-line @next/next/no-img-element
-                    : value ? <img src={value} alt="" className="h-full w-full object-cover" /> : <ImageIcon className="size-4 text-muted-foreground" />}
+                    : value ? <img src={mediaUrl(value) ?? ""} alt="" className="h-full w-full object-cover" /> : <ImageIcon className="size-4 text-muted-foreground" />}
             </span>
-            <Button type="button" variant="outline" size="sm" className="h-8 text-[12px]" disabled={upload.isPending} onClick={() => input.current?.click()}>
-                <Upload className="size-3.5" />{value ? "Change Image" : "Upload Image"}
-            </Button>
+            <div className="flex min-w-0 flex-col items-start gap-1.5">
+                <Button type="button" variant="outline" size="sm" className="h-8 text-[12px]" disabled={upload.isPending} onClick={() => input.current?.click()}>
+                    <Upload className="size-3.5" />{value ? "Change Image" : "Upload Image"}
+                </Button>
+                {isEventPhoto && <p className="text-[11.5px] text-muted-foreground">Your event photo is used. Upload to use a different one.</p>}
+            </div>
             <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
                 onChange={(e) => {
                     const f = e.target.files?.[0];

@@ -81,9 +81,11 @@ export function InvitationFlow({ event, code }: { event: ClientEvent; code: stri
         setDesignState(d);
     }, [event]);
     const setDesign = (fn: (d: InvitationDesign) => InvitationDesign) => setDesignState((d) => fn(d));
-    const dirty = JSON.stringify(design) !== JSON.stringify(saved);
-
     const baseTemplate = allTemplates.find((t) => t.code === design.theme_id) ?? null;
+    // A custom template whose picture is only the event-photo DEFAULT (not stored on the event yet)
+    // counts as a change, so Next saves it and the stored card picture is redrawn with that photo.
+    const photoDefaulted = baseTemplate?.background_type === "custom" && !!design.custom_image && design.custom_image !== (event.custom_image || "");
+    const dirty = JSON.stringify(design) !== JSON.stringify(saved) || photoDefaulted;
     /** The card as drawn: the event's secondary colour and own picture applied. */
     const template: TemplateOption | null = baseTemplate
         ? {

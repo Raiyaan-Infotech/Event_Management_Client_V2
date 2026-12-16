@@ -78,7 +78,9 @@ export const designFromEvent = (e: ClientEvent): InvitationDesign => {
         primary_color: e.primary_color || "#E91E63",
         secondary_color: e.secondary_color || "",
         qr_style: e.qr_style ?? 0,
-        custom_image: e.custom_image || "",
+        // No card picture chosen yet → the EVENT PHOTO (Jamal, 2026-12-16): the card shows the
+        // couple's own photo by default; uploading in Card Design → Media replaces it.
+        custom_image: e.custom_image || e.cover_image || "",
         logo_image: e.logo_image || "",
         components: comps,
         component_order: order,
