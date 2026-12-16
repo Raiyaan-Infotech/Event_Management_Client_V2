@@ -137,7 +137,12 @@ export function InvitationHistory({
     const rows = list.data?.rows ?? [];
     const stats = list.data?.stats;
     const pg = list.data?.pagination;
-    const byCode = useMemo(() => new Map(templates.map((t) => [t.code, t])), [templates]);
+    // A photo template is drawn with the event's own picture (its chosen card image, else the event
+    // photo) — the bare template showed the admin's sample photo (Jamal, 2026-12-16).
+    const byCode = useMemo(() => {
+        const photo = event.custom_image || event.cover_image || null;
+        return new Map(templates.map((t) => [t.code, t.background_type === "custom" && photo ? { ...t, background_image: photo } : t]));
+    }, [templates, event.custom_image, event.cover_image]);
     const templateName = (code: string | null) => (code ? byCode.get(code)?.name ?? code : "—");
     const filtered = channel !== ALL || status !== ALL || template !== ALL || range !== ALL || !!search;
 
