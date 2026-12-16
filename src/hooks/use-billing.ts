@@ -138,6 +138,8 @@ export interface AvailablePlans {
         is_current: boolean;
         is_pending: boolean;
     })[];
+    /** The client already booked a date with the Free plan (once per client, 2026-12-16): it is left out of `plans`. */
+    free_plan_used?: boolean;
     change_effective_at: string | null;
 }
 

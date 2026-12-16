@@ -26,9 +26,9 @@ export interface BookingProgress<F = Record<string, unknown>> {
  *  Theme became step 4 on 2026-12-12, so there are 8). */
 export const CREATE_STEP_LABELS: Record<number, string> = {
     1: "Category",
-    2: "Basic Details",
-    3: "Date & Time",
-    4: "Theme",
+    2: "Theme",
+    3: "Basic Details",
+    4: "Date & Time",
     5: "Venue",
     6: "App Menus",
     7: "Organizer Details",

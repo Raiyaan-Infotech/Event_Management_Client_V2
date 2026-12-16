@@ -43,6 +43,7 @@ export function BookingFlow({ start, end }: { start: string; end?: string }) {
     const [result, setResult] = useState<BookingResult | null>(null);
 
     const list = plans.data?.plans ?? [];
+    const freeUsed = !!plans.data?.free_plan_used;
     const chosen = list.find((p) => p.id === planId) ?? null;
     const dateLabel = end ? `${pretty(start)} – ${pretty(end)}` : withDay(start);
     const bookingType = end ? "Multi Date Event" : "Single Date Event";
@@ -79,7 +80,7 @@ export function BookingFlow({ start, end }: { start: string; end?: string }) {
                 </div>
             ) : stage === "plan" ? (
                 <SelectPlan
-                    list={list} summary={summary} bookingFree={book.isPending ? planId : null}
+                    list={list} summary={summary} bookingFree={book.isPending ? planId : null} freeUsed={freeUsed}
                     onPick={(p) => {
                         setPlanId(p.id);
                         // Free: the date is booked at once. Paid: Review → Payment first.
@@ -127,8 +128,8 @@ function BookingStepper({ step, done }: { step: number; done: boolean }) {
 
 /* ── Step 2 — Select Plan ────────────────────────────────────────────────── */
 
-function SelectPlan({ list, summary, onPick, bookingFree }: {
-    list: Plan[]; summary: React.ReactNode; onPick: (p: Plan) => void; bookingFree: number | null;
+function SelectPlan({ list, summary, onPick, bookingFree, freeUsed }: {
+    list: Plan[]; summary: React.ReactNode; onPick: (p: Plan) => void; bookingFree: number | null; freeUsed: boolean;
 }) {
     return (
         <>
@@ -136,7 +137,7 @@ function SelectPlan({ list, summary, onPick, bookingFree }: {
                 <div className="flex flex-col gap-4">
                     <div>
                         <h1 className="text-[22px] font-bold leading-tight text-foreground">Choose a Plan for This Event</h1>
-                        <p className="text-[13px] text-muted-foreground">Each event has its own plan. Start free, or pick a plan with more guests and features.</p>
+                        <p className="text-[13px] text-muted-foreground">{freeUsed ? "Each event has its own plan. You have already used the Free plan, so pick a plan for this event." : "Each event has its own plan. Start free, or pick a plan with more guests and features."}</p>
                     </div>
                     <div className="flex items-center gap-4 rounded-xl border border-primary/20 bg-primary/5 p-4">
                         <span className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Crown className="h-7 w-7" /></span>
@@ -197,7 +198,7 @@ function SelectPlan({ list, summary, onPick, bookingFree }: {
 
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="flex items-center gap-2 rounded-lg bg-primary/5 px-3 py-2.5 text-[12.5px] text-foreground">
-                    <Info className="h-4 w-4 shrink-0 text-primary" /><span><b>A free plan books the date straight away.</b> A paid plan continues to payment.</span>
+                    <Info className="h-4 w-4 shrink-0 text-primary" />{freeUsed ? <span><b>The Free plan is one event per account.</b> The plan you pick continues to payment.</span> : <span><b>A free plan books the date straight away.</b> A paid plan continues to payment.</span>}
                 </p>
                 <Button asChild variant="outline" className="h-10"><Link href="/dashboard/events/check-availability"><ArrowLeft className="mr-1.5 h-4 w-4" />Back</Link></Button>
             </div>

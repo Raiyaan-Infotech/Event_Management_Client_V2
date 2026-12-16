@@ -124,11 +124,12 @@ import { useEventHref } from "@/lib/event-workspace";
 const STEPS = [
     // "Event Type" -> "Category" (Jamal's Create Event v3, 2026-11-18).
     "Category",
+    // Theme right after Category (Jamal, 2026-12-16; was after Date & Time). Create always
+    // starts from a booked date, so the event's days (which themes fit, how many day
+    // designs) are already known here.
+    "Theme",
     "Basic Details",
     "Date & Time",
-    // Home Screen Theme on its own step, after the dates (Jamal, 2026-12-12): the
-    // event's days decide which themes fit and how many day designs it picks.
-    "Theme",
     "Venue",
     "App Menus",
     "Organizer Details",
@@ -138,9 +139,9 @@ const STEPS = [
 
 /** Step numbers, so nothing below depends on a bare 5 or 6. */
 const S_TYPE = 1;
-const S_BASIC = 2;
-const S_DATE = 3;
-const S_HOME = 4;
+const S_HOME = 2;
+const S_BASIC = 3;
+const S_DATE = 4;
 const S_VENUE = 5;
 const S_MENUS = 6;
 const S_ORGANIZER = 7;
@@ -1579,9 +1580,9 @@ export function EventWizard({
                             </div>
                         )}
 
-                        {/* ── Step 4 — Theme / Edit Event → Home Screen Theme ───
+                        {/* ── Step 2 — Theme / Edit Event → Home Screen Theme ───
                             Only themes of the category picked in step 1 that fit the
-                            event's days (step 3); Multi Day picks its day designs. */}
+                            booked date's days; Multi Day picks its day designs. */}
                         {(step === S_THEME || step === S_HOME) && (
                             form.category_id ? (
                                 <HomeTemplatePicker
@@ -3056,6 +3057,7 @@ const SUBTITLES_LAST = "Your event has been saved successfully.";
 
 const SUBTITLES = [
     "Choose the type of event you want to create.",
+    "Pick the home screen theme your guests will see.",
     "Tell your guests what the event is.",
     "When the event starts and ends.",
     "Where the event takes place.",
