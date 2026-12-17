@@ -950,7 +950,9 @@ function ParticipantDetails({ eventId, thread, participant: p, loading, bubbleAc
                                 <DRow icon={MapPin} label="City">{[p.city, p.state].filter(Boolean).join(", ")}</DRow>
                             </DCard>
                             <DCard title="Event Participation" icon={CalendarDays}>
-                                <DRow icon={Mail} label="Invitation Status"><StatusPill tone={invited ? "success" : "warning"} icon={invited ? Check : undefined}>{invited ? "Invited" : "Pending"}</StatusPill></DRow>
+                                <DRow icon={Mail} label="Invitation Status">{p?.invite_status === "direct"
+                                    ? <StatusPill tone="info">Direct Join</StatusPill>
+                                    : <StatusPill tone={invited ? "success" : "warning"} icon={invited ? Check : undefined}>{invited ? "Invited" : "Pending"}</StatusPill>}</DRow>
                                 <DRow icon={CheckSquare} label="RSVP Status">{rsvp && <StatusPill tone={rsvp.tone} icon={rsvp.tone === "success" ? Check : undefined}>{rsvp.label}</StatusPill>}</DRow>
                                 <DRow icon={CalendarDays} label="Joined Date">{p.created_at ? shortDate(p.created_at) : null}</DRow>
                             </DCard>

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import {
-    Ban, CheckCircle2, CircleHelp, Clock, Eye, EyeOff, FileText, Loader2, Mail, MessageSquare, Pencil, Phone, Send, Trash2, TriangleAlert, User, X, type LucideIcon,
+    Ban, CheckCircle2, CircleHelp, Clock, Eye, EyeOff, FileText, Loader2, Mail, MessageSquare, Pencil, Phone, QrCode, Send, Trash2, TriangleAlert, User, X, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -59,9 +59,11 @@ export function AccessPill({ p }: { p: ParticipantRow }) {
     const m = ACCESS_META[accessOf(p)];
     return <StatusPill tone={m.tone} icon={m.icon}>{m.label}</StatusPill>;
 }
-export const InvitePill = ({ p }: { p: ParticipantRow }) => (p.invite_status === "invited"
-    ? <StatusPill tone="primary" icon={Mail}>Invited</StatusPill>
-    : <StatusPill tone="warning" icon={Clock}>Pending</StatusPill>);
+export const InvitePill = ({ p }: { p: ParticipantRow }) => (p.invite_status === "direct"
+    ? <StatusPill tone="info" icon={QrCode}>Direct Join</StatusPill>
+    : p.invite_status === "invited"
+        ? <StatusPill tone="primary" icon={Mail}>Invited</StatusPill>
+        : <StatusPill tone="warning" icon={Clock}>Pending</StatusPill>);
 /** Linked Guest column: VIP, else the side. */
 export function LinkedPill({ p }: { p: ParticipantRow }) {
     if (p.guest?.is_vip) return <StatusPill tone="amber">{p.guest.vip_label && p.guest.vip_label.length <= 12 ? p.guest.vip_label : "VIP"}</StatusPill>;

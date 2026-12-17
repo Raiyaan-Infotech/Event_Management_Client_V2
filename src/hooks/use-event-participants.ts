@@ -25,7 +25,7 @@ export interface ParticipantRow extends Participant {
     // ── Participants web design (2026-11-04) ──
     /** blocked > active (joined in the app) > pending (added, not joined). */
     access?: 'active' | 'pending' | 'blocked';
-    invite_status?: 'invited' | 'pending';
+    invite_status?: 'invited' | 'pending' | 'direct';
     is_blocked?: boolean;
     block_reason?: string | null;
     block_note?: string | null;
