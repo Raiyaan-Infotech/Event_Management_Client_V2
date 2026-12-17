@@ -20,7 +20,7 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { faWhatsapp as faWhatsappBrand } from "@fortawesome/free-brands-svg-icons";
 import {
-    Briefcase, Cake, CalendarDays, ChevronDown, ChevronUp, Gem, HeartHandshake, Layers, Loader2, PartyPopper, Trash2, Upload, UsersRound, X, type LucideIcon,
+    Baby, Briefcase, Cake, CalendarDays, ChevronDown, ChevronUp, Gem, HeartHandshake, House, Layers, Loader2, PartyPopper, Trash2, Upload, UsersRound, X, type LucideIcon,
 } from "lucide-react";
 import type { Booking } from "@/hooks/use-bookings";
 import { clearBookingProgress, loadBookingProgress, saveBookingProgress } from "@/lib/booking-progress";
@@ -771,6 +771,13 @@ export function EventWizard({
     const categoryRows = opts?.categories ?? [];
 
     const selectedCategory = categoryRows.find((c) => String(c.id) === form.category_id);
+    /** A plan scoped to one category (Jamal 2026-12-17: separate plans per category) has
+     *  only one tab, so it is picked for the client. */
+    const onlyCategoryId = !isEdit && categoryRows.length === 1 ? String(categoryRows[0].id) : "";
+    useEffect(() => {
+        if (onlyCategoryId && !form.category_id) setField("category_id", onlyCategoryId);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [onlyCategoryId, form.category_id]);
     /** Wedding-type events name a couple (Groom / Bride), as the mobile app does. */
     const isCouple = /wedding|marriage|engage|nikah/i.test(selectedCategory?.name ?? "");
     /**
@@ -1544,37 +1551,39 @@ export function EventWizard({
                                     />
                                 )}
 
-                                {/* Category as picture cards instead of a dropdown (Create Event v3). */}
+                                {/* Category as pill tabs (Jamal 2026-12-17, segmented-tab screenshot; were picture cards). */}
                                 <div>
                                     <p className="mb-2 text-[16px] font-bold text-foreground">Select Event Category <span className="text-destructive">*</span></p>
                                     {options.isLoading ? (
-                                        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                                            {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[100px] rounded-xl" />)}
-                                        </div>
+                                        <Skeleton className="h-12 w-full max-w-[520px] rounded-full" />
                                     ) : categoryRows.length === 0 ? (
                                         <p className="rounded-lg border border-dashed py-6 text-center text-[12.5px] text-muted-foreground">No event categories are available on your plan.</p>
                                     ) : (
-                                        <div role="radiogroup" aria-label="Event Category" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                                            {categoryRows.map((c) => {
-                                                const on = form.category_id === String(c.id);
-                                                const Icon = categoryIcon(c.name);
-                                                return (
-                                                    <button key={c.id} type="button" role="radio" aria-checked={on} onClick={() => setField("category_id", String(c.id))}
-                                                        className={cn(
-                                                            "relative flex items-start gap-3 rounded-xl border bg-card p-4 text-left transition-colors hover:border-primary/60",
-                                                            on && "border-2 border-primary bg-primary/5",
-                                                            errors.category_id && !form.category_id && "border-destructive",
-                                                        )}>
-                                                        {on && <span className="absolute right-2.5 top-2.5 grid h-6 w-6 place-items-center rounded-full bg-primary text-primary-foreground"><FontAwesomeIcon icon={faCheck} className="!size-[11px]" /></span>}
-                                                        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Icon className="h-6 w-6" /></span>
-                                                        <span className="min-w-0 pr-5">
-                                                            <span className="block text-[15px] font-bold text-foreground">{c.name}</span>
-                                                            <span className="mt-0.5 line-clamp-2 block text-[12.5px] text-muted-foreground">{c.description || categoryBlurb(c.name)}</span>
-                                                        </span>
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
+                                        <>
+                                            <div role="radiogroup" aria-label="Event Category"
+                                                className={cn(
+                                                    "inline-flex max-w-full flex-wrap gap-1 rounded-[26px] border bg-muted p-1",
+                                                    errors.category_id && !form.category_id && "border-destructive",
+                                                )}>
+                                                {categoryRows.map((c) => {
+                                                    const on = form.category_id === String(c.id);
+                                                    const Icon = categoryIcon(c.name);
+                                                    return (
+                                                        <button key={c.id} type="button" role="radio" aria-checked={on} onClick={() => setField("category_id", String(c.id))}
+                                                            className={cn(
+                                                                "inline-flex h-10 items-center gap-2 rounded-full border border-transparent px-5 text-[14.5px] font-semibold text-muted-foreground transition-colors hover:text-foreground",
+                                                                on && "border-border bg-background text-foreground shadow-sm",
+                                                            )}>
+                                                            <Icon className={cn("h-4 w-4", on && "text-primary")} />
+                                                            {c.name}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                            {selectedCategory && (
+                                                <p className="mt-2 text-[12.5px] text-muted-foreground">{selectedCategory.description || categoryBlurb(selectedCategory.name)}</p>
+                                            )}
+                                        </>
                                     )}
                                     {errors.category_id && !form.category_id && <p className="mt-1.5 text-[12px] text-destructive">Please choose a category.</p>}
                                 </div>
@@ -3415,6 +3424,8 @@ function categoryIcon(name: string): LucideIcon {
     if (/engage/i.test(name)) return Gem;
     if (/birthday/i.test(name)) return Cake;
     if (/family|reunion/i.test(name)) return UsersRound;
+    if (/baby|shower|naming|cradle/i.test(name)) return Baby;
+    if (/house|home|griha/i.test(name)) return House;
     if (/corporate|business|office|conference/i.test(name)) return Briefcase;
     return PartyPopper;
 }
@@ -3423,6 +3434,8 @@ function categoryBlurb(name: string) {
     if (/engage/i.test(name)) return "An engagement ceremony and celebration.";
     if (/birthday/i.test(name)) return "A birthday party or celebration event.";
     if (/family|reunion/i.test(name)) return "A family gathering, reunion or special occasion.";
+    if (/baby|shower/i.test(name)) return "A baby shower celebration for the parents-to-be.";
+    if (/house|home|griha/i.test(name)) return "A housewarming ceremony and celebration in a new home.";
     return `A ${name.toLowerCase()} event.`;
 }
 
