@@ -46,6 +46,8 @@ export interface InvitationData {
     description?: string | null;
     /** `YYYY-MM-DD`. */
     startDate?: string | null;
+    /** `YYYY-MM-DD`, last day of a multi-day event (printed as 25–27 · DEC · 2026). */
+    endDate?: string | null;
     /** `HH:MM` or `HH:MM:SS`. */
     startTime?: string | null;
     endTime?: string | null;
@@ -117,6 +119,23 @@ const splitDate = (value?: string | null) => {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value ?? ''));
     if (!m) return null;
     return { year: m[1], month: MONTHS[Number(m[2]) - 1] ?? '---', day: m[3] };
+};
+
+/**
+ * The card's date line. A multi-day event prints its whole span — the card
+ * showed only the first day (live run 2026-12-16, #11):
+ *   25 · DEC · 2026 / 25–27 · DEC · 2026 / 30 DEC – 02 JAN · 2027
+ */
+const dateLine = (start?: string | null, end?: string | null) => {
+    const a = splitDate(start);
+    if (!a) return null;
+    const b = splitDate(end);
+    if (!b || `${b.year}${b.month}${b.day}` === `${a.year}${a.month}${a.day}` || String(end) < String(start)) {
+        return `${a.day} · ${a.month} · ${a.year}`;
+    }
+    if (a.year === b.year && a.month === b.month) return `${a.day}–${b.day} · ${a.month} · ${a.year}`;
+    if (a.year === b.year) return `${a.day} ${a.month} – ${b.day} ${b.month} · ${a.year}`;
+    return `${a.day} ${a.month} ${a.year} – ${b.day} ${b.month} ${b.year}`;
 };
 
 /** A stored `HH:MM:SS` and a form's `HH:MM` both display as `HH:MM`. */
@@ -494,7 +513,7 @@ export function InvitationCard({
         ? toHexString(readableOn(rgbTriple(data.primaryColor)!, [255, 255, 255], 7))
         : '#000000';
 
-    const date = splitDate(data.startDate);
+    const date = dateLine(data.startDate, data.endDate);
     const start = hhmm(data.startTime);
     const end = hhmm(data.endTime);
 
@@ -566,7 +585,7 @@ export function InvitationCard({
         date_time: (
             <div className="text-center" style={{ fontFamily: bodyFont, color: ink }}>
                 <div className="text-[13.5px] font-bold tracking-[0.14em]">
-                    {date ? `${date.day} · ${date.month} · ${date.year}` : '-- · --- · ----'}
+                    {date ?? '-- · --- · ----'}
                 </div>
                 <div className="text-[9.5px] tracking-[0.12em] opacity-80">
                     {start || '--:--'} &ndash; {end || '--:--'}

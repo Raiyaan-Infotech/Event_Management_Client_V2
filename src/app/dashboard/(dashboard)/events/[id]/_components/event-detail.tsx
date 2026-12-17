@@ -422,9 +422,10 @@ function Row({ label, value }: { label: string; value: string }) {
     return (
         <div className="flex items-start justify-between gap-4 border-b border-border/70 py-2 last:border-0">
             <span className="shrink-0 text-[12.5px] text-muted-foreground">{label}</span>
-            {/* break-words and a max width — a long description must wrap in the
+            {/* No `capitalize`: tagline / description / venue show exactly as typed
+                (live run 2026-12-16, #17). break-words and a max width — a long description must wrap in the
                 right column rather than push the label off the card. */}
-            <span className="min-w-0 max-w-[62%] text-right text-[13px] font-medium capitalize text-foreground break-words">
+            <span className="min-w-0 max-w-[62%] text-right text-[13px] font-medium text-foreground break-words">
                 {value}
             </span>
         </div>

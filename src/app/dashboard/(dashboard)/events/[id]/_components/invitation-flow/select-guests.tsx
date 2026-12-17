@@ -26,8 +26,9 @@ import { CHANNEL_SHORT, type FlowChannel } from "./compose";
  * Step 4 — Select Guests (designs 04_1, 04_2). Send To on top (Jamal,
  * 2026-12-15: "select guest page top show dropdown, that value based show
  * that list"): Guests (not registered) / Participants (registered) / Both.
- * In-App and Push reach registered guests only. Choosing Send To ticks every
- * eligible guest in it. Row menu per Jamal's marks on 04_2: View Guest
+ * In-App and Push reach registered guests only. Choosing Send To shows its
+ * guests with NOBODY ticked — the client ticks who gets it, or uses the
+ * select-all box (live run 2026-12-16, #15: everyone was pre-ticked). Row menu per Jamal's marks on 04_2: View Guest
  * Details, Edit Guest, Change Group / Category, Remove from List.
  */
 
@@ -94,7 +95,7 @@ export function SelectGuests({
     const chooseWho = (w: InviteAudience) => {
         const inIt = guests.filter((g) => inAudience(g, w));
         if (!inIt.length) { setEmptyWho(w); return; }
-        onWho(w, inIt.filter((g) => eligible(g, channel)).map((g) => g.id));
+        onWho(w, []);
     };
     // In-App / Push: Send To can only be Participants — chosen for the user once the list is in.
     const autoChosen = useRef(false);

@@ -895,6 +895,7 @@ export function EventWizard({
         tagline: form.tagline,
         description: form.description,
         startDate: form.start_date,
+        endDate: form.end_date,
         startTime: form.start_time,
         endTime: form.end_time,
         venueName: form.venue_name,

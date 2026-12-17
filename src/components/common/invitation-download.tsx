@@ -315,6 +315,7 @@ export function InvitationDownload({
                                 tagline: event.tagline,
                                 description: event.description,
                                 startDate: event.start_date,
+                                endDate: event.end_date,
                                 startTime: event.start_time,
                                 endTime: event.end_time,
                                 venueName: event.venue_name,

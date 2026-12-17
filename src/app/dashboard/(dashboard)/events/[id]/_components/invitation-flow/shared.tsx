@@ -123,6 +123,7 @@ export const invitationDataFor = (e: ClientEvent, d: InvitationDesign): Invitati
     tagline: e.tagline,
     description: e.description,
     startDate: e.start_date,
+    endDate: e.end_date,
     startTime: e.start_time,
     endTime: e.end_time,
     venueName: e.venue_name,
