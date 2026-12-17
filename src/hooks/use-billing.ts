@@ -43,6 +43,9 @@ export interface BillingPlan {
     /** On the /billing/plans list only — the Select Plan cards' "Up to N events". Null/0 = unlimited. */
     max_events?: number | null;
     max_guests_per_event?: number | null;
+    /** On the /billing/plans list only — the plan's event category (null = every category). */
+    event_category_id?: number | null;
+    category?: { id: number; name: string; sort_order: number } | null;
 }
 
 /** Money. `price` is PRE-TAX and tax is added on top — never carved out. */

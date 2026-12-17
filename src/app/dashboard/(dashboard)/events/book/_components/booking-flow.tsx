@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
     ArrowLeft, Building2, CalendarDays, CalendarPlus, Check, CheckCircle2, Clock, CreditCard, Crown, Gem, Gift, Info, Layers,
@@ -131,6 +131,17 @@ function BookingStepper({ step, done }: { step: number; done: boolean }) {
 function SelectPlan({ list, summary, onPick, bookingFree, freeUsed }: {
     list: Plan[]; summary: React.ReactNode; onPick: (p: Plan) => void; bookingFree: number | null; freeUsed: boolean;
 }) {
+    /* Category tabs (Jamal 2026-12-17): each category has its own plans (Wedding, Baby Shower,
+       Housewarming...). A plan with no category suits every category, so it shows under each tab. */
+    const categories = useMemo(() => {
+        const seen = new Map<number, { id: number; name: string; sort_order: number }>();
+        list.forEach((p) => { if (p.category && !seen.has(p.category.id)) seen.set(p.category.id, p.category); });
+        return [...seen.values()].sort((a, b) => a.sort_order - b.sort_order || a.id - b.id);
+    }, [list]);
+    const [tab, setTab] = useState<number | null>(null);
+    const activeTab = categories.find((c) => c.id === tab)?.id ?? categories[0]?.id ?? null;
+    const shown = activeTab === null ? list : list.filter((p) => !p.category || p.category.id === activeTab);
+
     return (
         <>
             <div className="grid gap-4 xl:grid-cols-[1fr_380px] xl:items-start">
@@ -150,11 +161,31 @@ function SelectPlan({ list, summary, onPick, bookingFree, freeUsed }: {
                 {summary}
             </div>
 
-            {list.length === 0 ? (
+            {categories.length > 1 && (
+                <div>
+                    <p className="mb-2 text-[15px] font-bold text-foreground">Event Category</p>
+                    <div role="tablist" aria-label="Event Category" className="inline-flex max-w-full flex-wrap gap-1 rounded-[26px] border bg-muted p-1">
+                        {categories.map((c) => {
+                            const on = c.id === activeTab;
+                            return (
+                                <button key={c.id} type="button" role="tab" aria-selected={on} onClick={() => setTab(c.id)}
+                                    className={cn(
+                                        "inline-flex h-10 items-center rounded-full border border-transparent px-5 text-[14.5px] font-semibold text-muted-foreground transition-colors hover:text-foreground",
+                                        on && "border-border bg-background text-foreground shadow-sm",
+                                    )}>
+                                    {c.name}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
+
+            {shown.length === 0 ? (
                 <p className="rounded-xl border border-dashed py-10 text-center text-[13px] text-muted-foreground">No plans are available right now. Please contact support.</p>
             ) : (
-                <div className={cn("grid gap-4", list.length >= 4 ? "md:grid-cols-2 xl:grid-cols-4" : list.length === 3 ? "lg:grid-cols-3" : "md:grid-cols-2")}>
-                    {list.map((p, i) => {
+                <div className={cn("grid gap-4", shown.length >= 4 ? "md:grid-cols-2 xl:grid-cols-4" : shown.length === 3 ? "lg:grid-cols-3" : "md:grid-cols-2")}>
+                    {shown.map((p, i) => {
                         const Icon = planIcon(p, i);
                         const free = !(Number(p.price) > 0);
                         const features = p.features.slice(0, 4);
