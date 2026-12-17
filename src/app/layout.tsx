@@ -19,7 +19,7 @@ import { GlobalLoader } from "@/components/global-loader";
  * Google and subset it differently, so the two portals would not match.
  */
 export const metadata: Metadata = {
-  title: "Event Invite || Client Portal",
+  title: { default: "Event Invite Client Portal", template: "%s · Event Invite" },
   description: "Manage your events, guests and RSVPs.",
 };
 

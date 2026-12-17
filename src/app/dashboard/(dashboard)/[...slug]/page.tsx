@@ -1,45 +1,29 @@
 import Link from "next/link";
-// app/dashboard/[...slug]/page.tsx
-// Next.js 15: params is a Promise — must be awaited
+import { FileQuestion } from "lucide-react";
 
-type Props = {
-  params: Promise<{ slug: string[] }>;
-};
+import { Button } from "@/components/ui/button";
 
-export default async function CatchAllPage({ params }: Props) {
-  const { slug } = await params;
+/**
+ * Any /dashboard/* URL that matches no real page. Rendered inside the
+ * dashboard shell so the sidebar stays, but it says plainly that the page
+ * does not exist — it used to show a "being optimized" placeholder.
+ */
+export const metadata = { title: "Page not found" };
 
-  const pageName = (slug ?? [])
-    .join(" / ")
-    .replace(/-/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
-
-  return (
-    <div
-      className="flex flex-col items-center justify-center min-h-[60vh] gap-4 text-center px-6"
-    >
-      <div
-        className="size-[72px] rounded-[22px] bg-primary/10 flex items-center justify-center text-[32px] shadow-sm"
-      >
-        🚧
-      </div>
-
-      <div className="space-y-2">
-        <h2 className="text-[22px] font-black tracking-tight text-slate-900 dark:text-white">
-          {pageName}
-        </h2>
-        <p className="text-[14.5px] font-bold text-slate-400">
-          This module is currently being optimized for excellence.
-        </p>
-        
-      </div>
-
-      <Link
-        href="/dashboard"
-        className="mt-4 px-6 py-2.5 rounded-xl bg-primary text-white text-[13.5px] font-extrabold shadow-lg shadow-primary/20 transition-all hover:translate-y-[-2px] hover:shadow-xl hover:shadow-primary/30 active:scale-95"
-      >
-        ← Back to Dashboard
-      </Link>
-    </div>
-  );
+export default function CatchAllPage() {
+    return (
+        <div className="flex min-h-[60vh] flex-col items-center justify-center px-6 text-center">
+            <span className="grid size-14 place-items-center rounded-full bg-muted">
+                <FileQuestion className="size-7 text-muted-foreground" />
+            </span>
+            <p className="mt-4 text-[12px] font-semibold uppercase tracking-wider text-muted-foreground">404</p>
+            <h1 className="mt-1 text-xl font-semibold">Page not found</h1>
+            <p className="mt-2 max-w-sm text-[13px] text-muted-foreground">
+                This page doesn&apos;t exist. It may have moved, or the link may be wrong.
+            </p>
+            <Button asChild className="mt-6">
+                <Link href="/dashboard">Back to dashboard</Link>
+            </Button>
+        </div>
+    );
 }

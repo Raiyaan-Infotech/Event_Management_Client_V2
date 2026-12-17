@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
+import { useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faCalendarXmark } from "@fortawesome/free-solid-svg-icons";
 import { Button } from "@/components/ui/button";
@@ -58,15 +58,17 @@ export function EventLimitGate({ initialThemeId, bookingId }: { initialThemeId?:
     // and the booking is read again; without this the gate then swapped the
     // wizard (about to show step 8 "Event Created") for "This booked date
     // already has an event" (flow test 2026-12-09). Once open, it stays open.
-    const opened = useRef<NonNullable<typeof booking.data> | null>(null);
+    // Kept in state (set during render, React's derived-state pattern), not a
+    // ref: a ref read during render is not re-rendered on and fails lint.
+    const [opened, setOpened] = useState<NonNullable<typeof booking.data> | null>(null);
 
     if (bookingId) {
-        if (booking.isLoading && !opened.current) {
+        if (booking.isLoading && !opened) {
             return <div className="flex justify-center py-24"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>;
         }
         const b = booking.data;
-        if (b && b.status === "reserved" && opened.current?.id !== b.id) opened.current = b;
-        const w = opened.current;
+        if (b && b.status === "reserved" && opened?.id !== b.id) setOpened(b);
+        const w = b && b.status === "reserved" ? b : opened;
         if (w && w.id === Number(bookingId)) {
             return <EventWizard initialThemeId={initialThemeId} initialStartDate={w.start_date} initialEndDate={w.end_date ?? w.start_date} booking={w} />;
         }
