@@ -1677,8 +1677,8 @@ export function EventWizard({
                                     <div className="grid gap-3 sm:grid-cols-2">
                                         {([
                                             { value: "public", title: "Public", text: "Anyone with the link or QR", soon: false },
-                                            // Private is not ready yet (Jamal, 2026-12-15): shown, not choosable.
-                                            { value: "private", title: "Private", text: "Invite only", soon: true },
+                                            // Private (Jamal, 2026-12-17): only the guest list can join by QR.
+                                            { value: "private", title: "Private", text: "Invite only", soon: false },
                                         ] as const).map((o) => {
                                             const active = form.privacy === o.value;
                                             return (
@@ -1708,7 +1708,7 @@ export function EventWizard({
                                     </div>
                                     <p className="mt-1.5 text-[11.5px] text-muted-foreground">
                                         {form.privacy === "private"
-                                            ? "A guest is counted as a participant only after completing check-in at the event."
+                                            ? "Only guests on your guest list can join. Anyone else who scans the QR can send a request to join."
                                             : "A guest is counted as a participant once they complete the RSVP."}
                                     </p>
                                 </Field>
