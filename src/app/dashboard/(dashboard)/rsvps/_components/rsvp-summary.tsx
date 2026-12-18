@@ -1,7 +1,7 @@
 "use client";
 
-import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 import { useState } from "react";
+import { LazyDonutRing } from "@/components/charts/lazy";
 import { Mail, MessageCircle, Smartphone, Users } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatTile, TONE_TEXT } from "@/components/module-kit";
@@ -100,20 +100,13 @@ export function RsvpSummary({ eventId }: { eventId: number }) {
     if (board.isError) return <p className="py-6 text-center text-[12.5px] text-muted-foreground">Could not load the RSVP summary.</p>;
 
     const slices = DONUT.map((x) => ({ ...x, value: s?.[x.key] ?? 0 }));
-    const any = slices.some((x) => x.value);
     const pct = (n: number) => (s?.invited ? `${Math.round((n / s.invited) * 1000) / 10}%` : "0%");
 
     return (
         <div className="flex flex-col gap-3">
             <div className="flex items-center gap-4">
                 <div className="relative size-[130px] shrink-0">
-                    <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                            <Pie data={any ? slices : [{ key: "none", value: 1, color: "#E5E7EB" }]} dataKey="value" innerRadius={48} outerRadius={64} paddingAngle={1} stroke="none">
-                                {(any ? slices : [{ color: "#E5E7EB" }]).map((x, i) => <Cell key={i} fill={x.color} />)}
-                            </Pie>
-                        </PieChart>
-                    </ResponsiveContainer>
+                    <LazyDonutRing slices={slices} innerRadius={48} outerRadius={64} />
                     <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
                         <div><p className="text-[20px] leading-5 font-bold">{s?.responded ?? 0}</p><p className="text-[10.5px] text-muted-foreground">Responded<br />({s?.responded_pct ?? 0}%)</p></div>
                     </div>

@@ -27,31 +27,45 @@ import { useClientEvent } from "@/hooks/use-client-events";
 import { ApiError } from "@/lib/api-client";
 import { SignInPrompt } from '@/components/common/sign-in-prompt';
 import { useDateFormatter } from '@/hooks/use-client-settings';
-import { AgendaPanel } from "./agenda-panel";
-import { FamilyPanel } from "./family-panel";
-import { GalleryBoard } from "./gallery-board";
-import { SettingsPanel } from "./settings-panel";
-import { WishesPanel } from "./wishes-panel";
-import { ContactPanel } from "./contact-chat";
-import { LivePanel } from "./live-panel";
-import { SocialLinksPanel } from "./social-links-panel";
-import { DownloadsPanel } from "./downloads-panel";
-import { NearbyPanel } from "./nearby-panel";
-import { AttendancePanel } from "./attendance-panel";
-import { FileDownloadsPanel } from "./file-downloads-panel";
-import { PushNotificationsPanel } from "./push/push-panel";
-import { PushAudiencePanel } from "./push/push-audience-panel";
-import { EventInfoPanel } from "./event-info-panel";
-import { GuestsView } from "../../../guests/_components/guests-view";
-import { RsvpsView } from "../../../rsvps/_components/rsvps-view";
+import dynamic from "next/dynamic";
 import { RsvpChannels, RsvpNotes, RsvpRecent, RsvpSummary } from "../../../rsvps/_components/rsvp-summary";
-import { ParticipantsView } from "../../../participants/_components/participants-view";
 import { ScrollTabs } from "./scroll-tabs";
-import { EventWizard } from "../../_components/event-wizard";
-import { InvitationFlow } from "./invitation-flow/invitation-flow";
 import { EVENT_STATUS, EVENT_TAB_ICONS, settingsFrom, tabFrom, useVisibleEventTabs, type EventTab } from "./event-tabs";
 import { EventHero } from "./event-hero";
 import { CalendarDays, Clock, Info, Link2, MapPin, Send, UsersRound, type LucideIcon } from "lucide-react";
+
+/**
+ * Tab panels load ON DEMAND (react-best-practices `bundle-dynamic-imports`,
+ * 2026-12-18). Only one tab shows at a time, but importing all ~20 panels at
+ * the top made every visit to an event download all of them (~23k lines, with
+ * recharts and the chat screens) before anything showed. Now a panel's code is
+ * fetched when its tab opens, with a skeleton for that moment. The Dashboard
+ * (overview) cards, hero and tab bar stay in this file's bundle.
+ */
+const panelLoading = () => <Skeleton className="h-[320px] w-full rounded-lg" />;
+const lazyPanel = <P,>(load: () => Promise<React.ComponentType<P>>) =>
+    dynamic(() => load().then((C) => ({ default: C })), { ssr: false, loading: panelLoading });
+
+const AgendaPanel = lazyPanel(() => import("./agenda-panel").then((m) => m.AgendaPanel));
+const FamilyPanel = lazyPanel(() => import("./family-panel").then((m) => m.FamilyPanel));
+const GalleryBoard = lazyPanel(() => import("./gallery-board").then((m) => m.GalleryBoard));
+const SettingsPanel = lazyPanel(() => import("./settings-panel").then((m) => m.SettingsPanel));
+const WishesPanel = lazyPanel(() => import("./wishes-panel").then((m) => m.WishesPanel));
+const ContactPanel = lazyPanel(() => import("./contact-chat").then((m) => m.ContactPanel));
+const LivePanel = lazyPanel(() => import("./live-panel").then((m) => m.LivePanel));
+const SocialLinksPanel = lazyPanel(() => import("./social-links-panel").then((m) => m.SocialLinksPanel));
+const DownloadsPanel = lazyPanel(() => import("./downloads-panel").then((m) => m.DownloadsPanel));
+const NearbyPanel = lazyPanel(() => import("./nearby-panel").then((m) => m.NearbyPanel));
+const AttendancePanel = lazyPanel(() => import("./attendance-panel").then((m) => m.AttendancePanel));
+const FileDownloadsPanel = lazyPanel(() => import("./file-downloads-panel").then((m) => m.FileDownloadsPanel));
+const PushNotificationsPanel = lazyPanel(() => import("./push/push-panel").then((m) => m.PushNotificationsPanel));
+const PushAudiencePanel = lazyPanel(() => import("./push/push-audience-panel").then((m) => m.PushAudiencePanel));
+const EventInfoPanel = lazyPanel(() => import("./event-info-panel").then((m) => m.EventInfoPanel));
+const GuestsView = lazyPanel(() => import("../../../guests/_components/guests-view").then((m) => m.GuestsView));
+const RsvpsView = lazyPanel(() => import("../../../rsvps/_components/rsvps-view").then((m) => m.RsvpsView));
+const ParticipantsView = lazyPanel(() => import("../../../participants/_components/participants-view").then((m) => m.ParticipantsView));
+const EventWizard = lazyPanel(() => import("../../_components/event-wizard").then((m) => m.EventWizard));
+const InvitationFlow = lazyPanel(() => import("./invitation-flow/invitation-flow").then((m) => m.InvitationFlow));
 
 /**
  * Event Details — the View Event screen.

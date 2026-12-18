@@ -22,10 +22,7 @@ import {
     faCommentSms,
 } from "@fortawesome/free-solid-svg-icons";
 import { faWhatsapp as faWhatsappBrand } from "@fortawesome/free-brands-svg-icons";
-import {
-    PieChart, Pie, Cell, ResponsiveContainer,
-    LineChart, Line, XAxis, YAxis, CartesianGrid,
-} from "recharts";
+import { LazyDonutRing, LazyTrendLines } from "@/components/charts/lazy";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -34,9 +31,7 @@ import { Progress } from "@/components/ui/progress";
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import {
-    ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig,
-} from "@/components/ui/chart";
+import type { ChartConfig } from "@/components/ui/chart";
 import { cn } from "@/lib/utils";
 import { EventThumbnail } from "@/components/common/event-thumbnail";
 import {
@@ -356,20 +351,10 @@ export default function AnalyticsPage() {
 
                                 <div className="flex flex-1 flex-wrap items-center justify-center gap-4">
                                     <div className="relative h-[130px] w-[130px] shrink-0">
-                                        <ResponsiveContainer width="100%" height="100%">
-                                            <PieChart>
-                                                <Pie
-                                                    data={rsvpSlices}
-                                                    dataKey="count"
-                                                    nameKey="name"
-                                                    innerRadius={44}
-                                                    outerRadius={64}
-                                                    strokeWidth={0}
-                                                >
-                                                    {rsvpSlices.map((s) => <Cell key={s.key} fill={s.fill} />)}
-                                                </Pie>
-                                            </PieChart>
-                                        </ResponsiveContainer>
+                                        <LazyDonutRing
+                                            slices={rsvpSlices.map((s) => ({ key: s.key, value: s.count, color: s.fill }))}
+                                            innerRadius={44} outerRadius={64} paddingAngle={0}
+                                        />
                                         {/* Centre label as DOM, not SVG <text> — it
                                             inherits the app font and stays readable. */}
                                         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
@@ -422,34 +407,21 @@ export default function AnalyticsPage() {
                                     ))}
                                 </div>
 
-                                <ChartContainer config={trendConfig} className="h-[172px] w-full flex-1">
-                                    <LineChart data={data.rsvp_trend} margin={{ left: -24, right: 6, top: 4, bottom: 0 }}>
-                                        <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                                        <XAxis
-                                            dataKey="label"
-                                            tickLine={false}
-                                            axisLine={false}
-                                            tickMargin={8}
-                                            fontSize={10}
-                                            // A 31-day axis cannot show 31 labels at this
-                                            // width; every 7th keeps them upright and
-                                            // legible instead of overlapping or rotated.
-                                            interval={Math.max(0, Math.floor(data.rsvp_trend.length / 5) - 1)}
-                                        />
-                                        <YAxis tickLine={false} axisLine={false} fontSize={10} allowDecimals={false} />
-                                        <ChartTooltip content={<ChartTooltipContent />} />
-                                        {(Object.keys(RSVP_META) as RsvpStatus[]).map((key) => (
-                                            <Line
-                                                key={key}
-                                                type="monotone"
-                                                dataKey={key}
-                                                stroke={metaOf(RSVP_META, key).color}
-                                                strokeWidth={2}
-                                                dot={false}
-                                            />
-                                        ))}
-                                    </LineChart>
-                                </ChartContainer>
+                                <div className="h-[172px] w-full flex-1">
+                                    <LazyTrendLines
+                                        ui="shadcn"
+                                        config={trendConfig}
+                                        className="h-full w-full"
+                                        data={data.rsvp_trend}
+                                        xKey="label"
+                                        margin={{ left: -24, right: 6, top: 4, bottom: 0 }}
+                                        // A 31-day axis cannot show 31 labels at this
+                                        // width; every 7th keeps them upright and
+                                        // legible instead of overlapping or rotated.
+                                        xInterval={Math.max(0, Math.floor(data.rsvp_trend.length / 5) - 1)}
+                                        series={(Object.keys(RSVP_META) as RsvpStatus[]).map((key) => ({ key, color: metaOf(RSVP_META, key).color }))}
+                                    />
+                                </div>
 
                                 <Link
                                     href="/dashboard/rsvps"
@@ -468,20 +440,10 @@ export default function AnalyticsPage() {
 
                                 <div className="flex flex-1 flex-wrap items-center justify-center gap-4">
                                     <div className="relative h-[130px] w-[130px] shrink-0">
-                                        <ResponsiveContainer width="100%" height="100%">
-                                            <PieChart>
-                                                <Pie
-                                                    data={channelSlices}
-                                                    dataKey="sent"
-                                                    nameKey="name"
-                                                    innerRadius={44}
-                                                    outerRadius={64}
-                                                    strokeWidth={0}
-                                                >
-                                                    {channelSlices.map((s) => <Cell key={s.key} fill={s.fill} />)}
-                                                </Pie>
-                                            </PieChart>
-                                        </ResponsiveContainer>
+                                        <LazyDonutRing
+                                            slices={channelSlices.map((s) => ({ key: s.key, value: s.sent, color: s.fill }))}
+                                            innerRadius={44} outerRadius={64} paddingAngle={0}
+                                        />
                                         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                                             <span className="text-[19px] font-bold leading-none tabular-nums text-foreground">
                                                 {totals.messages_sent.toLocaleString()}

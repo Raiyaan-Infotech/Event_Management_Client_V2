@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip } from "recharts";
+import { LazyDonutRing, LazyMonthBars } from "@/components/charts/lazy";
 import {
     AlertTriangle, BarChart3, CalendarCheck, CalendarDays, CheckCircle2, Clock, Download, Eye,
     Hourglass, Mail, MessageCircle, MoreVertical, Pencil, PlayCircle, QrCode, Search, Share2, Trash2, Users,
@@ -165,15 +165,7 @@ export default function DashboardPage() {
                     </div>
                     <div className="h-[130px]">
                         {stats.isLoading ? <Skeleton className="h-full w-full" /> : (
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={monthData} margin={{ top: 8, right: 4, left: -24, bottom: 0 }}>
-                                    <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-border" />
-                                    <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={11} />
-                                    <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={11} />
-                                    <Tooltip cursor={{ fill: "rgba(168,85,247,0.08)" }} formatter={(v: number) => [v, chartMode === "events" ? "Events" : "Guests"]} />
-                                    <Bar dataKey="value" fill="#C084FC" radius={[3, 3, 0, 0]} maxBarSize={28} />
-                                </BarChart>
-                            </ResponsiveContainer>
+                            <LazyMonthBars data={monthData} label={chartMode === "events" ? "Events" : "Guests"} />
                         )}
                     </div>
                 </Card>
@@ -334,17 +326,10 @@ function ChartCard({ title, children }: { title: string; children: React.ReactNo
 }
 
 function Donut({ slices, centre, sub, loading }: { slices: { key: string; value: number; color: string }[]; centre: string; sub: string; loading: boolean }) {
-    const any = slices.some((x) => x.value > 0);
     return (
         <div className="relative h-[120px] w-[120px] shrink-0">
             {loading ? <Skeleton className="h-full w-full rounded-full" /> : (
-                <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                        <Pie data={any ? slices : [{ key: "none", value: 1, color: "#E5E7EB" }]} dataKey="value" innerRadius={42} outerRadius={58} paddingAngle={any ? 1 : 0} stroke="none" startAngle={90} endAngle={-270}>
-                            {(any ? slices : [{ color: "#E5E7EB" }]).map((x, i) => <Cell key={i} fill={x.color} />)}
-                        </Pie>
-                    </PieChart>
-                </ResponsiveContainer>
+                <LazyDonutRing slices={slices} innerRadius={42} outerRadius={58} startAngle={90} endAngle={-270} />
             )}
             <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
                 <div><p className="text-[17px] font-bold leading-none text-foreground">{centre}</p><p className="mt-0.5 text-[11px] text-muted-foreground">{sub}</p></div>

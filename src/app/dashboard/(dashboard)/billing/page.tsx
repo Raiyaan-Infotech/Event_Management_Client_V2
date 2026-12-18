@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
     CheckCircle2, Headphones, Loader2, Info, Clock, FileText, Receipt, Search, Download, X, ChevronLeft, ChevronRight, MoreVertical, Eye, } from 'lucide-react';
-import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
+import { LazyDonutRing } from '@/components/charts/lazy';
 import { toast } from 'sonner';
 
 import { Card, CardContent } from '@/components/ui/card';
@@ -709,20 +709,10 @@ function InvoiceSummaryCard({ stats, onViewHistory }: {
                 ) : (
                     <>
                         <div className="relative mx-auto h-[150px] w-[150px]">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <PieChart>
-                                    <Pie
-                                        data={slices}
-                                        dataKey="value"
-                                        nameKey="name"
-                                        innerRadius={46}
-                                        outerRadius={70}
-                                        strokeWidth={0}
-                                    >
-                                        {slices.map((sl) => <Cell key={sl.key} fill={sl.fill} />)}
-                                    </Pie>
-                                </PieChart>
-                            </ResponsiveContainer>
+                            <LazyDonutRing
+                                slices={slices.map((sl) => ({ key: sl.key, value: sl.value, color: sl.fill }))}
+                                innerRadius={46} outerRadius={70} paddingAngle={0}
+                            />
                             {/* Centre label as DOM, not SVG <text> — it inherits
                                 the app font and stays readable in both themes. */}
                             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { LazyDonutRing, LazyTrendLines } from "@/components/charts/lazy";
 import {
     ArrowDown, ArrowLeft, ArrowUp, BarChart3, CalendarDays, CheckCircle2, Clock, Download, ExternalLink, FileText,
     Hourglass, Info, ListChecks, Mail, MailCheck, MailOpen, MapPin, MessageCircle, MessageSquare, MoreVertical,
@@ -312,17 +312,11 @@ export function EventAnalyticsView({ eventId }: { eventId: number }) {
                     }>
                     <div className="h-[150px]">
                         {loading ? <Skeleton className="h-full w-full" /> : !trend.length ? <Empty text="No guests yet." /> : (
-                            <ResponsiveContainer width="100%" height="100%">
-                                <LineChart data={trend} margin={{ top: 8, right: 10, left: -22, bottom: 0 }}>
-                                    <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-border" />
-                                    <XAxis dataKey="name" tickLine={false} axisLine={false} fontSize={10} interval="preserveStartEnd" />
-                                    <YAxis allowDecimals={false} tickLine={false} axisLine={false} fontSize={10} />
-                                    <Tooltip contentStyle={{ fontSize: 12 }} />
-                                    <Line type="monotone" dataKey="Confirmed" stroke={GREEN} strokeWidth={2} dot={{ r: 2.5 }} />
-                                    <Line type="monotone" dataKey="Pending" stroke={AMBER} strokeWidth={2} dot={{ r: 2.5 }} />
-                                    <Line type="monotone" dataKey="Declined" stroke={ROSE} strokeWidth={2} dot={{ r: 2.5 }} />
-                                </LineChart>
-                            </ResponsiveContainer>
+                            <LazyTrendLines
+                                data={trend} xKey="name" xInterval="preserveStartEnd" dot={2.5}
+                                margin={{ top: 8, right: 10, left: -22, bottom: 0 }}
+                                series={[{ key: "Confirmed", color: GREEN }, { key: "Pending", color: AMBER }, { key: "Declined", color: ROSE }]}
+                            />
                         )}
                     </div>
                     <div className="mt-1.5 flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
@@ -472,17 +466,10 @@ function Empty({ text }: { text: string }) {
 }
 
 function Donut({ slices, centre, sub, loading }: { slices: { key: string; value: number; color: string }[]; centre: string; sub: string; loading: boolean }) {
-    const any = slices.some((x) => x.value > 0);
     return (
         <div className="relative h-[120px] w-[120px] shrink-0">
             {loading ? <Skeleton className="h-full w-full rounded-full" /> : (
-                <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                        <Pie data={any ? slices : [{ key: "none", value: 1, color: "#E5E7EB" }]} dataKey="value" innerRadius={42} outerRadius={58} paddingAngle={any ? 1 : 0} stroke="none" startAngle={90} endAngle={-270}>
-                            {(any ? slices : [{ color: "#E5E7EB" }]).map((x, i) => <Cell key={i} fill={x.color} />)}
-                        </Pie>
-                    </PieChart>
-                </ResponsiveContainer>
+                <LazyDonutRing slices={slices} innerRadius={42} outerRadius={58} startAngle={90} endAngle={-270} />
             )}
             <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
                 <div><p className="text-[17px] font-bold leading-none text-foreground">{centre}</p><p className="mt-0.5 text-[11px] text-muted-foreground">{sub}</p></div>

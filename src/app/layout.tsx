@@ -9,6 +9,7 @@ import { ThemeProvider } from "@/components/theme-provider";
 import { QueryProvider } from "@/lib/query-provider";
 import { ThemeTokens } from "@/components/theme-tokens";
 import { GlobalLoader } from "@/components/global-loader";
+import { fetchThemeCss } from "@/lib/theme-css";
 
 /**
  * The font is NOT loaded through next/font here.
@@ -23,13 +24,19 @@ export const metadata: Metadata = {
   description: "Manage your events, guests and RSVPs.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Brand colours + font in the HTML itself, so the first paint is already
+  // on-brand (no built-in blue flash). Validated CSS only — see lib/theme-css.ts.
+  const themeCss = await fetchThemeCss();
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        {themeCss ? <style id="backend-theme-tokens" dangerouslySetInnerHTML={{ __html: themeCss }} /> : null}
+      </head>
       <body>
         <ThemeProvider
           attribute="class"
@@ -38,7 +45,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <QueryProvider>
-            {/* Pulls colours + font from the backend onto :root. */}
+            {/* Keeps colours + font current if the theme changed after the server's copy. */}
             <ThemeTokens />
             {/* Global loading rule — see components/global-loader.tsx */}
             <GlobalLoader />
