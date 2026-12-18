@@ -691,8 +691,8 @@ function InvoiceSummaryCard({ stats, onViewHistory }: {
     const due = stats?.outstanding_amount ?? 0;
 
     const slices = [
-        { key: 'paid', name: 'Paid', value: paid, fill: 'var(--color-emerald-500, #10b981)' },
-        { key: 'due', name: 'Outstanding', value: due, fill: 'var(--color-amber-500, #f59e0b)' },
+        { key: 'paid', name: 'Paid', value: paid, fill: 'var(--viz-green)' },
+        { key: 'due', name: 'Outstanding', value: due, fill: 'var(--viz-yellow)' },
     ].filter((s) => s.value > 0);
 
     const share = (v: number) => (total > 0 ? Math.round((v / total) * 100) : 0);
@@ -711,7 +711,7 @@ function InvoiceSummaryCard({ stats, onViewHistory }: {
                         <div className="relative mx-auto h-[150px] w-[150px]">
                             <LazyDonutRing
                                 slices={slices.map((sl) => ({ key: sl.key, value: sl.value, color: sl.fill }))}
-                                innerRadius={46} outerRadius={70} paddingAngle={0}
+                                innerRadius={46} outerRadius={70}
                             />
                             {/* Centre label as DOM, not SVG <text> — it inherits
                                 the app font and stays readable in both themes. */}

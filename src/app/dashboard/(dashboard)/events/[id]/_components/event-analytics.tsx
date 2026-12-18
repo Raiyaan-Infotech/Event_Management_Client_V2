@@ -17,6 +17,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { EventThumbnail } from "@/components/common/event-thumbnail";
 import { eventCustomImage } from "@/lib/event-templates";
 import { cn } from "@/lib/utils";
+import { EMPTY_COLOR, EVENT_STATUS_COLOR, RSVP_COLOR, fmtCount, tint } from "@/components/charts/palette";
 import { useClientEvent, type DerivedStatus } from "@/hooks/use-client-events";
 import { useRsvpBoard } from "@/hooks/use-rsvp-board";
 import { useCampaigns } from "@/hooks/use-messages";
@@ -38,17 +39,20 @@ import { useDownloadLogs } from "@/hooks/use-event-download-logs";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const DAY_MS = 86_400_000;
-const GREEN = "#16A34A", AMBER = "#EAB308", ROSE = "#F43F5E", PURPLE = "#A855F7";
+// Same colours as the Dashboard and Reports (charts/palette.ts): one colour per
+// RSVP answer and per event status everywhere in the portal, readable in dark mode.
+const CONFIRMED = RSVP_COLOR.attending, PENDING = RSVP_COLOR.pending, DECLINED = RSVP_COLOR.declined;
+const OPENED = "var(--viz-violet)", PRIMARY = "var(--primary)";
 
-const STATUS: Record<DerivedStatus, { label: string; cls: string; Icon: LucideIcon }> = {
-    live: { label: "Current", cls: "bg-emerald-50 text-emerald-700 border-emerald-200", Icon: PlayCircle },
-    upcoming: { label: "Upcoming", cls: "bg-sky-50 text-sky-700 border-sky-200", Icon: Clock },
-    past: { label: "Completed", cls: "bg-muted text-muted-foreground border-border", Icon: CheckCircle2 },
-    draft: { label: "Draft", cls: "bg-amber-50 text-amber-700 border-amber-200", Icon: Pencil },
-    cancelled: { label: "Cancelled", cls: "bg-red-50 text-red-600 border-red-200", Icon: XCircle },
+const STATUS: Record<DerivedStatus, { label: string; color: string; Icon: LucideIcon }> = {
+    live: { label: "Current", color: EVENT_STATUS_COLOR.live, Icon: PlayCircle },
+    upcoming: { label: "Upcoming", color: EVENT_STATUS_COLOR.upcoming, Icon: Clock },
+    past: { label: "Completed", color: EVENT_STATUS_COLOR.past, Icon: CheckCircle2 },
+    draft: { label: "Draft", color: EVENT_STATUS_COLOR.draft, Icon: Pencil },
+    cancelled: { label: "Cancelled", color: EVENT_STATUS_COLOR.cancelled, Icon: XCircle },
 };
 
-const fmt = (n: number | null | undefined) => (n === null || n === undefined ? "—" : n.toLocaleString());
+const fmt = (n: number | null | undefined) => (n === null || n === undefined ? "—" : fmtCount(n));
 const pct = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0);
 const withPct = (n: number | null, total: number) => (n === null ? "—" : `${fmt(n)} (${pct(n, total)}%)`);
 
@@ -151,23 +155,23 @@ export function EventAnalyticsView({ eventId }: { eventId: number }) {
     }, [files.data]);
 
     const rsvpSlices = [
-        { key: "Confirmed", value: confirmed, color: GREEN },
-        { key: "Pending", value: pending, color: AMBER },
-        { key: "Declined", value: declined, color: ROSE },
+        { key: "Confirmed", value: confirmed, color: CONFIRMED },
+        { key: "Pending", value: pending, color: PENDING },
+        { key: "Declined", value: declined, color: DECLINED },
     ];
 
     const insights = useMemo(() => {
-        const out: { Icon: LucideIcon; cls: string; title: string; text: string }[] = [];
+        const out: { Icon: LucideIcon; color: string; title: string; text: string }[] = [];
         if (total > 0) {
             out.push({
-                Icon: TrendingUp, cls: "bg-emerald-50 text-emerald-600", title: rate >= 50 ? "High Response Rate" : "Response Rate",
+                Icon: TrendingUp, color: CONFIRMED, title: rate >= 50 ? "High Response Rate" : "Response Rate",
                 text: `${rate}% of guests have responded${delta ? `, ${delta > 0 ? "up" : "down"} by ${Math.abs(delta)} percentage points` : ""}.`,
             });
-            if (opened) out.push({ Icon: Users, cls: "bg-violet-50 text-violet-600", title: "Guest Engagement", text: `${pct(opened, total)}% of guests opened the event in the app.` });
+            if (opened) out.push({ Icon: Users, color: OPENED, title: "Guest Engagement", text: `${pct(opened, total)}% of guests opened the event in the app.` });
         }
-        if (msg && msg.delivered > 0) out.push({ Icon: MessageCircle, cls: "bg-sky-50 text-sky-600", title: "Message Reach", text: `${pct(msg.opened, msg.delivered)}% of delivered messages were opened.` });
-        if (pending > 0) out.push({ Icon: Hourglass, cls: "bg-amber-50 text-amber-600", title: "Follow Up Pending", text: `${fmt(pending)} guests (${pct(pending, total)}%) haven't responded yet. Consider a reminder.` });
-        if (dl && dl.total > 0 && dl.top[0]) out.push({ Icon: Download, cls: "bg-rose-50 text-rose-600", title: "Download Interest", text: `${fmt(dl.total)} downloads, mainly ${dl.top[0].title} (${fmt(dl.top[0].download_count ?? 0)}).` });
+        if (msg && msg.delivered > 0) out.push({ Icon: MessageCircle, color: PRIMARY, title: "Message Reach", text: `${pct(msg.opened, msg.delivered)}% of delivered messages were opened.` });
+        if (pending > 0) out.push({ Icon: Hourglass, color: PENDING, title: "Follow Up Pending", text: `${fmt(pending)} guests (${pct(pending, total)}%) haven't responded yet. Consider a reminder.` });
+        if (dl && dl.total > 0 && dl.top[0]) out.push({ Icon: Download, color: PRIMARY, title: "Download Interest", text: `${fmt(dl.total)} downloads, mainly ${dl.top[0].title} (${fmt(dl.top[0].download_count ?? 0)}).` });
         return out;
     }, [total, rate, delta, opened, msg, pending, dl]);
 
@@ -187,12 +191,12 @@ export function EventAnalyticsView({ eventId }: { eventId: number }) {
     const loading = board.isLoading;
 
     const tiles = [
-        { label: "Total Guests", value: fmt(total), Icon: Users, cls: "bg-indigo-50 text-indigo-600" },
-        { label: "Confirmed", value: fmt(confirmed), extra: `(${pct(confirmed, total)}%)`, Icon: CheckCircle2, cls: "bg-emerald-50 text-emerald-600" },
-        { label: "Pending", value: fmt(pending), extra: `(${pct(pending, total)}%)`, Icon: Hourglass, cls: "bg-amber-50 text-amber-600" },
-        { label: "Declined", value: fmt(declined), extra: `(${pct(declined, total)}%)`, Icon: XCircle, cls: "bg-rose-50 text-rose-600" },
-        { label: "Messages Sent", value: fmt(msg?.total), Icon: MessageCircle, cls: "bg-violet-50 text-violet-600", busy: campaigns.isLoading },
-        { label: "Downloads", value: fmt(dl?.total), Icon: Download, cls: "bg-sky-50 text-sky-600", busy: files.isLoading },
+        { label: "Total Guests", value: fmt(total), Icon: Users, color: PRIMARY },
+        { label: "Confirmed", value: fmt(confirmed), extra: `(${pct(confirmed, total)}%)`, Icon: CheckCircle2, color: CONFIRMED },
+        { label: "Pending", value: fmt(pending), extra: `(${pct(pending, total)}%)`, Icon: Hourglass, color: PENDING },
+        { label: "Declined", value: fmt(declined), extra: `(${pct(declined, total)}%)`, Icon: XCircle, color: DECLINED },
+        { label: "Messages Sent", value: fmt(msg?.total), Icon: MessageCircle, color: PRIMARY, busy: campaigns.isLoading },
+        { label: "Downloads", value: fmt(dl?.total), Icon: Download, color: PRIMARY, busy: files.isLoading },
     ];
 
     const TABS: { label: string; Icon: LucideIcon; tab?: string }[] = [
@@ -234,7 +238,7 @@ export function EventAnalyticsView({ eventId }: { eventId: number }) {
                         <>
                             <div className="flex flex-wrap items-center gap-2">
                                 <h2 className="break-words text-[18px] font-bold leading-tight text-foreground">{e.name}</h2>
-                                <span className={cn("inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium", st.cls)}><st.Icon className="h-3.5 w-3.5" />{st.label}</span>
+                                <span className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium text-foreground" style={{ background: tint(st.color), borderColor: tint(st.color, 40) }}><st.Icon className="h-3.5 w-3.5" style={{ color: st.color }} />{st.label}</span>
                             </div>
                             <div className="flex flex-wrap gap-x-5 gap-y-1 text-[12.5px] text-foreground">
                                 <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />{prettyDate(e.start_date)}</span>
@@ -286,11 +290,11 @@ export function EventAnalyticsView({ eventId }: { eventId: number }) {
                 <h2 className="text-[14px] font-semibold text-foreground">Event Overview</h2>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
                     {tiles.map((t) => (
-                        <div key={t.label} className={cn("flex items-center gap-2.5 rounded-lg px-3 py-2.5", t.cls.split(" ")[0])}>
-                            <t.Icon className={cn("h-6 w-6 shrink-0", t.cls.split(" ")[1])} strokeWidth={1.8} />
+                        <div key={t.label} className="flex items-center gap-2.5 rounded-lg px-3 py-2.5" style={{ background: tint(t.color, 10) }}>
+                            <t.Icon className="h-6 w-6 shrink-0" style={{ color: t.color }} strokeWidth={1.8} />
                             <div className="min-w-0">
                                 {loading || t.busy ? <Skeleton className="h-5 w-12" /> : (
-                                    <p className="text-[18px] font-bold leading-none tabular-nums text-foreground">
+                                    <p className="text-[18px] font-bold leading-none text-foreground">
                                         {t.value}{t.extra && <span className="ml-1 text-[12px] font-semibold text-muted-foreground">{t.extra}</span>}
                                     </p>
                                 )}
@@ -314,8 +318,8 @@ export function EventAnalyticsView({ eventId }: { eventId: number }) {
                         {loading ? <Skeleton className="h-full w-full" /> : !trend.length ? <Empty text="No guests yet." /> : (
                             <LazyTrendLines
                                 data={trend} xKey="name" xInterval="preserveStartEnd" dot={2.5}
-                                margin={{ top: 8, right: 10, left: -22, bottom: 0 }}
-                                series={[{ key: "Confirmed", color: GREEN }, { key: "Pending", color: AMBER }, { key: "Declined", color: ROSE }]}
+                                ariaLabel={`Guests by answer over time, ${bucket === "week" ? "week by week" : "day by day"}.`}
+                                series={[{ key: "Confirmed", color: CONFIRMED, label: "Confirmed" }, { key: "Pending", color: PENDING, label: "Pending" }, { key: "Declined", color: DECLINED, label: "Declined" }]}
                             />
                         )}
                     </div>
@@ -326,13 +330,14 @@ export function EventAnalyticsView({ eventId }: { eventId: number }) {
 
                 <Panel title="Guest Engagement" hint="What guests did with this event. A dash means it is not recorded.">
                     <div className="flex items-center gap-4">
-                        <Donut slices={[{ key: "Opened", value: opened ?? 0, color: PURPLE }, { key: "Rest", value: Math.max(0, total - (opened ?? 0)), color: "#EDE9FE" }]}
-                            centre={fmt(total)} sub="Guests" loading={loading} />
+                        {/* The ring shows "opened out of all guests", so its centre says that share. */}
+                        <Donut slices={[{ key: "Opened", value: opened ?? 0, color: OPENED }, { key: "Not opened", value: Math.max(0, total - (opened ?? 0)), color: EMPTY_COLOR }]}
+                            centre={opened === null || !total ? "—" : `${pct(opened, total)}%`} sub="Opened" loading={loading} />
                         <ul className="flex flex-1 flex-col gap-2.5 text-[12px]">
-                            <Row Icon={MailOpen} cls="text-violet-600" label="Opened Event" value={withPct(opened, total)} />
-                            <Row Icon={MousePointerClick} cls="text-violet-600" label="Viewed Details" value="—" title="Not recorded yet" />
-                            <Row Icon={CheckCircle2} cls="text-rose-500" label="Responded (RSVP)" value={withPct(stats ? responded : null, total)} />
-                            <Row Icon={Download} cls="text-sky-600" label="Clicked Downloads" value={withPct(downloaders, total)} />
+                            <Row Icon={MailOpen} color={OPENED} label="Opened Event" value={withPct(opened, total)} />
+                            <Row Icon={MousePointerClick} label="Viewed Details" value="—" title="Not recorded yet" />
+                            <Row Icon={CheckCircle2} color={CONFIRMED} label="Responded (RSVP)" value={withPct(stats ? responded : null, total)} />
+                            <Row Icon={Download} label="Clicked Downloads" value={withPct(downloaders, total)} />
                         </ul>
                     </div>
                 </Panel>
@@ -347,14 +352,16 @@ export function EventAnalyticsView({ eventId }: { eventId: number }) {
                                 </div>
                                 {delta !== null && (
                                     <div className="text-right">
-                                        <span className={cn("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-semibold tabular-nums", delta >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-600")}>
-                                            {delta >= 0 ? <ArrowUp className="h-3.5 w-3.5" /> : <ArrowDown className="h-3.5 w-3.5" />}{delta >= 0 ? "+" : "−"}{Math.abs(delta)} pp
+                                        <span className={cn("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-semibold tabular-nums",
+                                            delta > 0 ? "bg-success/15 text-success" : delta < 0 ? "bg-destructive/15 text-destructive" : "bg-muted text-foreground")}>
+                                            {delta > 0 ? <ArrowUp className="h-3.5 w-3.5" /> : delta < 0 ? <ArrowDown className="h-3.5 w-3.5" /> : null}
+                                            {delta === 0 ? "No change" : `${delta > 0 ? "+" : "−"}${Math.abs(delta)} pts`}
                                         </span>
                                         <p className="mt-1 text-[11px] text-muted-foreground">vs. last 7 days</p>
                                     </div>
                                 )}
                             </div>
-                            <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${rate}%` }} /></div>
+                            <div className="mt-4 h-2.5 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full" style={{ width: `${rate}%`, background: CONFIRMED }} /></div>
                         </>
                     )}
                 </Panel>
@@ -363,17 +370,17 @@ export function EventAnalyticsView({ eventId }: { eventId: number }) {
             {/* Message Activity · Downloads · RSVP Breakdown */}
             <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-[1.1fr_1.1fr_1fr]">
                 <Panel title="Message Activity" hint="Messages sent for this event.">
-                    <Split Icon={Mail} cls="bg-rose-50 text-rose-500" value={fmt(msg?.total)} label="Total Messages" loading={campaigns.isLoading}>
-                        <Row Icon={MailCheck} cls="text-emerald-600" label="Delivered" value={msg ? withPct(msg.delivered, msg.total) : "—"} />
-                        <Row Icon={MailOpen} cls="text-muted-foreground" label="Opened" value={msg ? withPct(msg.opened, msg.total) : "—"} />
-                        <Row Icon={MousePointerClick} cls="text-muted-foreground" label="Clicked" value="—" title="Not recorded per event yet" />
+                    <Split Icon={Mail} color={PRIMARY} value={fmt(msg?.total)} label="Total Messages" loading={campaigns.isLoading}>
+                        <Row Icon={MailCheck} color={CONFIRMED} label="Delivered" value={msg ? withPct(msg.delivered, msg.total) : "—"} />
+                        <Row Icon={MailOpen} label="Opened" value={msg ? withPct(msg.opened, msg.total) : "—"} />
+                        <Row Icon={MousePointerClick} label="Clicked" value="—" title="Not recorded per event yet" />
                     </Split>
                 </Panel>
 
                 <Panel title="Downloads" hint="Files downloaded from this event's Downloads menu.">
-                    <Split Icon={Download} cls="bg-sky-50 text-sky-600" value={fmt(dl?.total)} label="Total Downloads" loading={files.isLoading}>
+                    <Split Icon={Download} color={PRIMARY} value={fmt(dl?.total)} label="Total Downloads" loading={files.isLoading}>
                         {dl?.top.length ? dl.top.map((f) => (
-                            <Row key={f.id} Icon={FileText} cls="text-muted-foreground" label={`${f.title}${f.file_type ? ` (${f.file_type.toUpperCase()})` : ""}`} value={fmt(f.download_count ?? 0)} />
+                            <Row key={f.id} Icon={FileText} label={`${f.title}${f.file_type ? ` (${f.file_type.toUpperCase()})` : ""}`} value={fmt(f.download_count ?? 0)} />
                         )) : <li className="text-[12px] text-muted-foreground">No files added yet.</li>}
                     </Split>
                 </Panel>
@@ -399,8 +406,8 @@ export function EventAnalyticsView({ eventId }: { eventId: number }) {
                     <h2 className="flex items-center gap-2 text-[14px] font-semibold text-foreground"><Sparkles className="h-4 w-4 text-primary" />Useful Insights</h2>
                     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
                         {insights.map((i) => (
-                            <div key={i.title} className={cn("flex items-start gap-2.5 rounded-lg px-3 py-2.5", i.cls.split(" ")[0])}>
-                                <i.Icon className={cn("mt-0.5 h-5 w-5 shrink-0", i.cls.split(" ")[1])} strokeWidth={1.8} />
+                            <div key={i.title} className="flex items-start gap-2.5 rounded-lg px-3 py-2.5" style={{ background: tint(i.color, 10) }}>
+                                <i.Icon className="mt-0.5 h-5 w-5 shrink-0" style={{ color: i.color }} strokeWidth={1.8} />
                                 <div className="min-w-0">
                                     <p className="text-[12.5px] font-semibold text-foreground">{i.title}</p>
                                     <p className="mt-0.5 break-words text-[11.5px] leading-snug text-muted-foreground">{i.text}</p>
@@ -436,23 +443,24 @@ function Panel({ title, hint, action, className, children }: { title: string; hi
     );
 }
 
-function Row({ Icon, cls, label, value, title }: { Icon: LucideIcon; cls: string; label: string; value: string; title?: string }) {
+/** `color` left out = a grey icon. */
+function Row({ Icon, color, label, value, title }: { Icon: LucideIcon; color?: string; label: string; value: string; title?: string }) {
     return (
         <li className="flex items-center justify-between gap-3" title={title}>
-            <span className="inline-flex min-w-0 items-center gap-2"><Icon className={cn("h-3.5 w-3.5 shrink-0", cls)} /><span className="truncate">{label}</span></span>
+            <span className="inline-flex min-w-0 items-center gap-2"><Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" style={color ? { color } : undefined} /><span className="truncate">{label}</span></span>
             <span className="shrink-0 tabular-nums text-foreground">{value}</span>
         </li>
     );
 }
 
 /** Big number on the left, a short list on the right (Message Activity, Downloads). */
-function Split({ Icon, cls, value, label, loading, children }: { Icon: LucideIcon; cls: string; value: string; label: string; loading: boolean; children: React.ReactNode }) {
+function Split({ Icon, color, value, label, loading, children }: { Icon: LucideIcon; color: string; value: string; label: string; loading: boolean; children: React.ReactNode }) {
     return (
         <div className="flex items-center gap-4">
             <div className="flex shrink-0 items-center gap-3 border-r pr-4">
-                <span className={cn("grid h-11 w-11 place-items-center rounded-lg", cls)}><Icon className="h-5 w-5" /></span>
+                <span className="grid h-11 w-11 place-items-center rounded-lg" style={{ background: tint(color, 12) }}><Icon className="h-5 w-5" style={{ color }} /></span>
                 <div>
-                    {loading ? <Skeleton className="h-6 w-10" /> : <p className="text-[22px] font-bold leading-none tabular-nums text-foreground">{value}</p>}
+                    {loading ? <Skeleton className="h-6 w-10" /> : <p className="text-[22px] font-bold leading-none text-foreground">{value}</p>}
                     <p className="mt-1 text-[11.5px] text-muted-foreground">{label}</p>
                 </div>
             </div>

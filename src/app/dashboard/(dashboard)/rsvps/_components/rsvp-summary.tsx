@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { LazyDonutRing } from "@/components/charts/lazy";
+import { RSVP_COLOR } from "@/components/charts/palette";
 import { Mail, MessageCircle, Smartphone, Users } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatTile, TONE_TEXT } from "@/components/module-kit";
@@ -86,10 +87,10 @@ export function RsvpNotes() {
 /** RSVP Summary — donut (Confirmed / Pending / Declined / Maybe, % of invited) + Total Invited / Responded. */
 
 const DONUT: { key: "confirmed" | "pending" | "declined" | "maybe"; label: string; color: string }[] = [
-    { key: "confirmed", label: "Confirmed", color: "#22C55E" },
-    { key: "pending", label: "Pending", color: "#F59E0B" },
-    { key: "declined", label: "Declined", color: "#EF4444" },
-    { key: "maybe", label: "Maybe / Not Attending", color: "#A855F7" },
+    { key: "confirmed", label: "Confirmed", color: RSVP_COLOR.attending },
+    { key: "pending", label: "Pending", color: RSVP_COLOR.pending },
+    { key: "declined", label: "Declined", color: RSVP_COLOR.declined },
+    { key: "maybe", label: "Maybe / Not Attending", color: RSVP_COLOR.maybe },
 ];
 
 export function RsvpSummary({ eventId }: { eventId: number }) {

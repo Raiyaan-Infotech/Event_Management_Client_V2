@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, ViewTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -194,6 +194,12 @@ export function EventDetail({ eventId, workspace = false }: { eventId: number; w
             {!workspace && <EventHero event={event} status={status} code={code} onShare={shareEvent} onQr={() => setQrOpen(true)} />}
             {!workspace && <ScrollTabs value={tab} onChange={(v) => openTab(v as TabValue)} tabs={visibleTabs.map((t) => ({ ...t, icon: TAB_ICONS[t.value] }))} />}
 
+            {/* One section shows at a time. Keyed on the tab, so choosing another
+                section fades the old one out and the new one up (globals.css,
+                .vt-fade-*). Tab changes are router navigations, which React runs
+                as transitions; anything else that re-renders here does not animate. */}
+            <ViewTransition key={tab} enter="vt-fade-in" exit="vt-fade-out" default="none">
+            <div className="flex flex-col gap-3">
             {/* ── Dashboard (was Overview) — the mockup's six cards (2026-11-04) ── */}
             {tab === "overview" && (
                 <div className="flex flex-col gap-4">
@@ -359,6 +365,9 @@ export function EventDetail({ eventId, workspace = false }: { eventId: number; w
                     </p>
                 </Panel>
             )}
+
+            </div>
+            </ViewTransition>
 
             {/* ── QR dialog ───────────────────────────────────────────────── */}
             <Dialog open={qrOpen} onOpenChange={setQrOpen}>

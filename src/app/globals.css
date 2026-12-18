@@ -98,6 +98,20 @@
   --chart-4: #0891b2;
   --chart-5: #8b5cf6;
 
+  /* Data-viz colours (2026-12-18, dataviz review). One meaning per colour, checked with the
+     dataviz skill's validator in light AND dark for colour-blind separation. Charts read them
+     through src/components/charts/palette.ts — never hard-code a chart hex. */
+  --viz-blue: #257de0;
+  --viz-aqua: #00b894;
+  --viz-yellow: #f2a600;
+  --viz-red: #ec4647;
+  --viz-green: #008a17;
+  --viz-violet: #6a4ce2;
+  --viz-magenta: #ee7fac;
+  --viz-orange: #f47230;
+  --viz-neutral: #868b94;   /* "no response" / "completed": grey, but darker than an empty ring */
+  --viz-ink-2: #666666;     /* axis ticks */
+
   /* Builder radii: card 6px, button 6px, input 4px. --radius drives the
      shadcn scale, so lg=6px keeps buttons and cards on the builder's corner. */
   --radius: 6px;
@@ -146,6 +160,17 @@
   --chart-3: #fbbf24;
   --chart-4: #22d3ee;
   --chart-5: #a78bfa;
+
+  --viz-blue: #338ced;
+  --viz-aqua: #00a888;
+  --viz-yellow: #d28e05;
+  --viz-red: #eb6263;
+  --viz-green: #0aac23;
+  --viz-violet: #9887ef;
+  --viz-magenta: #e24d8b;
+  --viz-orange: #e76624;
+  --viz-neutral: #7a8396;
+  --viz-ink-2: #9c9c9c;
 
   --sidebar: #111a2e;
   --sidebar-foreground: #cbd5e1;
@@ -444,3 +469,34 @@
 }
 .trim-handle::-webkit-slider-runnable-track { background: transparent; }
 .trim-handle::-moz-range-track { background: transparent; }
+
+/* ── View transitions (2026-12-19) ───────────────────────────────────────────
+   Only parts wrapped in React's <ViewTransition> animate (event workspace
+   sections, gallery views). The page itself does not cross-fade, so the
+   sidebar and header never flicker or block clicks during a change. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+@keyframes vt-fade-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-slide-from-right { from { opacity: 0; transform: translateX(28px); } }
+@keyframes vt-slide-from-left { from { opacity: 0; transform: translateX(-28px); } }
+
+/* Event workspace: the open section fades up when another one is chosen. */
+::view-transition-old(.vt-fade-out) { animation: 120ms ease-in both vt-fade-out; }
+::view-transition-new(.vt-fade-in) { animation: 200ms cubic-bezier(0.2, 0, 0, 1) 60ms both vt-fade-in; }
+
+/* Gallery: going into a folder / album slides in from the right, Back from the left. */
+::view-transition-old(.vt-slide-out) { animation: 120ms ease-in both vt-fade-out; }
+::view-transition-new(.vt-slide-forward) { animation: 220ms cubic-bezier(0.2, 0, 0, 1) 40ms both vt-slide-from-right; }
+::view-transition-new(.vt-slide-back) { animation: 220ms cubic-bezier(0.2, 0, 0, 1) 40ms both vt-slide-from-left; }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

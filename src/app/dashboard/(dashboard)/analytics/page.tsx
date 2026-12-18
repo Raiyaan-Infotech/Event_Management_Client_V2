@@ -16,6 +16,7 @@ import {
     faArrowUp,
     faArrowDown,
     faArrowTrendUp,
+    faArrowTrendDown,
     faLink,
     faTriangleExclamation,
     faChartPie,
@@ -31,7 +32,7 @@ import { Progress } from "@/components/ui/progress";
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import type { ChartConfig } from "@/components/ui/chart";
+import { CHANNEL_COLOR, RSVP_COLOR, fmtCount, tint } from "@/components/charts/palette";
 import { cn } from "@/lib/utils";
 import { EventThumbnail } from "@/components/common/event-thumbnail";
 import {
@@ -65,24 +66,24 @@ import { SignInPrompt } from '@/components/common/sign-in-prompt';
  */
 
 const RSVP_META: Record<RsvpStatus, { label: string; color: string }> = {
-    attending: { label: "Attending", color: "#22C55E" },
-    not_attending: { label: "Not Attending", color: "#F59E0B" },
-    maybe: { label: "Maybe", color: "#A78BFA" },
-    no_response: { label: "No Response", color: "#CBD5E1" },
+    attending: { label: "Attending", color: RSVP_COLOR.attending },
+    not_attending: { label: "Not Attending", color: RSVP_COLOR.declined },
+    maybe: { label: "Maybe", color: RSVP_COLOR.maybe },
+    no_response: { label: "No Response", color: RSVP_COLOR.pending },
 };
 
 const CHANNEL_META: Record<MessageChannel, { label: string; color: string; icon: typeof faEnvelope }> = {
-    whatsapp: { label: "WhatsApp", color: "#22C55E", icon: faWhatsappBrand },
-    email: { label: "Email", color: "#3B82F6", icon: faEnvelope },
-    sms: { label: "SMS", color: "#A78BFA", icon: faCommentSms },
+    whatsapp: { label: "WhatsApp", color: CHANNEL_COLOR.whatsapp, icon: faWhatsappBrand },
+    email: { label: "Email", color: CHANNEL_COLOR.email, icon: faEnvelope },
+    sms: { label: "SMS", color: CHANNEL_COLOR.sms, icon: faCommentSms },
 };
 
 const SOURCE_META: Record<InviteSource, { label: string; color: string }> = {
-    whatsapp: { label: "WhatsApp Invite", color: "#22C55E" },
-    email: { label: "Email Invite", color: "#3B82F6" },
-    sms: { label: "SMS Invite", color: "#A78BFA" },
-    manual: { label: "Manual / Other", color: "#CBD5E1" },
-    import: { label: "Imported", color: "#F59E0B" },
+    whatsapp: { label: "WhatsApp Invite", color: CHANNEL_COLOR.whatsapp },
+    email: { label: "Email Invite", color: CHANNEL_COLOR.email },
+    sms: { label: "SMS Invite", color: CHANNEL_COLOR.sms },
+    manual: { label: "Manual / Other", color: CHANNEL_COLOR.manual },
+    import: { label: "Imported", color: CHANNEL_COLOR.import },
 };
 
 /**
@@ -100,7 +101,7 @@ const SOURCE_META: Record<InviteSource, { label: string; color: string }> = {
  * gap, and a crashed blank page is a strictly worse failure than a row that
  * reads "Unknown".
  */
-const UNKNOWN_META = { label: "Unknown", color: "#94A3B8" };
+const UNKNOWN_META = { label: "Unknown", color: "var(--viz-neutral)" };
 function metaOf<T extends { label: string; color: string }>(
     map: Record<string, T>,
     key: string,
@@ -114,13 +115,6 @@ const RANGES = [
     { value: "90", label: "Last 90 days" },
     { value: "365", label: "Last 12 months" },
 ];
-
-const trendConfig = {
-    attending: { label: "Attending", color: "#22C55E" },
-    not_attending: { label: "Not Attending", color: "#F59E0B" },
-    maybe: { label: "Maybe", color: "#A78BFA" },
-    no_response: { label: "No Response", color: "#CBD5E1" },
-} satisfies ChartConfig;
 
 /** A rate, or the design's em dash when it is unknowable. */
 const pct = (value: number | null | undefined) =>
@@ -233,13 +227,16 @@ export default function AnalyticsPage() {
     const { totals, deltas, period } = data;
     const hasData = totals.total_rsvps > 0 || totals.messages_sent > 0;
 
+    // Six different measures, not six categories: one colour for all of them.
+    // Counts change by a percent; rates change by percentage POINTS (the API
+    // sends rate deltas as points: 20% → 25% is "+5 pts", not "+25%").
     const tiles = [
-        { label: "Total Guests", value: totals.total_guests.toLocaleString(), delta: deltas.total_guests, icon: faUsers, color: "#7C5AED", bg: "bg-[#7C5AED]/10" },
-        { label: "Total RSVPs", value: totals.total_rsvps.toLocaleString(), delta: deltas.total_rsvps, icon: faCircleCheck, color: "#22C55E", bg: "bg-[#22C55E]/10" },
-        { label: "Messages Sent", value: totals.messages_sent.toLocaleString(), delta: deltas.messages_sent, icon: faEnvelope, color: "#3B82F6", bg: "bg-[#3B82F6]/10" },
-        { label: "Message Open Rate", value: pct(totals.open_rate), delta: deltas.open_rate, icon: faEnvelopeOpenText, color: "#F59E0B", bg: "bg-[#F59E0B]/10" },
-        { label: "Response Rate", value: pct(totals.response_rate), delta: deltas.response_rate, icon: faReply, color: "#EC4899", bg: "bg-[#EC4899]/10" },
-        { label: "Link Click Rate", value: pct(totals.click_rate), delta: deltas.click_rate, icon: faArrowPointer, color: "#06B6D4", bg: "bg-[#06B6D4]/10" },
+        { label: "Total Guests", value: fmtCount(totals.total_guests), delta: deltas.total_guests, unit: "%", icon: faUsers },
+        { label: "Total RSVPs", value: fmtCount(totals.total_rsvps), delta: deltas.total_rsvps, unit: "%", icon: faCircleCheck },
+        { label: "Messages Sent", value: fmtCount(totals.messages_sent), delta: deltas.messages_sent, unit: "%", icon: faEnvelope },
+        { label: "Message Open Rate", value: pct(totals.open_rate), delta: deltas.open_rate, unit: " pts", icon: faEnvelopeOpenText },
+        { label: "Response Rate", value: pct(totals.response_rate), delta: deltas.response_rate, unit: " pts", icon: faReply },
+        { label: "Link Click Rate", value: pct(totals.click_rate), delta: deltas.click_rate, unit: " pts", icon: faArrowPointer },
     ];
 
     return (
@@ -286,8 +283,8 @@ export default function AnalyticsPage() {
                     <Card key={tile.label} className="min-w-0 border border-border shadow-none py-0">
                         <CardContent className="flex flex-col gap-2.5 p-4">
                             <div className="flex items-center gap-2.5">
-                                <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl", tile.bg)}>
-                                    <FontAwesomeIcon icon={tile.icon} className="!size-[13px]" style={{ color: tile.color }} />
+                                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl" style={{ background: tint("var(--primary)", 12) }}>
+                                    <FontAwesomeIcon icon={tile.icon} className="!size-[13px] text-primary" />
                                 </span>
                                 <p className="min-w-0 text-[12px] font-medium text-muted-foreground break-words">
                                     {tile.label}
@@ -308,14 +305,17 @@ export default function AnalyticsPage() {
                                         <span
                                             className={cn(
                                                 "inline-flex items-center gap-1 font-semibold tabular-nums",
-                                                tile.delta >= 0 ? "text-success" : "text-destructive"
+                                                // No change is neither good nor bad: plain text, no arrow.
+                                                tile.delta > 0 ? "text-success" : tile.delta < 0 ? "text-destructive" : "text-foreground"
                                             )}
                                         >
-                                            <FontAwesomeIcon
-                                                icon={tile.delta >= 0 ? faArrowUp : faArrowDown}
-                                                className="!size-[8px]"
-                                            />
-                                            {Math.abs(tile.delta)}%
+                                            {tile.delta !== 0 && (
+                                                <FontAwesomeIcon
+                                                    icon={tile.delta > 0 ? faArrowUp : faArrowDown}
+                                                    className="!size-[8px]"
+                                                />
+                                            )}
+                                            {tile.delta === 0 ? "No change" : `${Math.abs(tile.delta)}${tile.unit}`}
                                         </span>
                                         <span className="break-words">vs previous {period.days} days</span>
                                     </>
@@ -353,13 +353,13 @@ export default function AnalyticsPage() {
                                     <div className="relative h-[130px] w-[130px] shrink-0">
                                         <LazyDonutRing
                                             slices={rsvpSlices.map((s) => ({ key: s.key, value: s.count, color: s.fill }))}
-                                            innerRadius={44} outerRadius={64} paddingAngle={0}
+                                            innerRadius={44} outerRadius={64}
                                         />
                                         {/* Centre label as DOM, not SVG <text> — it
                                             inherits the app font and stays readable. */}
                                         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                                             <span className="text-[19px] font-bold leading-none tabular-nums text-foreground">
-                                                {totals.total_rsvps.toLocaleString()}
+                                                {fmtCount(totals.total_rsvps)}
                                             </span>
                                             <span className="mt-0.5 text-[10px] text-muted-foreground">Total RSVPs</span>
                                         </div>
@@ -376,7 +376,7 @@ export default function AnalyticsPage() {
                                                     {metaOf(RSVP_META, row.key).label}
                                                 </span>
                                                 <span className="shrink-0 whitespace-nowrap tabular-nums text-foreground">
-                                                    {row.count} <span className="text-muted-foreground">({row.percent}%)</span>
+                                                    {fmtCount(row.count)} <span className="text-muted-foreground">({row.percent}%)</span>
                                                 </span>
                                             </li>
                                         ))}
@@ -409,17 +409,15 @@ export default function AnalyticsPage() {
 
                                 <div className="h-[172px] w-full flex-1">
                                     <LazyTrendLines
-                                        ui="shadcn"
-                                        config={trendConfig}
                                         className="h-full w-full"
                                         data={data.rsvp_trend}
                                         xKey="label"
-                                        margin={{ left: -24, right: 6, top: 4, bottom: 0 }}
+                                        ariaLabel={`RSVPs per day over the last ${period.days} days, by response.`}
                                         // A 31-day axis cannot show 31 labels at this
                                         // width; every 7th keeps them upright and
                                         // legible instead of overlapping or rotated.
                                         xInterval={Math.max(0, Math.floor(data.rsvp_trend.length / 5) - 1)}
-                                        series={(Object.keys(RSVP_META) as RsvpStatus[]).map((key) => ({ key, color: metaOf(RSVP_META, key).color }))}
+                                        series={(Object.keys(RSVP_META) as RsvpStatus[]).map((key) => ({ key, color: metaOf(RSVP_META, key).color, label: metaOf(RSVP_META, key).label }))}
                                     />
                                 </div>
 
@@ -442,11 +440,11 @@ export default function AnalyticsPage() {
                                     <div className="relative h-[130px] w-[130px] shrink-0">
                                         <LazyDonutRing
                                             slices={channelSlices.map((s) => ({ key: s.key, value: s.sent, color: s.fill }))}
-                                            innerRadius={44} outerRadius={64} paddingAngle={0}
+                                            innerRadius={44} outerRadius={64}
                                         />
                                         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                                             <span className="text-[19px] font-bold leading-none tabular-nums text-foreground">
-                                                {totals.messages_sent.toLocaleString()}
+                                                {fmtCount(totals.messages_sent)}
                                             </span>
                                             <span className="mt-0.5 text-[10px] text-muted-foreground">Total Sent</span>
                                         </div>
@@ -463,7 +461,7 @@ export default function AnalyticsPage() {
                                                     {metaOf(CHANNEL_META, row.key).label}
                                                 </span>
                                                 <span className="shrink-0 whitespace-nowrap tabular-nums text-foreground">
-                                                    {row.sent} <span className="text-muted-foreground">({row.percent}%)</span>
+                                                    {fmtCount(row.sent)} <span className="text-muted-foreground">({row.percent}%)</span>
                                                 </span>
                                             </li>
                                         ))}
@@ -518,12 +516,12 @@ export default function AnalyticsPage() {
                                                         </div>
                                                     </td>
                                                     <td className="py-2.5 text-right text-[12px] font-semibold tabular-nums text-foreground">
-                                                        {event.guests}
+                                                        {fmtCount(event.guests)}
                                                     </td>
-                                                    <td className="py-2.5 text-right text-[12px] font-semibold tabular-nums text-success">
+                                                    <td className="py-2.5 text-right text-[12px] font-semibold tabular-nums text-foreground">
                                                         {pct(event.rsvp_rate)}
                                                     </td>
-                                                    <td className="py-2.5 text-right text-[12px] font-semibold tabular-nums text-success">
+                                                    <td className="py-2.5 text-right text-[12px] font-semibold tabular-nums text-foreground">
                                                         {pct(event.response_rate)}
                                                     </td>
                                                 </tr>
@@ -567,7 +565,7 @@ export default function AnalyticsPage() {
                                                             <div className="flex items-center gap-2">
                                                                 <span
                                                                     className="grid h-7 w-7 shrink-0 place-items-center rounded-md"
-                                                                    style={{ backgroundColor: `${meta.color}1A` }}
+                                                                    style={{ backgroundColor: tint(meta.color, 12) }}
                                                                 >
                                                                     <FontAwesomeIcon
                                                                         icon={meta.icon}
@@ -581,10 +579,10 @@ export default function AnalyticsPage() {
                                                             </div>
                                                         </td>
                                                         <td className="py-3 text-right text-[12px] tabular-nums text-foreground">
-                                                            {row.sent}
+                                                            {fmtCount(row.sent)}
                                                         </td>
                                                         <td className="py-3 text-right text-[12px] tabular-nums text-foreground">
-                                                            {row.delivered}{" "}
+                                                            {fmtCount(row.delivered)}{" "}
                                                             <span className="text-muted-foreground">({pct(row.delivery_rate)})</span>
                                                         </td>
                                                         {/* Em dash for SMS: no pixel, no link
@@ -667,13 +665,13 @@ export default function AnalyticsPage() {
  */
 function InsightsStrip({ data }: { data: EventAnalytics }) {
     const insights = useMemo(() => {
-        const out: { icon: typeof faArrowTrendUp; color: string; bg: string; title: string; detail: string }[] = [];
+        const out: { icon: typeof faArrowTrendUp; color: string; title: string; detail: string }[] = [];
         const { totals, deltas, period, rsvp_breakdown, messages_by_channel, engagement_by_source } = data;
 
         if (deltas.total_rsvps !== null) {
             const up = deltas.total_rsvps >= 0;
             out.push({
-                icon: faArrowTrendUp, color: up ? "#22C55E" : "#EF4444", bg: up ? "bg-[#22C55E]/10" : "bg-[#EF4444]/10",
+                icon: up ? faArrowTrendUp : faArrowTrendDown, color: up ? "var(--success)" : "var(--destructive)",
                 title: `RSVPs are ${Math.abs(deltas.total_rsvps)}% ${up ? "higher" : "lower"}`,
                 detail: `compared to the previous ${period.days} days.`,
             });
@@ -682,18 +680,18 @@ function InsightsStrip({ data }: { data: EventAnalytics }) {
         const email = messages_by_channel.find((c) => c.key === "email");
         if (email && email.open_rate !== null) {
             out.push({
-                icon: faEnvelopeOpenText, color: "#F59E0B", bg: "bg-[#F59E0B]/10",
+                icon: faEnvelopeOpenText, color: CHANNEL_COLOR.email,
                 title: `Email open rate is ${email.open_rate}%`,
-                detail: `${email.delivered} of ${email.sent} emails delivered.`,
+                detail: `${fmtCount(email.delivered)} of ${fmtCount(email.sent)} emails delivered.`,
             });
         }
 
         const attending = rsvp_breakdown.find((r) => r.key === "attending");
         if (attending) {
             out.push({
-                icon: faUsers, color: "#7C5AED", bg: "bg-[#7C5AED]/10",
+                icon: faUsers, color: RSVP_COLOR.attending,
                 title: `${attending.percent}% of invitees are attending`,
-                detail: `${attending.count} confirmed across your events.`,
+                detail: `${fmtCount(attending.count)} confirmed across your events.`,
             });
         }
 
@@ -704,7 +702,7 @@ function InsightsStrip({ data }: { data: EventAnalytics }) {
         if (best) {
             const share = engagement_by_source.find((s) => s.key === best.key);
             out.push({
-                icon: faLink, color: "#06B6D4", bg: "bg-[#06B6D4]/10",
+                icon: faLink, color: metaOf(CHANNEL_META, best.key).color,
                 title: `Links in ${metaOf(CHANNEL_META, best.key).label} messages`,
                 detail: `have the highest click rate (${best.click_rate}%)${share ? `, and bring ${share.percent}% of guests` : ""}.`,
             });
@@ -722,7 +720,7 @@ function InsightsStrip({ data }: { data: EventAnalytics }) {
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
                     {insights.map((insight) => (
                         <div key={insight.title} className="flex min-w-0 items-start gap-2.5">
-                            <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl", insight.bg)}>
+                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl" style={{ background: tint(insight.color, 12) }}>
                                 <FontAwesomeIcon icon={insight.icon} className="!size-[13px]" style={{ color: insight.color }} />
                             </span>
                             <div className="min-w-0">

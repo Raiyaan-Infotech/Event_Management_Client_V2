@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, addTransitionType, startTransition, useEffect, useMemo, useRef, useState, ViewTransition } from "react";
 import { toast } from "sonner";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -76,6 +76,13 @@ const thumbOf = (i: GalleryItem) => mediaUrl(i.thumbnail_url || (i.type === "ima
 
 export function GalleryBoard({ eventId }: { eventId: number }) {
     const [view, setView] = useState<View>({ kind: "overview" });
+    // A view change the user asked for (open a folder, Back): slides in from the
+    // right going in, from the left coming back (globals.css, .vt-slide-*).
+    // Changes the code makes on its own (after an upload, ?create=) stay plain
+    // setView and do not animate.
+    const go = (next: View, dir: "forward" | "back") =>
+        startTransition(() => { addTransitionType(`gallery-${dir}`); setView(next); });
+    const viewKey = view.kind === "folder" ? `folder-${view.id}` : view.kind;
     const [folderSheet, setFolderSheet] = useState<GalleryCategory | "new" | null>(null);
     // Upload Media is a right-side panel (2026-11-07); Short opens the trim + music Upload Short dialog.
     const [uploadAt, setUploadAt] = useState<{ folderId?: number; type?: "image" | "video" } | null>(null);
@@ -113,26 +120,32 @@ export function GalleryBoard({ eventId }: { eventId: number }) {
 
     return (
         <>
+            <ViewTransition key={viewKey} default="none"
+                enter={{ "gallery-forward": "vt-slide-forward", "gallery-back": "vt-slide-back", default: "none" }}
+                exit={{ "gallery-forward": "vt-slide-out", "gallery-back": "vt-slide-out", default: "none" }}>
+            <div>
             {view.kind === "overview" && (
                 <Overview eventId={eventId} items={items} folders={folders} usage={query.data.usage} albums={albums}
-                    onOpen={(id) => setView({ kind: "folder", id })} onUpload={(folderId) => setUploadAt({ folderId })}
-                    onFolder={setFolderSheet} onAlbum={(album) => setView({ kind: "album", album })} />
+                    onOpen={(id) => go({ kind: "folder", id }, "forward")} onUpload={(folderId) => setUploadAt({ folderId })}
+                    onFolder={setFolderSheet} onAlbum={(album) => go({ kind: "album", album }, "forward")} />
             )}
             {view.kind === "folder" && (
                 <FolderView eventId={eventId} items={items} folders={folders} folderId={view.id}
-                    onBack={() => setView({ kind: "overview" })} onUpload={(folderId) => setUploadAt({ folderId })}
-                    onFolder={setFolderSheet} onOpen={(id) => setView({ kind: "folder", id })}
-                    onAlbum={() => setView({ kind: "album", album: null })}
-                    onEditVideo={VIDEO_EDITOR_ENABLED ? (item) => setView({ kind: "edit", item, back: view.id }) : undefined} />
+                    onBack={() => go({ kind: "overview" }, "back")} onUpload={(folderId) => setUploadAt({ folderId })}
+                    onFolder={setFolderSheet} onOpen={(id) => go({ kind: "folder", id }, "forward")}
+                    onAlbum={() => go({ kind: "album", album: null }, "forward")}
+                    onEditVideo={VIDEO_EDITOR_ENABLED ? (item) => go({ kind: "edit", item, back: view.id }, "forward") : undefined} />
             )}
             {VIDEO_EDITOR_ENABLED && view.kind === "edit" && (
                 <VideoEditor eventId={eventId} item={view.item} folderName={folders.find((f) => f.id === view.item.category_id)?.name ?? "Media"}
-                    onBack={() => setView({ kind: "folder", id: view.back })} onDone={() => setView({ kind: "folder", id: view.back })} />
+                    onBack={() => go({ kind: "folder", id: view.back }, "back")} onDone={() => setView({ kind: "folder", id: view.back })} />
             )}
             {view.kind === "album" && (
                 <AlbumBuilder key={view.album?.id ?? "new"} eventId={eventId} album={view.album} folders={folders}
-                    images={items.filter((i) => i.type === "image")} onBack={() => setView({ kind: "overview" })} />
+                    images={items.filter((i) => i.type === "image")} onBack={() => go({ kind: "overview" }, "back")} />
             )}
+            </div>
+            </ViewTransition>
             {uploadAt && (
                 <UploadSheet eventId={eventId} folders={folders} initialFolder={uploadAt.folderId} initialType={uploadAt.type} onClose={() => setUploadAt(null)}
                     onDone={(id) => { setUploadAt(null); setView({ kind: "folder", id }); }}

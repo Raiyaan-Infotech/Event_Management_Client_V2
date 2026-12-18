@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { EVENT_STATUS_COLOR, fmtCount, tint } from "@/components/charts/palette";
 import Link from "next/link";
 import {
     Activity, CalendarCheck2, CalendarDays, CheckCircle2, Clock, FileText, Info, Layers,
@@ -71,11 +72,13 @@ export function DashboardBookingState({ counts, loading }: { counts: DashboardCo
         }[state];
     const card = { bookings: waiting, booking: picked, step, onPick: setPickedId, onDetails: setDetails };
 
-    const tiles: { label: string; value: number | undefined; Icon: LucideIcon; cls: string }[] = [
-        { label: "Total Booked Dates", value: summary.data?.total_booked_dates, Icon: CalendarDays, cls: "bg-pink-50 text-pink-600" },
-        { label: "Draft Events", value: counts.draft, Icon: FileText, cls: "bg-violet-50 text-violet-600" },
-        { label: "Published Events", value: counts.published, Icon: Play, cls: "bg-emerald-50 text-emerald-600" },
-        { label: "Past Events", value: counts.past, Icon: Archive, cls: "bg-sky-50 text-sky-600" },
+    // Same colour per status as the Event Status donut and the table pills (charts/palette.ts).
+    // "Published" = current + upcoming events, shown in the Current colour.
+    const tiles: { label: string; value: number | undefined; Icon: LucideIcon; color: string }[] = [
+        { label: "Total Booked Dates", value: summary.data?.total_booked_dates, Icon: CalendarDays, color: "var(--primary)" },
+        { label: "Draft Events", value: counts.draft, Icon: FileText, color: EVENT_STATUS_COLOR.draft },
+        { label: "Published Events", value: counts.published, Icon: Play, color: EVENT_STATUS_COLOR.live },
+        { label: "Past Events", value: counts.past, Icon: Archive, color: EVENT_STATUS_COLOR.past },
     ];
 
     return (
@@ -99,10 +102,10 @@ export function DashboardBookingState({ counts, loading }: { counts: DashboardCo
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 {tiles.map((t) => (
                     <div key={t.label} className="flex items-center gap-3 rounded-xl border bg-card px-4 py-2.5">
-                        <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-lg", t.cls.split(" ")[0])}><t.Icon className={cn("h-5 w-5", t.cls.split(" ")[1])} /></span>
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg" style={{ background: tint(t.color) }}><t.Icon className="h-5 w-5" style={{ color: t.color }} /></span>
                         <div className="min-w-0">
                             <p className="truncate text-[12px] text-muted-foreground">{t.label}</p>
-                            {busy ? <Skeleton className="mt-1 h-5 w-10" /> : <p className="text-[19px] font-bold leading-tight tabular-nums text-foreground">{(t.value ?? 0).toLocaleString()}</p>}
+                            {busy ? <Skeleton className="mt-1 h-5 w-10" /> : <p className="text-[19px] font-bold leading-tight text-foreground">{fmtCount(t.value)}</p>}
                         </div>
                     </div>
                 ))}

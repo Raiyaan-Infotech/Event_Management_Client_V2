@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LazyDonutRing, LazyMonthBars } from "@/components/charts/lazy";
+import { EVENT_STATUS_COLOR, RSVP_COLOR, fmtCount, tint } from "@/components/charts/palette";
 import {
     AlertTriangle, BarChart3, CalendarCheck, CalendarDays, CheckCircle2, Clock, Download, Eye,
     Hourglass, Mail, MessageCircle, MoreVertical, Pencil, PlayCircle, QrCode, Search, Share2, Trash2, Users,
@@ -15,7 +16,6 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
 import { ShareEventDialog } from "@/components/common/share-event-dialog";
 import { DeleteEventDialog } from "@/components/common/delete-event-dialog";
 import {
@@ -41,12 +41,14 @@ import { PageLoader } from "@/components/common/page-loader";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const PAGE_SIZE = 10;
 
-const STATUS: Record<DerivedStatus, { label: string; cls: string; Icon: typeof PlayCircle }> = {
-    live: { label: "Current", cls: "bg-emerald-50 text-emerald-700 border-emerald-200", Icon: PlayCircle },
-    upcoming: { label: "Upcoming", cls: "bg-sky-50 text-sky-700 border-sky-200", Icon: Clock },
-    past: { label: "Completed", cls: "bg-muted text-muted-foreground border-border", Icon: CheckCircle2 },
-    draft: { label: "Draft", cls: "bg-amber-50 text-amber-700 border-amber-200", Icon: Pencil },
-    cancelled: { label: "Cancelled", cls: "bg-red-50 text-red-600 border-red-200", Icon: XCircle },
+// One colour per status, the SAME as the Event Status donut (palette.ts). The pill text stays in
+// the normal text colour; the status colour is the icon + tint, so it is readable in both modes.
+const STATUS: Record<DerivedStatus, { label: string; color: string; Icon: typeof PlayCircle }> = {
+    live: { label: "Current", color: EVENT_STATUS_COLOR.live, Icon: PlayCircle },
+    upcoming: { label: "Upcoming", color: EVENT_STATUS_COLOR.upcoming, Icon: Clock },
+    past: { label: "Completed", color: EVENT_STATUS_COLOR.past, Icon: CheckCircle2 },
+    draft: { label: "Draft", color: EVENT_STATUS_COLOR.draft, Icon: Pencil },
+    cancelled: { label: "Cancelled", color: EVENT_STATUS_COLOR.cancelled, Icon: XCircle },
 };
 
 const FILTERS: { value: "all" | DerivedStatus; label: string }[] = [
@@ -63,7 +65,7 @@ const pretty = (d: string | null) => {
     return `${String(day).padStart(2, "0")} ${MONTHS[(m || 1) - 1]} ${y}`;
 };
 const pct = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0);
-const fmt = (n: number | undefined) => (n ?? 0).toLocaleString();
+const fmt = (n: number | undefined) => fmtCount(n);
 
 export default function DashboardPage() {
     const router = useRouter();
@@ -99,15 +101,18 @@ export default function DashboardPage() {
     const authError = (events.error instanceof ApiError && events.error.isAuthError) || (stats.error instanceof ApiError && stats.error.isAuthError);
 
     const guestSlices = [
-        { key: "Confirmed", value: s?.rsvp_going ?? 0, color: "#16A34A" },
-        { key: "Pending", value: s?.rsvp_pending ?? 0, color: "#EAB308" },
-        { key: "Declined", value: s?.rsvp_declined ?? 0, color: "#F43F5E" },
+        { key: "Confirmed", value: s?.rsvp_going ?? 0, color: RSVP_COLOR.attending },
+        { key: "Pending", value: s?.rsvp_pending ?? 0, color: RSVP_COLOR.pending },
+        { key: "Declined", value: s?.rsvp_declined ?? 0, color: RSVP_COLOR.declined },
     ];
+    // Ring order from palette.ts (keeps the hard-to-tell pairs apart). Cancelled is a slice
+    // too, so the slices add up to the centre total (it was left out before).
     const statusSlices = [
-        { key: "Current", value: s?.live_events ?? 0, color: "#3B82F6" },
-        { key: "Upcoming", value: s?.upcoming_events ?? 0, color: "#A855F7" },
-        { key: "Completed", value: s?.past_events ?? 0, color: "#E5E7EB" },
-        ...(s?.draft_events ? [{ key: "Draft", value: s.draft_events, color: "#F59E0B" }] : []),
+        { key: "Current", value: s?.live_events ?? 0, color: EVENT_STATUS_COLOR.live },
+        ...(s?.draft_events ? [{ key: "Draft", value: s.draft_events, color: EVENT_STATUS_COLOR.draft }] : []),
+        { key: "Upcoming", value: s?.upcoming_events ?? 0, color: EVENT_STATUS_COLOR.upcoming },
+        ...(s?.cancelled_events ? [{ key: "Cancelled", value: s.cancelled_events, color: EVENT_STATUS_COLOR.cancelled }] : []),
+        { key: "Completed", value: s?.past_events ?? 0, color: EVENT_STATUS_COLOR.past },
     ];
     const monthData = useMemo(
         () => (s?.events_by_month ?? Array.from({ length: 12 }, (_, i) => ({ month: i + 1, events: 0, guests: 0 })))
@@ -165,7 +170,7 @@ export default function DashboardPage() {
                     </div>
                     <div className="h-[130px]">
                         {stats.isLoading ? <Skeleton className="h-full w-full" /> : (
-                            <LazyMonthBars data={monthData} label={chartMode === "events" ? "Events" : "Guests"} />
+                            <LazyMonthBars data={monthData} label={chartMode === "events" ? "Events" : "Guests"} emptyText={`No events in ${chartYear}.`} />
                         )}
                     </div>
                 </Card>
@@ -242,7 +247,7 @@ export default function DashboardPage() {
                                         <td className="px-2 py-1.5 font-semibold">{(page - 1) * PAGE_SIZE + i + 1}</td>
                                         <td className="px-2 py-1.5 font-semibold text-foreground"><span className="block max-w-[150px] truncate" title={e.name}>{e.name}</span></td>
                                         <td className="whitespace-nowrap px-2 py-1.5"><span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />{pretty(e.start_date)}</span></td>
-                                        <td className="px-2 py-1.5"><span className={cn("inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap", st.cls)}><st.Icon className="h-3.5 w-3.5" />{st.label}</span></td>
+                                        <td className="px-2 py-1.5"><span className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-foreground" style={{ background: tint(st.color), borderColor: tint(st.color, 40) }}><st.Icon className="h-3.5 w-3.5" style={{ color: st.color }} />{st.label}</span></td>
                                         <td className="px-2 py-1.5"><span className="inline-flex items-center gap-1.5 font-semibold"><Users className="h-3.5 w-3.5 text-muted-foreground" />{fmt(guests)}</span></td>
                                         <td className="whitespace-nowrap px-2 py-1.5">
                                             <span className="inline-flex items-center gap-2.5">
