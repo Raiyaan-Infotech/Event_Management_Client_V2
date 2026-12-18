@@ -4,7 +4,8 @@ import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { faChevronDown, faGift, faHeadset } from "@fortawesome/free-solid-svg-icons"
+import { faChevronDown, faHeadset } from "@fortawesome/free-solid-svg-icons"
+import { BrandMark } from "@/components/layout/brand-mark"
 
 import {
     Collapsible,
@@ -129,9 +130,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                     href="/dashboard"
                     className={cn("flex items-center gap-2.5 no-underline", isCollapsed && "justify-center")}
                 >
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground shadow-sm">
-                        <FontAwesomeIcon icon={faGift} className="!size-[16px]" />
-                    </span>
+                    <BrandMark />
                     {!isCollapsed && (
                         <span className="text-[17px] font-bold tracking-tight leading-none whitespace-nowrap">
                             <span className="text-foreground">Event</span>{" "}

@@ -1,15 +1,9 @@
 import type { NextConfig } from "next";
 
-const nextConfig: NextConfig = {
-  images: {
-    remotePatterns: [
-      { hostname: "i.pravatar.cc" },
-      { hostname: "logo.clearbit.com" },
-      { hostname: "ui-avatars.com" },
-      { hostname: "www.google.com" },
-      { hostname: "images.unsplash.com" },
-    ],
-  },
-};
+// No `images.remotePatterns`: nothing uses next/image with a remote picture.
+// (The template's sample hosts — pravatar, clearbit, ui-avatars, google
+// favicons, unsplash — were only used by its unused demo sections, removed
+// 2026-12-18.) API pictures are plain <img>, which this setting does not touch.
+const nextConfig: NextConfig = {};
 
 export default nextConfig;

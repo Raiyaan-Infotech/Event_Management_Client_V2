@@ -6,8 +6,7 @@ import { useState } from "react";
 import { Bell, CalendarDays, ChevronDown, Clapperboard, Images, LibraryBig, LogOut, MapPin, Tag, Users, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faGift } from "@fortawesome/free-solid-svg-icons";
+import { BrandMark } from "@/components/layout/brand-mark";
 import {
     Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuAction, SidebarMenuButton, SidebarMenuItem,
     SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, useSidebar,
@@ -61,12 +60,13 @@ export function EventSidebar({ eventId }: { eventId: number }) {
     // Menu Settings opens its list on its own page; the chevron opens / closes it anywhere.
     const [settingsToggled, setSettingsToggled] = useState<boolean | null>(null);
     const settingsOpen = settingsToggled ?? tab === "settings";
-    // Media's child menu shows by default; clicking Media hides / shows it.
+    // Media's / Push's child menu is CLOSED by default and opens only on its own section (or when
+    // clicked) — not always open on every page (Jamal, 2026-12-18). Clicking the parent hides / shows it.
     const [galleryToggled, setGalleryToggled] = useState<boolean | null>(null);
-    const galleryOpen = galleryToggled ?? true;
+    const galleryOpen = galleryToggled ?? tab === "gallery";
     const galleryCreate = search.get("create");
     const [pushToggled, setPushToggled] = useState<boolean | null>(null);
-    const pushOpen = pushToggled ?? true;
+    const pushOpen = pushToggled ?? tab === "push";
     const pushSec = search.get("sec") === "audience" ? "audience" : "notifications";
     const { state } = useSidebar();
     const collapsed = state === "collapsed";
@@ -95,9 +95,7 @@ export function EventSidebar({ eventId }: { eventId: number }) {
                 stays clickable so any menu opens straight away (Jamal, 2026-11-18). */}
             <SidebarHeader className={cn("sticky top-0 z-50 flex h-14 flex-col justify-center border-b border-border bg-sidebar", collapsed ? "px-1.5" : "px-4")}>
                 <Link href="/dashboard" className={cn("flex items-center gap-2.5 no-underline", collapsed && "justify-center")}>
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground shadow-sm">
-                        <FontAwesomeIcon icon={faGift} className="!size-[16px]" />
-                    </span>
+                    <BrandMark />
                     {!collapsed && (
                         <span className="text-[17px] leading-none font-bold tracking-tight whitespace-nowrap">
                             <span className="text-foreground">Event</span> <span className="text-primary">Invite</span>
