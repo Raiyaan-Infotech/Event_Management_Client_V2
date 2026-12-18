@@ -4,13 +4,7 @@ import { useRef, useState, ViewTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-    faPenToSquare, faDownload,
-    faGlobe,
-    faLock, faEyeSlash, faUsers, faSquareCheck, faComments, faQrcode,
-    faPalette, faClockRotateLeft, faCircleInfo,
-    faTriangleExclamation, faArrowRight, faCircleCheck, faXmark, faMinus,
-} from "@fortawesome/free-solid-svg-icons";
+import { faPenToSquare, faDownload, faGlobe, faLock, faEyeSlash, faUsers, faSquareCheck, faComments, faQrcode, faCircleInfo, faTriangleExclamation, faArrowRight } from "@fortawesome/free-solid-svg-icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -29,9 +23,7 @@ import { SignInPrompt } from '@/components/common/sign-in-prompt';
 import { useDateFormatter } from '@/hooks/use-client-settings';
 import dynamic from "next/dynamic";
 import { RsvpChannels, RsvpNotes, RsvpRecent, RsvpSummary } from "../../../rsvps/_components/rsvp-summary";
-import { ScrollTabs } from "./scroll-tabs";
-import { EVENT_STATUS, EVENT_TAB_ICONS, settingsFrom, tabFrom, useVisibleEventTabs, type EventTab } from "./event-tabs";
-import { EventHero } from "./event-hero";
+import { EVENT_STATUS, settingsFrom, tabFrom, type EventTab } from "./event-tabs";
 import { CalendarDays, Clock, Info, Link2, MapPin, Send, UsersRound, type LucideIcon } from "lucide-react";
 
 /**
@@ -40,7 +32,7 @@ import { CalendarDays, Clock, Info, Link2, MapPin, Send, UsersRound, type Lucide
  * the top made every visit to an event download all of them (~23k lines, with
  * recharts and the chat screens) before anything showed. Now a panel's code is
  * fetched when its tab opens, with a skeleton for that moment. The Dashboard
- * (overview) cards, hero and tab bar stay in this file's bundle.
+ * (overview) cards stay in this file's bundle.
  */
 const panelLoading = () => <Skeleton className="h-[320px] w-full rounded-lg" />;
 const lazyPanel = <P,>(load: () => Promise<React.ComponentType<P>>) =>
@@ -85,7 +77,6 @@ const InvitationFlow = lazyPanel(() => import("./invitation-flow/invitation-flow
  */
 
 type TabValue = EventTab;
-const TAB_ICONS = EVENT_TAB_ICONS;
 const STATUS_META = EVENT_STATUS;
 
 const PRIVACY_ICON = { private: faLock, public: faGlobe, unlisted: faEyeSlash } as const;
@@ -115,11 +106,12 @@ function eventCode(id: number, startDate: string | null): string {
 }
 
 /**
- * `workspace`: inside the event workspace (`/event/:id`, opened in its own tab by
- * View Event — Jamal 2026-11-04), whose top bar and sidebar already show the
- * event and its sections, so the header card and the tab bar are not drawn.
+ * The open section of the event workspace (`/event/:id`, opened in its own tab
+ * by View Event — Jamal 2026-11-04). The workspace's top bar and sidebar show
+ * the event and its sections; the old header card and tab bar drawn here for
+ * /dashboard/events/:id were removed 2026-12-19 (that address only redirects).
  */
-export function EventDetail({ eventId, workspace = false }: { eventId: number; workspace?: boolean }) {
+export function EventDetail({ eventId }: { eventId: number }) {
     // Dates follow the client's own Date Format / Time Zone preference.
     const fmt = useDateFormatter();
     const router = useRouter();
@@ -129,7 +121,6 @@ export function EventDetail({ eventId, workspace = false }: { eventId: number; w
     const search = useSearchParams();
     const tab = tabFrom(search.get("tab"));
     const settingsPage = settingsFrom(search.get("set"));
-    const visibleTabs = useVisibleEventTabs();
     const openTab = (v: TabValue) => router.replace(v === "overview" ? pathname : `${pathname}?tab=${v}`, { scroll: false });
     const [qrOpen, setQrOpen] = useState(false);
     // The QR inside the dialog, captured on demand by its Download button.
@@ -190,10 +181,6 @@ export function EventDetail({ eventId, workspace = false }: { eventId: number; w
 
     return (
         <div className="flex flex-col gap-3">
-            {/* ── Header card + tabs (Jamal's mockup, 2026-11-04) — the workspace has its own. ── */}
-            {!workspace && <EventHero event={event} status={status} code={code} onShare={shareEvent} onQr={() => setQrOpen(true)} />}
-            {!workspace && <ScrollTabs value={tab} onChange={(v) => openTab(v as TabValue)} tabs={visibleTabs.map((t) => ({ ...t, icon: TAB_ICONS[t.value] }))} />}
-
             {/* One section shows at a time. Keyed on the tab, so choosing another
                 section fades the old one out and the new one up (globals.css,
                 .vt-fade-*). Tab changes are router navigations, which React runs

@@ -20,7 +20,7 @@ export default function EventWorkspacePage({ params }: { params: Promise<{ id: s
     }
     return (
         <Suspense fallback={null}>
-            <EventDetail eventId={eventId} workspace />
+            <EventDetail eventId={eventId} />
         </Suspense>
     );
 }
