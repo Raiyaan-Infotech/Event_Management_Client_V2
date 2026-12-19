@@ -34,3 +34,6 @@ export default async function EditEventPage({
     }
     return <EditEventHub eventId={eventId} />;
 }
+
+// Reads ?section= on the server, so it is not a cached shell like the rest of events/[id].
+export const dynamic = "force-dynamic";
