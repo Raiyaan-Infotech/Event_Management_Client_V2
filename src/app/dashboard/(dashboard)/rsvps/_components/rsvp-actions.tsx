@@ -13,6 +13,7 @@ import {
     ActionSheet, CharCount, CheckChoices, ChoiceRadio, DeletePopup, FormField, InfoGrid, Notice, NumberStepper, PersonSummary, StatusPill, TONE_TEXT, type Tone,
 } from "@/components/module-kit";
 import { cn } from "@/lib/utils";
+import { useChangedSinceOpen } from "@/hooks/use-changed-since-open";
 import { useDateFormatter } from "@/hooks/use-client-settings";
 import { useClientEvent } from "@/hooks/use-client-events";
 import { useBulkGuests, useGuestFormOptions, type InviteChannel } from "@/hooks/use-guests";
@@ -202,6 +203,7 @@ function SendReminder({ r, eventId, onClose }: P) {
     const [channels, setChannels] = useState<InviteChannel[]>(r.invite_channels?.length ? r.invite_channels : ["whatsapp"]);
     const [kind, setKind] = useState<string>("standard");
     const [message, setMessage] = useState("");
+    const dirty = useChangedSinceOpen([channels, kind, message]);
     const text = message || reminderText(kind, first, info);
     const phone = `${r.dial_code || "+91"}${r.mobile ?? ""}`.replace(/\D/g, "");
 
@@ -215,7 +217,7 @@ function SendReminder({ r, eventId, onClose }: P) {
     };
 
     return (
-        <ActionSheet open onClose={onClose} icon={Send} title="Send Reminder" subtitle="Send a polite reminder to selected guest"
+        <ActionSheet open onClose={onClose} dirty={dirty} icon={Send} title="Send Reminder" subtitle="Send a polite reminder to selected guest"
             footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={bulk.isPending} onClick={send}><Send className="size-3.5" /> Send Reminder</Button></>}>
             <Summary r={r} />
             <FormField label="Reminder Channels" note="Choose how to send the reminder">
@@ -266,6 +268,7 @@ function UpdateStatus({ r, onClose, target: initial }: P & { target: RsvpAnswer 
     const [meal, setMeal] = useState<string>(r.rsvp.meal_preference || "");
     const [note, setNote] = useState(r.rsvp.message || "");
     const [admin, setAdmin] = useState("");
+    const dirty = useChangedSinceOpen([target, reason, count, meal, note, admin]);
     const next = STATE_META[stateOf(target)];
     const attending = target === "yes" || target === "maybe";
     const save = () => update.mutate({
@@ -274,7 +277,7 @@ function UpdateStatus({ r, onClose, target: initial }: P & { target: RsvpAnswer 
         response_note: note.trim() || null, decline_reason: target === "no" ? reason : null, admin_note: admin.trim() || null,
     }, { onSuccess: onClose });
     return (
-        <ActionSheet open onClose={onClose} icon={next.icon} tone={next.tone} title="Update RSVP Status" subtitle="Change the guest's RSVP response and related details"
+        <ActionSheet open onClose={onClose} dirty={dirty} icon={next.icon} tone={next.tone} title="Update RSVP Status" subtitle="Change the guest's RSVP response and related details"
             footer={(
                 <>
                     <Button variant="outline" onClick={onClose}>Cancel</Button>
@@ -354,6 +357,7 @@ function AddNote({ r, onClose }: P) {
     const [type, setType] = useState<NoteCategory>("general");
     const [body, setBody] = useState("");
     const [priority, setPriority] = useState(PRIORITIES[0]);
+    const dirty = useChangedSinceOpen([type, body, priority]);
     const notes = profile.data?.notes ?? [];
     const save = () => {
         if (!body.trim()) return toast.error("Please write the note.");
@@ -363,7 +367,7 @@ function AddNote({ r, onClose }: P) {
         });
     };
     return (
-        <ActionSheet open onClose={onClose} icon={Info} title="Add Note" subtitle="Add an internal note for this guest"
+        <ActionSheet open onClose={onClose} dirty={dirty} icon={Info} title="Add Note" subtitle="Add an internal note for this guest"
             footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={create.isPending} onClick={save}>Save Note</Button></>}>
             <Summary r={r} />
             <FormField label="Note Type" required>
@@ -413,8 +417,9 @@ function HideResponse({ r, onClose }: P) {
     const hide = useHideRsvp();
     const [reason, setReason] = useState(HIDE_REASONS[0]);
     const [sure, setSure] = useState(true);
+    const dirty = useChangedSinceOpen([reason, sure]);
     return (
-        <ActionSheet open onClose={onClose} icon={Eye} title="Hide Response" subtitle="Hide a guest's response from the main list"
+        <ActionSheet open onClose={onClose} dirty={dirty} icon={Eye} title="Hide Response" subtitle="Hide a guest's response from the main list"
             footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!sure || hide.isPending} onClick={() => hide.mutate({ guestId: r.id, hidden: true, reason }, { onSuccess: onClose })}>Hide Response</Button></>}>
             <Summary r={r} />
             <FormField label="Reason for Hiding" required>
@@ -449,8 +454,8 @@ function DeleteResponse({ r, onClose }: P) {
     // The centre confirm popup of every module (Jamal, 2026-11-09 / 11-11).
     return (
         <DeletePopup
-            open onClose={onClose} busy={clear.isPending} confirmLabel="Delete Response"
-            title="Delete Response?"
+            open onClose={onClose} busy={clear.isPending}
+            title="Delete response?"
             description={<>{r.name}&apos;s RSVP ({STATE_META[r.rsvp.state].label}{at ? `, ${fmt(at)} ${time(at)}` : ""}) and attendance details will be permanently deleted. The guest stays on the list as Pending.</>}
             onConfirm={() => clear.mutate(r.id, { onSuccess: onClose })}
         />

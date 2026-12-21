@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { useChangedSinceOpen } from "@/hooks/use-changed-since-open";
 import { toast } from "sonner";
 import {
     ArrowLeft, Check, CheckCircle2, Clock, Eye, EyeOff, Filter, Heart, ImagePlus, Loader2, Mail, MessageSquare, Pencil, Plus, Settings,
@@ -240,7 +241,7 @@ function DeleteWish({ eventId, wish, onClose }: { eventId: number; wish: Wish; o
         <Dialog open onOpenChange={(o) => !o && onClose()}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Delete Wish?</DialogTitle>
+                    <DialogTitle>Delete wish?</DialogTitle>
                     <DialogDescription>
                         The wish from {wish.guest_name} will be deleted for everyone, with its likes and comments. This can&apos;t be undone.
                     </DialogDescription>
@@ -270,6 +271,7 @@ function PostWish({ eventId, eventName, onClose }: { eventId: number; eventName:
     const videoRef = useRef<HTMLInputElement>(null);
     const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
     const busy = create.isPending || update.isPending;
+    const dirty = useChangedSinceOpen([name, audience, message, file?.name ?? null, publish]);
 
     const pick = (f: File | undefined, video: boolean) => {
         if (!f) return;
@@ -288,7 +290,7 @@ function PostWish({ eventId, eventName, onClose }: { eventId: number; eventName:
     const box = "flex flex-col items-center gap-0.5 rounded-xl border border-dashed border-primary/40 bg-primary/[0.03] px-3 py-3 text-center transition hover:bg-primary/5";
 
     return (
-        <FormPanel sheet={{ open: true, onClose }} icon={Heart} title="Post a Wish" subtitle="Publish a greeting as the event organizer."
+        <FormPanel sheet={{ open: true, onClose, dirty }} icon={Heart} title="Post a Wish" subtitle="Publish a greeting as the event organizer."
             footer={<>
                 <Button variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
                 <Button disabled={busy} onClick={submit}>{busy && <Loader2 className="size-3.5 animate-spin" />} {publish ? "Publish Wish" : "Save Hidden"}</Button>
@@ -316,7 +318,7 @@ function PostWish({ eventId, eventName, onClose }: { eventId: number; eventName:
                         ? <video src={preview} controls className="aspect-video w-full rounded-xl bg-black" />
                         // eslint-disable-next-line @next/next/no-img-element
                         : <img src={preview} alt="" className="max-h-[240px] w-full rounded-xl object-contain" />}
-                    <Button size="icon" variant="secondary" className="absolute top-2 right-2 size-7" aria-label="Remove" onClick={() => setFile(null)}><X className="size-3.5" /></Button>
+                    <Button size="icon" variant="secondary" className="absolute top-2 right-2 size-9 tap-area sm:size-7" aria-label="Remove photo or video" onClick={() => setFile(null)}><X className="size-3.5" /></Button>
                 </div>
             ) : (
                 <div className="grid grid-cols-2 gap-2">
@@ -537,16 +539,18 @@ function WishSettingsDialog({ eventId, settings, onClose, inline }: { eventId: n
         try {
             await saveSettings.mutateAsync(s);
             if (filter) await saveFilter.mutateAsync(filter);
+            setFilter(null); // saved: the card on the Menu Settings page is no longer "changed"
             onClose();
         } catch {
             /* the hooks already showed the error */
         }
     };
     const busy = saveSettings.isPending || saveFilter.isPending;
+    const dirty = JSON.stringify(s) !== JSON.stringify(settings) || filter !== null || word.trim() !== "" || replace.trim() !== "";
 
     return (
         <SettingsShell inline={inline} title="Wish Settings" description="What participants can do and see in Wed Wishes."
-            onClose={onClose} busy={busy} className="max-h-[92vh] overflow-y-auto sm:max-w-lg"
+            onClose={onClose} busy={busy} dirty={dirty} className="max-h-[92vh] overflow-y-auto sm:max-w-lg"
             footer={<>
                 {!inline && <Button variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>}
                 <Button disabled={busy} onClick={save}>{busy && <Loader2 className="size-3.5 animate-spin" />} Save</Button>
@@ -579,7 +583,7 @@ function WishSettingsDialog({ eventId, settings, onClose, inline }: { eventId: n
                                 <Input value={word} onChange={(e) => setWord(e.target.value)} placeholder="Blocked word or phrase" className="h-8 text-[12.5px]"
                                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addWord(); } }} />
                                 <Input value={replace} onChange={(e) => setReplace(e.target.value)} placeholder="Replace with (***)" className="h-8 w-[130px] text-[12.5px]" />
-                                <Button size="sm" variant="outline" className="h-8" onClick={addWord}><Plus className="size-3.5" /></Button>
+                                <Button size="sm" variant="outline" className="relative h-8 tap-area" aria-label="Add blocked word" onClick={addWord}><Plus className="size-3.5" /></Button>
                             </div>
                             {f.words.length > 0 && (
                                 <div className="flex flex-wrap gap-1.5">

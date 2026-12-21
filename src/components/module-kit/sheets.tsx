@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Loader2, MoreHorizontal, TriangleAlert, X, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -15,6 +15,7 @@ import {
 import { cn } from "@/lib/utils";
 import { TONE_TEXT, type Tone } from "./tones";
 import { FormField } from "./form";
+import { useLeaveWarning } from "@/hooks/use-leave-warning";
 
 /**
  * Inside <InlineSheets>, an ActionSheet renders IN PLACE — a card in the page
@@ -33,10 +34,16 @@ export function InlineSheets({ children }: { children: React.ReactNode }) {
  * by default; in place inside <InlineSheets>.
  */
 export function ActionSheet({
-    open, onClose, icon: Icon, tone = "primary", title, subtitle, children, footer, width = 500, eyebrow, large,
+    open, onClose, icon: Icon, tone = "primary", title, subtitle, children, footer, width = 500, eyebrow, large, dirty,
 }: {
     open: boolean; onClose: () => void; icon?: LucideIcon; tone?: Tone; title: string; subtitle?: string;
     children: React.ReactNode; footer?: React.ReactNode; width?: number;
+    /**
+     * The form in it has unsaved changes: closing by a tap outside, Esc or the ✕
+     * asks "Discard changes?" first. The form's own Cancel and a save that closes
+     * call `onClose` directly, so they never ask.
+     */
+    dirty?: boolean;
     /**
      * The Wed Wishes panel designs (Jamal, 2026-11-09): a small pink line above a large title
      * ("QA TEST WEDDING · WED WISHES"), a floating rounded panel. `large` alone = same look with the icon.
@@ -44,9 +51,11 @@ export function ActionSheet({
     eyebrow?: string; large?: boolean;
 }) {
     const inline = useContext(InlineContext);
+    const { requestClose, discardPopup } = useDiscardGuard({ open, dirty, onClose });
     if (!inline && (eyebrow || large)) {
         return (
-            <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
+            <>
+            <Sheet open={open} onOpenChange={(o) => !o && requestClose()}>
                 <SheetContent side="right" showCloseButton={false}
                     className="w-full gap-0 overflow-hidden p-0 sm:my-3 sm:mr-3 sm:h-[calc(100%-1.5rem)] sm:max-w-none sm:rounded-2xl sm:border"
                     style={{ maxWidth: width }}>
@@ -61,12 +70,14 @@ export function ActionSheet({
                             <SheetTitle className="text-[18px] leading-tight font-bold">{title}</SheetTitle>
                             <SheetDescription className={cn("mt-0.5 text-[12px]", !subtitle && "sr-only")}>{subtitle || title}</SheetDescription>
                         </div>
-                        <Button size="icon" variant="outline" className="size-8 shrink-0 rounded-lg" onClick={onClose} aria-label="Close"><X className="size-4" /></Button>
+                        <Button size="icon" variant="outline" className="relative size-8 shrink-0 rounded-lg tap-area" onClick={requestClose} aria-label="Close"><X className="size-4" /></Button>
                     </div>
                     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto [&>*]:shrink-0 px-5 py-4 text-[12.5px]">{children}</div>
                     {footer && <div className="grid grid-cols-2 gap-2.5 border-t border-border px-5 py-3 [&>*]:h-9 [&>*]:text-[13px]">{footer}</div>}
                 </SheetContent>
             </Sheet>
+            {discardPopup}
+            </>
         );
     }
     const head = (titleEl: React.ReactNode, subEl: React.ReactNode) => (
@@ -77,7 +88,7 @@ export function ActionSheet({
                 </span>
             )}
             <div className="min-w-0 flex-1">{titleEl}{subEl}</div>
-            <Button size="icon" variant="outline" className="size-8 shrink-0" onClick={onClose} aria-label="Close"><X className="size-4" /></Button>
+            <Button size="icon" variant="outline" className="relative size-8 shrink-0 tap-area" onClick={requestClose} aria-label="Close"><X className="size-4" /></Button>
         </div>
     );
     if (inline) {
@@ -90,11 +101,13 @@ export function ActionSheet({
                 )}
                 <div className="flex flex-col gap-3 p-4 text-[12.5px]">{children}</div>
                 {footer && <div className="grid grid-cols-[1fr_1.6fr] gap-3 border-t border-border px-4 py-3">{footer}</div>}
+                {discardPopup}
             </div>
         );
     }
     return (
-        <Sheet open={open} onOpenChange={(o) => !o && onClose()}>
+        <>
+        <Sheet open={open} onOpenChange={(o) => !o && requestClose()}>
             <SheetContent side="right" showCloseButton={false} className="w-full gap-0 p-0 sm:max-w-none" style={{ maxWidth: width }}>
                 {/* Compact (Jamal, 2026-11-10): 16px title, 12.5px body, 36px footer buttons — every module's slide-in. */}
                 {head(
@@ -105,7 +118,31 @@ export function ActionSheet({
                 {footer && <div className="grid grid-cols-[1fr_2fr] gap-3 border-t border-border px-4 py-3 [&>*]:h-9 [&>*]:text-[13px]">{footer}</div>}
             </SheetContent>
         </Sheet>
+        {discardPopup}
+        </>
     );
+}
+
+/**
+ * "Discard changes?" for any closable form (an ActionSheet, or a Dialog such as
+ * the guest notes ones). `requestClose` is what a tap outside, Esc or ✕ calls:
+ * with unsaved changes it asks first (centre popup), otherwise it just closes.
+ * While open with unsaved changes, reloading or leaving the page gets the
+ * browser's own "Leave site?" prompt. Render `discardPopup` next to the form.
+ */
+export function useDiscardGuard({ open, dirty, onClose }: { open: boolean; dirty?: boolean; onClose: () => void }) {
+    const [askDiscard, setAskDiscard] = useState(false);
+    useLeaveWarning(open && Boolean(dirty));
+    const requestClose = () => (dirty ? setAskDiscard(true) : onClose());
+    const discardPopup = (
+        <DeletePopup
+            open={askDiscard} onClose={() => setAskDiscard(false)}
+            title="Discard changes?" confirmLabel="Discard"
+            description="What you entered here has not been saved. It will be lost if you close."
+            onConfirm={() => { setAskDiscard(false); onClose(); }}
+        />
+    );
+    return { requestClose, discardPopup };
 }
 
 /** A bordered block with a bold title and label / value rows ("Contact Information"). */
@@ -151,6 +188,26 @@ export function DeletePopup({
     open: boolean; onClose: () => void; title: string; description: React.ReactNode;
     confirmLabel?: string; busy?: boolean; onConfirm: () => void;
 }) {
+    // A second tap can land before `busy` turns the button grey (the request starts
+    // a moment later), so a ref locks Delete at once. Unlocked when the request
+    // settles, when the popup opens again, or after 1 s if nothing started.
+    const locked = useRef(false);
+    const busyNow = useRef(busy);
+    useEffect(() => {
+        if (busyNow.current && !busy) locked.current = false;
+        busyNow.current = busy;
+    }, [busy]);
+    useEffect(() => {
+        if (open) locked.current = false;
+    }, [open]);
+    const confirm = () => {
+        if (locked.current) return;
+        locked.current = true;
+        onConfirm();
+        window.setTimeout(() => {
+            if (!busyNow.current) locked.current = false;
+        }, 1000);
+    };
     return (
         <Dialog open={open} onOpenChange={(o) => !o && !busy && onClose()}>
             <DialogContent>
@@ -160,7 +217,7 @@ export function DeletePopup({
                 </DialogHeader>
                 <DialogFooter>
                     <Button variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
-                    <Button variant="destructive" disabled={busy} onClick={onConfirm}>
+                    <Button variant="destructive" disabled={busy} onClick={confirm}>
                         {busy && <Loader2 className="size-3.5 animate-spin" />} {confirmLabel}
                     </Button>
                 </DialogFooter>

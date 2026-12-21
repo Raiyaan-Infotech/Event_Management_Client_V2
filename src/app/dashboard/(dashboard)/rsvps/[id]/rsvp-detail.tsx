@@ -15,8 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 import {
-    useRsvp, BUCKET_LABEL, BUCKET_STYLE, formatDate, formatTime,
-    type TimelineEntry,
+    useRsvp, BUCKET_LABEL, BUCKET_STYLE, formatTime, type TimelineEntry, useRsvpDate,
 } from '@/hooks/use-rsvps';
 import { useDateFormatter } from '@/hooks/use-client-settings';
 import { useEventHref } from "@/lib/event-workspace";
@@ -45,6 +44,7 @@ import { useEventHref } from "@/lib/event-workspace";
  * The keys are shown as given rather than dressed up as questions nobody wrote.
  */
 export default function RsvpDetailScreen({ rsvpId }: { rsvpId: number }) {
+    const formatDate = useRsvpDate();
     const wsHref = useEventHref();
     const { data, isLoading, isError } = useRsvp(rsvpId);
     const fmt = useDateFormatter();
@@ -383,7 +383,7 @@ export default function RsvpDetailScreen({ rsvpId }: { rsvpId: number }) {
                                                     </TableCell>
                                                     <TableCell className="text-end">
                                                         <Button asChild size="sm" variant="ghost">
-                                                            <Link href={wsHref(`/dashboard/rsvps/${l.id}`)}>
+                                                            <Link href={wsHref(`/dashboard/rsvps/${l.id}`)} aria-label={`View RSVP for ${l.event?.name ?? 'this event'}`}>
                                                                 <ArrowLeft className="size-3.5 rotate-180" />
                                                             </Link>
                                                         </Button>

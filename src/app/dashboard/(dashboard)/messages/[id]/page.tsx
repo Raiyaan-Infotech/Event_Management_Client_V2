@@ -1,5 +1,7 @@
 import MessageDetail from './message-detail';
 
+export const metadata = { title: 'Message' };
+
 /**
  * One message campaign.
  *

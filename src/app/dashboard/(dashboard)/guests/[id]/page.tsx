@@ -3,6 +3,8 @@ import { GuestForm } from "../_components/guest-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
+export const metadata = { title: "Edit Guest" };
+
 /**
  * Edit Guest — same form as Add, prefilled and PUTting.
  * In Next 16 `params` is a Promise and must be awaited.

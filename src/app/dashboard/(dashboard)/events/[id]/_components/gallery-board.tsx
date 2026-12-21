@@ -22,9 +22,10 @@ import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-    ActionSheet, CharCount, CountTabs, DeletePopup, FormField, ModuleHeader, Notice, NumberStepper, Pager, PhotoDropzone, SearchBox, SortSelect, StatTile, StatusPill,
+    ActionSheet, CharCount, CountTabs, DeletePopup, FieldError, FormField, ModuleHeader, Notice, NumberStepper, Pager, PhotoDropzone, SearchBox, SortSelect, StatTile, StatusPill, useDiscardGuard,
 } from "@/components/module-kit";
 import { cn } from "@/lib/utils";
+import { useChangedSinceOpen } from "@/hooks/use-changed-since-open";
 import { mediaUrl } from "@/lib/media-url";
 import { useDateFormatter } from "@/hooks/use-client-settings";
 import { useClientProfile } from "@/hooks/use-client-portal";
@@ -267,7 +268,12 @@ function Overview({
                         <tbody>{shown.map((f) => (
                             <tr key={f.id} className={cn("cursor-pointer border-b border-border last:border-0 hover:bg-muted/30", sel.includes(f.id) && "bg-primary/5")} onClick={() => onOpen(f.id)}>
                                 <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>{!f.is_default && <Checkbox checked={sel.includes(f.id)} onCheckedChange={() => toggle(f.id)} />}</td>
-                                <td className="px-3 py-2 font-semibold">{f.name}{f.is_default && <StatusPill tone="primary" className="ml-2">Default</StatusPill>}</td>
+                                {/* The name is the row's real button (keyboard + screen reader); a tap anywhere on the row still opens it. */}
+                                <td className="px-3 py-2 font-semibold">
+                                    <button type="button" className="rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1" aria-label={`Open folder ${f.name}`}
+                                        onClick={(e) => { e.stopPropagation(); onOpen(f.id); }}>{f.name}</button>
+                                    {f.is_default && <StatusPill tone="primary" className="ml-2">Default</StatusPill>}
+                                </td>
                                 <td className="px-3 py-2 capitalize">{f.folder_type ?? "mixed"}</td>
                                 <td className="px-3 py-2">{f.counts?.images ?? 0}</td><td className="px-3 py-2">{f.counts?.videos ?? 0}</td>
                                 <td className="px-3 py-2">{f.counts?.shorts ?? 0}</td><td className="px-3 py-2">{f.item_count}</td>
@@ -291,13 +297,13 @@ function Overview({
             </div>
 
             <DeletePopup
-                open={!!deleting} onClose={() => setDeleting(null)} busy={remove.isPending} confirmLabel="Delete Folder"
-                title="Delete Folder?"
+                open={!!deleting} onClose={() => setDeleting(null)} busy={remove.isPending}
+                title="Delete folder?"
                 description={<>&ldquo;{deleting?.name}&rdquo; will be removed. Its {deleting?.item_count ?? 0} files move to Media — nothing is deleted.</>}
                 onConfirm={() => deleting && remove.mutate(deleting.id, { onSuccess: () => { setSel((s) => s.filter((x) => x !== deleting.id)); setDeleting(null); } })}
             />
             <DeletePopup
-                open={bulkDelete} onClose={() => setBulkDelete(false)} busy={removeMany.isPending} confirmLabel="Delete Folders"
+                open={bulkDelete} onClose={() => setBulkDelete(false)} busy={removeMany.isPending}
                 title={`Delete ${picked.length} folder${picked.length === 1 ? "" : "s"}?`}
                 description={<>{picked.map((f) => `“${f.name}”`).join(", ")} will be removed. Their {picked.reduce((n, f) => n + f.item_count, 0)} files move to Media — nothing is deleted.</>}
                 onConfirm={() => removeMany.mutate(sel, { onSettled: () => { setBulkDelete(false); setSel([]); } })}
@@ -335,7 +341,7 @@ function FolderCard({ f, selected, onSelect, onOpen, onEdit, onUpload, onDelete 
         <div className={cn("flex gap-3 rounded-xl border bg-card p-3 transition hover:border-primary/40", selected ? "border-primary ring-1 ring-primary/30" : f.is_default ? "border-primary/30 bg-primary/[0.03]" : "border-border")}>
             {/* Checkbox (design 00). The default folder has none: it cannot be deleted. */}
             <span className="w-4 shrink-0 pt-0.5">{onSelect && <Checkbox checked={!!selected} onCheckedChange={onSelect} aria-label={`Select ${f.name}`} />}</span>
-            <button type="button" onClick={onOpen} className="relative h-[78px] w-[92px] shrink-0">
+            <button type="button" onClick={onOpen} aria-label={`Open folder ${f.name}`} className="relative h-[78px] w-[92px] shrink-0">
                 <span className="absolute inset-0 translate-x-1.5 -translate-y-1.5 rounded-lg border border-border bg-muted" />
                 <span className="absolute inset-0 translate-x-0.5 -translate-y-0.5 rounded-lg border border-border bg-muted/70" />
                 <span className="absolute inset-0 overflow-hidden rounded-lg border border-border bg-primary/5">
@@ -352,7 +358,7 @@ function FolderCard({ f, selected, onSelect, onOpen, onEdit, onUpload, onDelete 
                             : <p className="truncate text-[11px] text-muted-foreground capitalize">{f.folder_type && f.folder_type !== "mixed" ? `${f.folder_type} only` : f.description || "Images, videos and shorts"}</p>}
                     </button>
                     <DropdownMenu>
-                        <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="size-7 shrink-0" aria-label="Folder actions"><MoreVertical className="size-4" /></Button></DropdownMenuTrigger>
+                        <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="relative size-9 tap-area sm:size-7 shrink-0" aria-label="Folder actions"><MoreVertical className="size-4" /></Button></DropdownMenuTrigger>
                         <DropdownMenuContent align="end" className="w-44">
                             <DropdownMenuItem onClick={onOpen} className="gap-2 text-[13px]"><Eye className="size-4" /> Open</DropdownMenuItem>
                             <DropdownMenuItem onClick={onUpload} className="gap-2 text-[13px]"><Upload className="size-4" /> Upload Here</DropdownMenuItem>
@@ -428,7 +434,7 @@ function FolderView({
 
     const menu = (i: GalleryItem) => (
         <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="size-7 shrink-0" aria-label="File actions" onClick={(e) => e.stopPropagation()}><MoreVertical className="size-4" /></Button></DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="relative size-9 tap-area sm:size-7 shrink-0" aria-label="File actions" onClick={(e) => e.stopPropagation()}><MoreVertical className="size-4" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
                 <DropdownMenuItem className="gap-2 text-[13px]" onClick={() => setViewer(shown.indexOf(i))}><Eye className="size-4" /> View Full Screen</DropdownMenuItem>
                 <DropdownMenuItem className="gap-2 text-[13px]" onClick={() => setPicked(i.id)}><Info className="size-4" /> Details</DropdownMenuItem>
@@ -445,7 +451,7 @@ function FolderView({
     );
 
     const iconBtn = (I: LucideIcon, label: string, fn: () => void, danger?: boolean) => (
-        <Button size="icon" variant="ghost" className={cn("size-7", danger && "text-destructive hover:text-destructive")} aria-label={label} title={label}
+        <Button size="icon" variant="ghost" className={cn("relative size-9 tap-area sm:size-7", danger && "text-destructive hover:text-destructive")} aria-label={label} title={label}
             onClick={(e) => { e.stopPropagation(); fn(); }}><I className="size-3.5" /></Button>
     );
     /** The file table — List View, and (compact) the preview under the grid. */
@@ -463,14 +469,18 @@ function FolderView({
                         <tr key={i.id} className={cn("cursor-pointer border-b border-border last:border-0 hover:bg-muted/30", (picked === i.id || sel.includes(i.id)) && "bg-primary/5")} onClick={() => tap(i.id)}>
                             {multi && <td className="px-3 py-1.5"><Checkbox checked={sel.includes(i.id)} onCheckedChange={() => tap(i.id)} onClick={(e) => e.stopPropagation()} /></td>}
                             <td className="px-3 py-1.5"><Thumb item={i} className="h-9 w-12 rounded" /></td>
-                            <td className="max-w-[220px] truncate px-3 py-1.5 font-medium" title={name(i)}>{name(i)}</td>
+                            <td className="max-w-[220px] truncate px-3 py-1.5 font-medium" title={name(i)}>
+                                {/* The row's real button (keyboard + screen reader); a tap anywhere on the row does the same. */}
+                                <button type="button" className="max-w-full truncate rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1" aria-pressed={multi ? sel.includes(i.id) : undefined} aria-label={`${multi ? "Select" : "Show details of"} ${name(i)}`}
+                                    onClick={(e) => { e.stopPropagation(); tap(i.id); }}>{name(i)}</button>
+                            </td>
                             <td className="px-3 py-1.5"><StatusPill tone={k.tone} icon={k.icon}>{k.label}</StatusPill></td>
                             <td className="px-3 py-1.5 whitespace-nowrap">{bytes(i.size_bytes)}</td>
                             <td className="px-3 py-1.5">{secs(i.duration_seconds) || "—"}</td>
                             <td className="px-3 py-1.5 whitespace-nowrap">{i.created_at ? fmt(i.created_at, true) : "—"}</td>
                             <td className="px-3 py-1.5 whitespace-nowrap">{uploader(i)}</td>
                             <td className="px-3 py-1.5" onClick={(e) => e.stopPropagation()}>
-                                <span className="flex items-center justify-end gap-0.5">
+                                <span className="flex items-center justify-end gap-2 sm:gap-0.5">
                                     {iconBtn(Pencil, "Rename", () => setRenaming(i))}
                                     {iconBtn(Download, "Download", () => download([i]))}
                                     {iconBtn(FolderInput, "Move to Folder", () => setMoving({ ids: [i.id], copy: false }))}
@@ -548,7 +558,7 @@ function FolderView({
                             const on = sel.includes(i.id);
                             return (
                                 <div key={i.id} className={cn("group overflow-hidden rounded-xl border bg-card transition", picked === i.id || on ? "border-primary ring-1 ring-primary/30" : "border-border hover:border-primary/40")}>
-                                    <button type="button" className="relative block aspect-[4/3] w-full" onClick={() => tap(i.id)} onDoubleClick={() => setViewer(shown.indexOf(i))}>
+                                    <button type="button" className="relative block aspect-[4/3] w-full" aria-label={name(i)} aria-pressed={multi ? on : undefined} onClick={() => tap(i.id)} onDoubleClick={() => setViewer(shown.indexOf(i))}>
                                         <Thumb item={i} className="size-full" />
                                         {(multi || on) && <span className={cn("absolute top-1.5 left-1.5 grid size-5 place-items-center rounded border-2 border-white bg-black/30", on && "bg-primary")}>{on && <Check className="size-3 text-white" />}</span>}
                                         <span className="absolute bottom-1.5 left-1.5 inline-flex items-center gap-1 rounded bg-black/60 px-1.5 py-0.5 text-[10.5px] text-white"><k.icon className="size-3" /> {secs(i.duration_seconds) || k.label}</span>
@@ -586,7 +596,7 @@ function FolderView({
             {viewer !== null && shown[viewer] && <MediaViewer items={shown} index={viewer} onIndex={setViewer} onClose={() => setViewer(null)} />}
             <DeletePopup
                 open={!!deleting} onClose={() => setDeleting(null)} busy={bulk.isPending}
-                title={`Delete ${deleting?.length === 1 ? "this file" : `${deleting?.length} files`}?`}
+                title={`Delete ${deleting?.length === 1 ? "file" : `${deleting?.length} files`}?`}
                 description="They are removed from Media and from the event app. This cannot be undone."
                 onConfirm={() => deleting && bulk.mutate({ ids: deleting, action: "delete" }, {
                     onSuccess: () => { setDeleting(null); setSel([]); if (picked && deleting.includes(picked)) setPicked(null); },
@@ -632,7 +642,7 @@ function DetailPanel({
             <div className="flex items-start gap-2 border-b border-border px-3 py-2.5">
                 <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary/10 text-primary"><k.icon className="size-4" /></span>
                 <div className="min-w-0 flex-1"><p className="truncate text-[13.5px] font-bold" title={name}>{name}</p><p className="text-[11.5px] text-muted-foreground">{k.label} • {bytes(item.size_bytes)}</p></div>
-                <Button size="icon" variant="ghost" className="size-7" onClick={onClose} aria-label="Close"><X className="size-4" /></Button>
+                <Button size="icon" variant="ghost" className="relative size-9 tap-area sm:size-7" onClick={onClose} aria-label="Close"><X className="size-4" /></Button>
             </div>
             <div className="p-3">
                 {item.type === "video"
@@ -721,25 +731,36 @@ function DetailPanel({
 function RenameDialog({ eventId, item, current, onClose }: { eventId: number; item: GalleryItem; current: string; onClose: () => void }) {
     const update = useUpdateGalleryItem(eventId);
     const [value, setValue] = useState(current);
+    const [tried, setTried] = useState(false);
     const v = value.trim();
+    const { requestClose, discardPopup } = useDiscardGuard({ open: true, dirty: value !== current, onClose });
     const save = () => {
-        if (!v) { toast.error("Please enter a name."); return; }
+        setTried(true);
+        if (!v) return;
         update.mutate({ id: item.id, data: { title: v } }, { onSuccess: () => { toast.success("Renamed"); onClose(); } });
     };
+    const missing = tried && !v;
     return (
-        <Dialog open onOpenChange={(o) => !o && onClose()}>
+        <>
+        {discardPopup}
+        <Dialog open onOpenChange={(o) => !o && requestClose()}>
             <DialogContent className="sm:max-w-md">
                 <DialogHeader>
                     <DialogTitle>Rename</DialogTitle>
                     <DialogDescription>The name shown in Media and the event app.</DialogDescription>
                 </DialogHeader>
-                <Input value={value} maxLength={150} autoFocus onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} />
+                <div className="flex flex-col gap-1">
+                    <Input value={value} maxLength={150} autoFocus aria-label="Name" aria-invalid={missing || undefined} aria-describedby={missing ? "rename-error" : undefined}
+                        onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} />
+                    {missing && <FieldError id="rename-error">Please enter a name.</FieldError>}
+                </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose}>Cancel</Button>
                     <Button disabled={update.isPending || !v || v === current} onClick={save}>Save</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+        </>
     );
 }
 
@@ -759,7 +780,7 @@ function MoveSheet({
     const list = folders.filter((f) => (copy || f.id !== from) && (!search.trim() || f.name.toLowerCase().includes(search.trim().toLowerCase())));
     const verb = copy ? "Copy" : "Move";
     return (
-        <ActionSheet open onClose={onClose} icon={copy ? Copy : FolderInput} title={`${verb} Files`} subtitle={`${verb} selected media files to another folder.`}
+        <ActionSheet open onClose={onClose} dirty={to !== null} icon={copy ? Copy : FolderInput} title={`${verb} Files`} subtitle={`${verb} selected media files to another folder.`}
             footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={!to || !fits || bulk.isPending} onClick={() => to && bulk.mutate({ ids: items.map((i) => i.id), action: copy ? "copy" : "move", category_id: to }, { onSuccess: () => onDone(to) })}><Folder className="size-3.5" /> {verb} {fits} {fits === 1 ? "File" : "Files"}</Button></>}>
             <div className="flex items-center gap-3 rounded-xl border border-primary/15 bg-primary/5 p-3">
                 <span className="grid size-10 place-items-center rounded-lg bg-card text-primary"><ImageIcon className="size-5" /></span>
@@ -805,20 +826,24 @@ function FolderSheet({ eventId, folder, count, onClose }: { eventId: number; fol
     const [position, setPosition] = useState(folder ? (folder.sort_order ?? 0) + 1 : count + 1);
     const [notes, setNotes] = useState(folder?.notes ?? "");
     const [tried, setTried] = useState(false);
+    const dirty = useChangedSinceOpen([name, description, image, type, position, notes]);
     const isDefault = !!folder?.is_default;
+    const nameMissing = tried && !name.trim();
     const submit = () => {
         setTried(true);
-        if (!name.trim()) return toast.error("Please enter a folder name.");
+        if (!name.trim()) return;
         save.mutate({
             id: folder?.id,
             data: { ...(isDefault ? {} : { name: name.trim(), folder_type: type, position }), description: description.trim() || null, cover_image: image, notes: notes.trim() || null },
         }, { onSuccess: onClose });
     };
     return (
-        <ActionSheet open onClose={onClose} icon={FolderPlus} title={folder ? "Edit Folder" : "Create New Folder"} subtitle="Organize your event media by creating a new folder."
+        <ActionSheet open onClose={onClose} dirty={dirty} icon={FolderPlus} title={folder ? "Edit Folder" : "Create New Folder"} subtitle="Organize your event media by creating a new folder."
             footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={save.isPending} onClick={submit}>{save.isPending ? <Loader2 className="size-3.5 animate-spin" /> : <Folder className="size-3.5" />} Save Folder</Button></>}>
             <FormField label="Folder Name" required>
-                <Input value={name} maxLength={120} disabled={isDefault} placeholder="Enter folder name (e.g., Mehndi, Haldi, Highlights)" onChange={(e) => setName(e.target.value)} className={cn("h-9", tried && !name.trim() && "border-destructive")} />
+                <Input value={name} maxLength={120} disabled={isDefault} placeholder="Enter folder name (e.g., Mehndi, Haldi, Highlights)" onChange={(e) => setName(e.target.value)} className={cn("h-9", nameMissing && "border-destructive")}
+                    aria-label="Folder name" aria-invalid={nameMissing || undefined} aria-describedby={nameMissing ? "folder-name-error" : undefined} />
+                {nameMissing && <FieldError id="folder-name-error">Please enter a folder name.</FieldError>}
             </FormField>
             <FormField label="Description">
                 <Textarea value={description} maxLength={200} rows={2} placeholder="Briefly describe what this folder contains..." onChange={(e) => setDescription(e.target.value)} />
@@ -1003,7 +1028,7 @@ function UploadSheet({
     const DropIcon = type === "image" ? Images : type === "video" ? Film : Zap;
 
     return (
-        <ActionSheet open onClose={close} icon={CloudUpload} title="Upload Media" subtitle="Add photos, videos or short videos to the selected folder." width={540}
+        <ActionSheet open onClose={close} dirty={pending > 0} icon={CloudUpload} title="Upload Media" subtitle="Add photos, videos or short videos to the selected folder." width={540}
             footer={<>
                 <Button variant="outline" className="h-11" disabled={busy} onClick={close}>Cancel</Button>
                 <Button className="h-11" disabled={!pending || busy || type === "short"} onClick={uploadAll}>

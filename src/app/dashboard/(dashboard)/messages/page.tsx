@@ -440,7 +440,7 @@ function Row({ campaign: c, fmt }: {
             </TableCell>
             <TableCell className="text-end">
                 <Button asChild size="icon" variant="ghost" className="size-8">
-                    <Link href={`/dashboard/messages/${c.id}`} title="Open this message">
+                    <Link href={`/dashboard/messages/${c.id}`} title="Open this message" aria-label="Open this message">
                         <ArrowRight className="size-3.5" />
                     </Link>
                 </Button>

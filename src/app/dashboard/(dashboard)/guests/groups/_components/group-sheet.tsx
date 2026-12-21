@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
+import { useChangedSinceOpen } from "@/hooks/use-changed-since-open";
 import { Check, Globe, Lock, Pencil, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CharCount, FormField, FormPanel } from "@/components/module-kit";
+import { CharCount, FieldError, FormField, FormPanel } from "@/components/module-kit";
 import { cn } from "@/lib/utils";
 import { useCreateGuestGroup, useUpdateGuestGroup, type GroupPayload, type GuestGroup } from "@/hooks/use-guests";
 
@@ -26,6 +26,7 @@ export function GroupSheet({ group, onClose, onSaved }: { group?: GuestGroup | n
     const [visibility, setVisibility] = useState<"private" | "public">(group?.visibility ?? "private");
     const [isDefault, setIsDefault] = useState(!!group?.is_default);
     const [error, setError] = useState(false);
+    const dirty = useChangedSinceOpen([name, description, color, visibility, isDefault]);
     const done = () => { onSaved?.(); onClose(); };
     const create = useCreateGuestGroup(done);
     const update = useUpdateGuestGroup(done);
@@ -33,7 +34,7 @@ export function GroupSheet({ group, onClose, onSaved }: { group?: GuestGroup | n
 
     const save = () => {
         if (saving) return;
-        if (!name.trim()) { setError(true); toast.error("Please enter the group name."); return; }
+        if (!name.trim()) { setError(true); return; } // shown under the field
         const payload: GroupPayload = {
             name: name.trim(), description: description.trim() || null, color, visibility, is_default: isDefault,
         };
@@ -45,7 +46,7 @@ export function GroupSheet({ group, onClose, onSaved }: { group?: GuestGroup | n
         <FormPanel
             icon={isEdit ? Pencil : UsersRound} title={isEdit ? "Edit Group" : "Add Group"}
             subtitle={isEdit ? "Update this group's details." : "Create a group to organize your guests easily."}
-            sheet={{ open: true, onClose }}
+            sheet={{ open: true, onClose, dirty }}
             footer={(
                 <>
                     <Button variant="outline" onClick={onClose}>Cancel</Button>
@@ -69,7 +70,9 @@ export function GroupSheet({ group, onClose, onSaved }: { group?: GuestGroup | n
 
             <FormField label="Group Name" required>
                 <Input value={name} maxLength={120} placeholder="Enter group name" onChange={(e) => { setName(e.target.value); setError(false); }}
-                    className={cn("h-9", error && "border-destructive")} />
+                    className={cn("h-9", error && "border-destructive")} aria-label="Group name"
+                    aria-invalid={error || undefined} aria-describedby={error ? "group-name-error" : undefined} />
+                {error && <FieldError id="group-name-error">Please enter the group name.</FieldError>}
             </FormField>
             <FormField label="Description" hint=" (Optional)">
                 <Textarea value={description} maxLength={500} rows={3} placeholder="Add a short description about this group" onChange={(e) => setDescription(e.target.value)} />

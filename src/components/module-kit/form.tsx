@@ -27,6 +27,16 @@ export function FormField({
     );
 }
 
+/**
+ * The red line under a field that failed a check ("Please enter a name.").
+ * Give it an `id` and point the field at it: aria-invalid + aria-describedby={id},
+ * so a screen reader reads the problem with the field. Toasts stay for
+ * server / network errors only.
+ */
+export function FieldError({ id, children }: { id: string; children: React.ReactNode }) {
+    return <p id={id} className="text-[11.5px] font-medium text-destructive">{children}</p>;
+}
+
 /** ⓘ grey help line under a field. */
 export function FieldNote({ children }: { children: React.ReactNode }) {
     return <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><Info className="size-3 shrink-0" /> {children}</p>;

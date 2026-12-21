@@ -268,7 +268,7 @@ export function NearbyPanel({ event }: { event: ClientEvent }) {
 
             <DeletePopup
                 open={!!deleting} onClose={() => setDeleting(null)} busy={remove.isPending}
-                title="Delete this place?"
+                title="Delete place?"
                 description={<>&ldquo;{deleting?.name}&rdquo; will be removed from Near By.</>}
                 onConfirm={() => deleting && remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
             />
@@ -344,7 +344,7 @@ function AddNearbySheet({
                     <DynamicIcon name="logos:google-icon" className="pointer-events-none absolute top-1/2 left-3 size-[18px] -translate-y-1/2" />
                     <Input
                         ref={searchRef} value={text} onChange={(e) => setText(e.target.value)} disabled={!venueReady}
-                        placeholder="Search hotel, restaurant, hospital, ATM..." className="h-10 rounded-lg pr-10 pl-10 !text-[13px]"
+                        placeholder="Search hotel, restaurant, hospital, ATM..." className="h-10 rounded-lg pr-10 pl-10 md:!text-[13px]"
                     />
                     {text
                         ? <button type="button" aria-label="Clear" onClick={() => setText("")} className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground"><X className="size-4" /></button>

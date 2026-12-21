@@ -26,6 +26,7 @@ import { ApiError } from "@/lib/api-client";
 import { SignInPrompt } from "@/components/common/sign-in-prompt";
 import { DashboardBookingState } from "./_components/dashboard-booking-state";
 import { PageLoader } from "@/components/common/page-loader";
+import { layoutYmd, useDateLayout, type DateLayout } from "@/hooks/use-client-settings";
 
 /**
  * Organizer dashboard — the client portal's first page (Jamal's design, 2026-11-13).
@@ -59,15 +60,12 @@ const FILTERS: { value: "all" | DerivedStatus; label: string }[] = [
     { value: "draft", label: "Draft" },
 ];
 
-const pretty = (d: string | null) => {
-    if (!d) return "Date not set";
-    const [y, m, day] = d.split("-").map(Number);
-    return `${String(day).padStart(2, "0")} ${MONTHS[(m || 1) - 1]} ${y}`;
-};
+const prettyWith = (layout: DateLayout) => (d: string | null) => (d ? layoutYmd(layout, d) : "Date not set");
 const pct = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0);
 const fmt = (n: number | undefined) => fmtCount(n);
 
 export default function DashboardPage() {
+    const pretty = prettyWith(useDateLayout());
     const router = useRouter();
     const thisYear = new Date().getFullYear();
     const [range, setRange] = useState<string>(String(thisYear));
@@ -206,9 +204,10 @@ export default function DashboardPage() {
                 </div>
 
                 {/* Fits the card: no side scroll (Jamal, 2026-11-14). Small type, tight cells,
-                    the RSVP key on its own line. */}
-                <div className="overflow-hidden rounded-lg border">
-                    <table className="w-full text-[11px]">
+                    the RSVP key on its own line. Below `lg` ten columns cannot fit, so there the
+                    table scrolls inside its card and Actions stays reachable (2026-12-20). */}
+                <div className="overflow-x-auto rounded-lg border lg:overflow-hidden">
+                    <table className="w-full min-w-[800px] text-[11px] lg:min-w-0">
                         <thead className="bg-muted/40 text-left align-bottom text-[10.5px] font-semibold text-muted-foreground">
                             <tr>
                                 <th className="px-2 py-2">#</th>

@@ -18,6 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { ActionSheet, DeletePopup } from "@/components/module-kit/sheets";
 import { cn } from "@/lib/utils";
 import type { ClientEvent } from "@/hooks/use-client-events";
+import { layoutLocal, useDateLayout, type DateLayout } from "@/hooks/use-client-settings";
 import type { TemplateOption } from "@/hooks/use-client-portal";
 import type { InvitationData } from "@/components/common/invitation-card";
 import { TemplateArtwork } from "@/components/common/template-artwork";
@@ -72,15 +73,19 @@ const RANGES = [
 const STATUSES: CampaignStatus[] = ["completed", "scheduled", "sending", "failed"];
 const ALL = "all";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-/** "10 Nov 2026, 11:30 AM" */
-export const fullStamp = (iso?: string | null) => {
+/** "10/11/2026, 11:30 AM" — the local day in the client's Date Format, then the time. */
+const stampWith = (layout: DateLayout) => (iso?: string | null) => {
     if (!iso) return "—";
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return "—";
     const h = d.getHours();
-    return `${String(d.getDate()).padStart(2, "0")} ${MONTHS[d.getMonth()]} ${d.getFullYear()}, ${String(h % 12 || 12).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+    return `${layoutLocal(layout, d)}, ${String(h % 12 || 12).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 };
+type Stamp = ReturnType<typeof stampWith>;
+function useFullStamp() {
+    const layout = useDateLayout();
+    return useMemo(() => stampWith(layout), [layout]);
+}
 const pct = (n: number, of: number) => (of > 0 ? `${((n / of) * 100).toFixed(1).replace(/\.0$/, "")}%` : "0%");
 const num = (n: number) => n.toLocaleString("en-IN");
 
@@ -112,6 +117,7 @@ export function InvitationHistory({
     onNew: () => void;
     onEditAgain: (c: InvitationCampaignDetail) => void;
 }) {
+    const fullStamp = useFullStamp();
     const [channel, setChannel] = useState<string>(ALL);
     const [searchText, setSearchText] = useState("");
     const [search, setSearch] = useState("");
@@ -165,7 +171,7 @@ export function InvitationHistory({
         setBusyKey(c.key);
         try {
             const res = await fetchCampaignRows(event.id, c.key);
-            downloadCsv(c, res.rows, templateName(c.template_code));
+            downloadCsv(c, res.rows, templateName(c.template_code), fullStamp);
         } catch {
             toast.error("Could not export the report.");
         } finally {
@@ -328,7 +334,7 @@ export function InvitationHistory({
             )}
             <DeletePopup
                 open={!!deleting} onClose={() => setDeleting(null)} busy={del.isPending}
-                title="Delete this invitation?"
+                title="Delete invitation?"
                 description={deleting?.status === "scheduled"
                     ? <>&ldquo;{deleting.name}&rdquo; is scheduled and will <strong>not be sent</strong>. Your guests stay on the guest list.</>
                     : <>&ldquo;{deleting?.name}&rdquo; and its delivery history will be removed from Invitation History. Guests who already got it keep it, and your guests stay on the guest list.</>}
@@ -401,6 +407,7 @@ function CampaignDetails({
     onClose: () => void;
     onExport: () => void;
 }) {
+    const fullStamp = useFullStamp();
     const [page, setPage] = useState(1);
     const [show, setShow] = useState(ALL);
     const [removing, setRemoving] = useState<InvitationSendRow | null>(null);
@@ -487,7 +494,7 @@ function CampaignDetails({
             {pages > 1 && <div className="flex justify-end"><Pager page={page} pages={pages} onPage={setPage} /></div>}
             <DeletePopup
                 open={!!removing} onClose={() => setRemoving(null)} busy={remove.isPending} confirmLabel="Remove"
-                title="Remove this guest from the invitation?"
+                title="Remove guest from invitation?"
                 description={<>{removing?.guest?.name ?? "This guest"} leaves this invitation&apos;s list and counts. The guest stays on your guest list.</>}
                 onConfirm={() => removing && remove.mutate(removing.id, { onSuccess: () => setRemoving(null) })}
             />
@@ -501,7 +508,7 @@ const csvCell = (v: unknown) => {
     const s = String(v ?? "");
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
-function downloadCsv(c: InvitationCampaign, rows: InvitationSendRow[], templateLabel: string) {
+function downloadCsv(c: InvitationCampaign, rows: InvitationSendRow[], templateLabel: string, fullStamp: Stamp) {
     const head = ["Campaign", "Channel", "Template", "Guest", "Email", "Mobile", "Group", "Status", "Sent At", "Opened At", "Clicked At", "Failed Reason"];
     const lines = rows.map((r) => [
         c.name, CHANNEL_META[c.channel].tab, templateLabel, r.guest?.name ?? "Removed guest", r.guest?.email ?? "",

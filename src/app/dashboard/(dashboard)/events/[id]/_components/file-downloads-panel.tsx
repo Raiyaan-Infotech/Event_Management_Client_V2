@@ -318,9 +318,9 @@ function RemovePopup({ eventId, row, onClose }: { eventId: number; row: Download
     const remove = useRemoveFromDownloads(eventId, onClose);
     return (
         <DeletePopup
-            open onClose={onClose} title="Remove Participant"
+            open onClose={onClose} title="Remove from downloads?"
             description={`Remove ${row.participant?.name ?? "this participant"} and all of their downloads from this list? They stay a participant of the event.`}
-            confirmLabel="Remove Participant" busy={remove.isPending}
+            confirmLabel="Remove" busy={remove.isPending}
             onConfirm={() => row.participant && remove.mutate(row.participant.id)}
         />
     );

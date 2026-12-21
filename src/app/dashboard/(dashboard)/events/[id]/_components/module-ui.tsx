@@ -6,6 +6,7 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { useDiscardGuard } from "@/components/module-kit";
 import { useSetMenuShown } from "@/hooks/use-event-modules";
 import {
     Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -101,11 +102,15 @@ export function ShowInAppRow({
  * `footer` is the Save button; a dialog also gets Cancel.
  */
 export function SettingsShell({
-    inline, title, description, onClose, busy, footer, children, className,
+    inline, title, description, onClose, busy, footer, children, className, dirty,
 }: {
     inline?: boolean; title: string; description: string; onClose: () => void; busy?: boolean;
     footer: React.ReactNode; children: React.ReactNode; className?: string;
+    /** Unsaved changes: a tap outside / Esc / ✕ asks "Discard changes?", and leaving the page gets the browser's prompt. */
+    dirty?: boolean;
 }) {
+    // Inline (a card on the Menu Settings page) never closes, so only the leave-page prompt applies there.
+    const { requestClose, discardPopup } = useDiscardGuard({ open: true, dirty, onClose: inline ? () => undefined : onClose });
     if (inline) {
         return (
             <Section title={title}>
@@ -116,7 +121,8 @@ export function SettingsShell({
         );
     }
     return (
-        <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
+        <>
+        <Dialog open onOpenChange={(o) => !o && !busy && requestClose()}>
             <DialogContent className={className ?? "sm:max-w-md"}>
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>
@@ -126,5 +132,7 @@ export function SettingsShell({
                 <DialogFooter>{footer}</DialogFooter>
             </DialogContent>
         </Dialog>
+        {discardPopup}
+        </>
     );
 }

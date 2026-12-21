@@ -27,7 +27,7 @@ import { clearBookingProgress, loadBookingProgress, saveBookingProgress } from "
 import { mediaUrl } from "@/lib/media-url";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ModuleHeader } from "@/components/module-kit";
+import { DeletePopup, ModuleHeader, ReorderButtons } from "@/components/module-kit";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -74,6 +74,7 @@ import { ImageCropDialog } from '@/components/common/image-crop-dialog';
 import { formatDate } from '@/lib/format';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useEventHref } from "@/lib/event-workspace";
+import { layoutYmd, useDateLayout } from "@/hooks/use-client-settings";
 
 /**
  * The six-step event wizard, used by BOTH routes.
@@ -569,13 +570,27 @@ export function EventWizard({
      * seeding effect further down.
      */
     const prefilled = useRef(false);
+    /**
+     * The event as it was loaded, to ask "Discard changes?" when one Edit Event
+     * section is left (Exit / Cancel) with something changed. The design is only
+     * compared on the Invitation Card section: elsewhere an old design can be
+     * swapped for the first available one on load, which is not the host's change.
+     */
+    const loadedSnapshot = useRef<string | null>(null);
+    const editSnapshot = (
+        f: FormState, m: Record<number, boolean>, mo: number[],
+        co: Record<ComponentKey, boolean> | null, oo: ComponentKey[] | null,
+    ) => JSON.stringify([
+        { ...f, theme_id: section === "invitation" ? f.theme_id : "" },
+        Object.keys(m).filter((id) => m[Number(id)]).sort(), mo, co, oo,
+    ]);
     useEffect(() => {
         if (!isEdit || prefilled.current) return;
         const row = existing.data;
         if (!row) return;
         prefilled.current = true;
 
-        setForm({
+        const loaded: FormState = {
             category_id: row.event_category_id ? String(row.event_category_id) : "",
             name: row.name ?? "",
             host_one: row.host_one ?? "",
@@ -615,7 +630,8 @@ export function EventWizard({
             cover_image: row.cover_image ?? "",
             custom_image: row.custom_image ?? "",
             logo_image: row.logo_image ?? "",
-        });
+        };
+        setForm(loaded);
 
         const picked: Record<number, boolean> = {};
         for (const id of row.menu_ids ?? []) picked[id] = true;
@@ -624,19 +640,22 @@ export function EventWizard({
 
         // Restore an override only if the row HAS one. A null stays null, so
         // an event that was following its template carries on following it.
-        if (row.components) {
-            setCompOverride(
-                Object.fromEntries(
-                    COMPONENT_KEYS.map((k) => [k, !!Number(row.components?.[k] ?? 1)])
-                ) as Record<ComponentKey, boolean>
-            );
-        }
+        const comp = row.components
+            ? Object.fromEntries(
+                COMPONENT_KEYS.map((k) => [k, !!Number(row.components?.[k] ?? 1)])
+            ) as Record<ComponentKey, boolean>
+            : null;
+        if (comp) setCompOverride(comp);
+        let order: ComponentKey[] | null = null;
         if (row.component_order?.length) {
             const given = row.component_order.filter(
                 (k): k is ComponentKey => (COMPONENT_KEYS as readonly string[]).includes(k)
             );
-            setOrderOverride([...given, ...COMPONENT_KEYS.filter((k) => !given.includes(k))]);
+            order = [...given, ...COMPONENT_KEYS.filter((k) => !given.includes(k))];
+            setOrderOverride(order);
         }
+        loadedSnapshot.current = editSnapshot(loaded, picked, row.menu_order ?? [], comp, order);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isEdit, existing.data]);
 
     // Functional updater — a picker or async field would otherwise write back a
@@ -981,17 +1000,23 @@ export function EventWizard({
             u.label !== null && shownSwitches.some((item) => item.label === u.label)
     );
 
-    /** Drop the dragged switch in front of `target`; the rest keep their place. */
-    const moveSwitch = (target: string) => {
-        if (!dragLabel || dragLabel === target) return;
+    /** Put switch `moved` in front of `target`; the rest keep their place (drag-and-drop and the arrows). */
+    const moveSwitch = (label: string | null, target: string) => {
+        if (!label || label === target) return;
         const units = [...orderUnits];
-        const from = units.findIndex((u) => u.label === dragLabel);
+        const from = units.findIndex((u) => u.label === label);
         if (from < 0) return;
         const [moved] = units.splice(from, 1);
         const to = units.findIndex((u) => u.label === target);
         if (to < 0) return;
         units.splice(to, 0, moved);
         setOrderOverride(units.flatMap((u) => u.keys));
+    };
+    /** One step up (-1) or down (1): down = the next switch moves in front of this one. */
+    const moveSwitchBy = (index: number, direction: -1 | 1) => {
+        const list = orderedSwitches;
+        if (direction === -1 && index > 0) moveSwitch(list[index].label, list[index - 1].label);
+        if (direction === 1 && index < list.length - 1) moveSwitch(list[index + 1].label, list[index].label);
     };
 
     const resetComponents = () => {
@@ -1277,7 +1302,13 @@ export function EventWizard({
      * without saving, or stay.
      */
     const started = !!form.category_id || step > 1;
+    /** Edit Event section: anything changed since it was loaded (read on a click only). */
+    const sectionChanged = () =>
+        !!section && loadedSnapshot.current !== null &&
+        (splashTouched.current || editSnapshot(form, menus, menuOrder, compOverride, orderOverride) !== loadedSnapshot.current);
+    const [discardOpen, setDiscardOpen] = useState(false);
     const askExit = () => {
+        if (section && sectionChanged()) { setDiscardOpen(true); return; }
         if (section || (!isEdit && !started) || step === S_CREATED) {
             router.push(wsHref(isEdit ? hubHref : "/dashboard/events"));
             return;
@@ -2491,7 +2522,7 @@ export function EventWizard({
                                             Component Order
                                         </p>
                                         <p className="mb-3 text-[11.5px] text-muted-foreground">
-                                            Drag the chips to arrange the order components appear on the
+                                            Drag the chips, or use the arrows, to arrange the order components appear on the
                                             invitation. Components switched off keep their place. The
                                             decorations stay where the template puts them.
                                         </p>
@@ -2507,7 +2538,7 @@ export function EventWizard({
                                                     onDragOver={(e) => e.preventDefault()}
                                                     onDrop={(e) => {
                                                         e.preventDefault();
-                                                        moveSwitch(item.label);
+                                                        moveSwitch(dragLabel, item.label);
                                                         setDragLabel(null);
                                                     }}
                                                     className={cn(
@@ -2537,6 +2568,12 @@ export function EventWizard({
                                                     >
                                                         {item.label}
                                                     </span>
+                                                    <ReorderButtons
+                                                        name={item.label}
+                                                        index={index}
+                                                        count={orderedSwitches.length}
+                                                        onMove={(d) => moveSwitchBy(index, d)}
+                                                    />
                                                 </li>
                                             ))}
                                         </ul>
@@ -2901,8 +2938,8 @@ export function EventWizard({
                                 onClick={() => {
                                     if (sectionPages) {
                                         if (step === S_CARD_SETTINGS) { setStep(S_PREVIEW); return; }
-                                        // First page: Cancel back to the hub.
-                                        if (pageIndex <= 0) { router.push(hubHref); return; }
+                                        // First page: Cancel back to the hub (asks first when something changed).
+                                        if (pageIndex <= 0) { if (sectionChanged()) setDiscardOpen(true); else router.push(hubHref); return; }
                                         let prev = sectionPages[pageIndex - 1];
                                         if (prev === S_CUSTOM_IMG && !isCustomTemplate) prev = sectionPages[pageIndex - 2] ?? prev;
                                         setStep(prev);
@@ -2987,6 +3024,13 @@ export function EventWizard({
                     />
                 </div>
             )}
+
+            <DeletePopup
+                open={discardOpen} onClose={() => setDiscardOpen(false)}
+                title="Discard changes?" confirmLabel="Discard"
+                description="What you changed in this section has not been saved. It will be lost if you leave."
+                onConfirm={() => { setDiscardOpen(false); router.push(hubHref); }}
+            />
 
             <Dialog open={exitOpen} onOpenChange={setExitOpen}>
                 <DialogContent className="sm:max-w-md">
@@ -3439,15 +3483,16 @@ function categoryBlurb(name: string) {
     return `A ${name.toLowerCase()} event.`;
 }
 
-const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const bookedDay = (d: string) => { const [y, m, day] = d.split("-").map(Number); return `${day} ${MONTH_SHORT[m - 1]} ${y}`; };
 
 /**
  * Step 1's "Booking Confirmed" strip, when the wizard was opened from a booked date (per-event plans,
  * 2026-11-19). The plan is the one chosen for THIS event when the date was booked.
  */
 function BookingStrip({ planName, booking, start, end }: { planName: string | null; booking?: Booking; start: string; end?: string }) {
+    // The booked day in the client's Date Format setting (split, never converted).
+    const layout = useDateLayout();
+    const bookedDay = (d: string) => layoutYmd(layout, d);
     const dateText = end ? `${bookedDay(start)} – ${bookedDay(end)}` : `${bookedDay(start)} (${DAY_SHORT[new Date(`${start}T00:00:00`).getDay()]})`;
     return (
         <div className="flex flex-wrap items-center gap-4 rounded-xl border border-primary/20 bg-primary/5 p-4">

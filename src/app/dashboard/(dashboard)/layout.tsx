@@ -8,6 +8,7 @@ import Footer from "@/components/layout/Footer/Footer";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { ClientAuthGate } from "@/components/common/client-auth-gate";
 import { PlanSectionGate } from "@/components/common/plan-section-gate";
+import { DashboardPageTitle } from "@/components/layout/dashboard-page-title";
 import { ThemeSync } from "@/components/common/theme-sync";
 
 /**
@@ -37,6 +38,7 @@ export default function DashboardLayout({
         follows the client between their laptop and their phone rather than
         living in one browser's localStorage. Renders nothing. */}
     <ThemeSync />
+    <DashboardPageTitle />
     {/* Narrower sidebar (Jamal, 2026-11-04): 13.5rem instead of the default 16rem. */}
     <SidebarProvider style={{ "--sidebar-width": "13.5rem" } as React.CSSProperties}>
       <AppSidebar />

@@ -1,5 +1,7 @@
 import RsvpEditScreen from './rsvp-edit';
 
+export const metadata = { title: 'Edit RSVP' };
+
 /**
  * Edit an RSVP response.
  *

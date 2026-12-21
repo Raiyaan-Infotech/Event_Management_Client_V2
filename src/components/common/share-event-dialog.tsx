@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { layoutYmd, useDateLayout } from "@/hooks/use-client-settings";
 import { mediaUrl } from "@/lib/media-url";
 import { downloadQrAsPng } from "@/lib/export-invitation";
 import { EventThumbnail } from "@/components/common/event-thumbnail";
@@ -37,6 +38,7 @@ import { GUEST_STATUS_LABELS, useBulkGuests, useGuests, type Guest } from "@/hoo
  */
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "12 Jan 2027" for the invitation TEXT sent to guests; the dialog itself uses the Date Format setting. */
 const prettyDate = (d?: string | null) => {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d ?? ""));
     return m ? `${m[3]} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : "";
@@ -77,7 +79,8 @@ function ShareBody({ event, onClose }: { event: ClientEvent; onClose: () => void
     const qrRef = useRef<HTMLDivElement>(null);
     const link = eventShareLink(event.qr_token);
     const text = inviteText(event, link);
-    const when = prettyDate(event.start_date);
+    const dateLayout = useDateLayout();
+    const when = event.start_date ? layoutYmd(dateLayout, event.start_date) : "";
 
     const copyLink = async () => {
         if (!link) return;

@@ -3,6 +3,8 @@ import { GroupForm } from "../_components/group-form";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 
+export const metadata = { title: "Edit Group" };
+
 /** Edit Group. In Next 16 `params` is a Promise and must be awaited. */
 export default async function EditGroupPage({
     params,

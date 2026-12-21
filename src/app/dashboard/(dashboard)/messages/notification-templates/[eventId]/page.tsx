@@ -3,6 +3,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { EventNotificationTemplatesContent } from './_components/event-notification-templates-content';
 
+export const metadata = { title: 'Event Notification Templates' };
+
 /**
  * One event's notification templates. In Next 16 `params` is a Promise and
  * must be awaited.

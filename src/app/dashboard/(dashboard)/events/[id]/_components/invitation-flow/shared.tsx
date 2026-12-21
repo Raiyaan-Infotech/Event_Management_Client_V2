@@ -141,6 +141,7 @@ export const invitationDataFor = (e: ClientEvent, d: InvitationDesign): Invitati
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+/** "12 Jan 2027" for the MESSAGE TEXT guests receive ({event_date}); the portal's own screens use the Date Format setting. */
 export const prettyDate = (d?: string | null) => {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d ?? ""));
     return m ? `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : "";

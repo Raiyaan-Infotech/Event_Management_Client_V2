@@ -415,8 +415,8 @@ function DeleteParticipant({ p, onClose }: P) {
     return (
         // The centre confirm popup of every module (Jamal, 2026-11-09 / 11-11).
         <DeletePopup
-            open onClose={onClose} busy={remove.isPending} confirmLabel="Delete Participant"
-            title="Delete Participant?"
+            open onClose={onClose} busy={remove.isPending}
+            title="Delete participant?"
             description={<>{p.name} will be removed from this event and lose access to it in the app; their place against the plan&apos;s limit is freed. The phone-book guest is kept.</>}
             onConfirm={() => remove.mutate(p.id, { onSuccess: onClose })}
         />

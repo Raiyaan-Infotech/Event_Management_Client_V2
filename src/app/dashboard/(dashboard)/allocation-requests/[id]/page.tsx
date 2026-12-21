@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { PageLoader } from "@/components/common/page-loader";
 import { cn } from "@/lib/utils";
 import { useMyAllocationRequest, type AllocationRequest } from "@/hooks/use-event-availability";
-import { RequestStatusChip, daysBetween, prettyDate, prettyDateTime, prettyRange, weekday } from "../shared";
+import { RequestStatusChip, daysBetween, useAllocationDates, weekday } from "../shared";
 
 /**
  * One allocation request (Jamal's designs Organizer\Event Allocation, 2026-11-14):
@@ -24,6 +24,7 @@ const open = (s: string) => s === "available" || s === "low";
 const DAY_TEXT: Record<string, string> = { full: "Fully Booked", disabled: "Not Available", not_configured: "Not Open" };
 
 export default function AllocationRequestPage({ params }: { params: Promise<{ id: string }> }) {
+    const { prettyDateTime, prettyRange } = useAllocationDates();
     const { id } = use(params);
     const { data: r, isLoading, isError } = useMyAllocationRequest(Number(id) || null);
     // Read once when the page opens (render must stay pure).
@@ -119,6 +120,7 @@ function StatusPill({ d }: { d: Day }) {
 /* ───────────────────────────── pending: tracking ───────────────────────────── */
 
 function Pending({ r, days }: { r: AllocationRequest; days: Day[] }) {
+    const { prettyDate, prettyDateTime } = useAllocationDates();
     const steps = [
         { label: "Request Submitted", sub: prettyDateTime(r.created_at), state: "done" },
         { label: "Under Review", sub: "", state: "current" },
@@ -129,8 +131,8 @@ function Pending({ r, days }: { r: AllocationRequest; days: Day[] }) {
         <>
             <div className="grid gap-4 xl:grid-cols-[1.2fr_1fr] xl:items-start">
                 <Section icon={<CalendarDays />} title="Daily Availability (Requested Dates)">
-                    <div className="overflow-hidden rounded-lg border">
-                        <table className="w-full text-[12.5px]">
+                    <div className="overflow-x-auto rounded-lg border lg:overflow-hidden">
+                        <table className="w-full min-w-[520px] text-[12.5px] lg:min-w-0">
                             <thead className="bg-muted/40 text-left text-[11.5px] font-semibold text-muted-foreground">
                                 <tr>{["Date", "Day", "Daily Limit", "Booked", "Available", "Status"].map((h) => <th key={h} className="px-2.5 py-2">{h}</th>)}</tr>
                             </thead>
@@ -178,6 +180,7 @@ function Pending({ r, days }: { r: AllocationRequest; days: Day[] }) {
 /* ───────────────────────────── approved ───────────────────────────── */
 
 function Approved({ r, days, exDates, slots, expired, used, createHref }: { r: AllocationRequest; days: Day[]; exDates: string[]; slots: number; expired: boolean; used: boolean; createHref: string }) {
+    const { prettyDate, prettyDateTime, prettyRange } = useAllocationDates();
     const steps = [
         { label: "Request Submitted", sub: prettyDateTime(r.created_at), state: "done" },
         { label: "Under Review", sub: "", state: "done" },
@@ -250,6 +253,7 @@ function Approved({ r, days, exDates, slots, expired, used, createHref }: { r: A
 /* ───────────────────────────── rejected ───────────────────────────── */
 
 function Rejected({ r, days, total }: { r: AllocationRequest; days: Day[]; total: number }) {
+    const { prettyDate, prettyRange } = useAllocationDates();
     const unavailable = days.filter((d) => !open(d.status)).length;
     return (
         <>

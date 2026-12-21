@@ -4,7 +4,7 @@ import * as React from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
-import { faChevronDown, faHeadset } from "@fortawesome/free-solid-svg-icons"
+import { faChevronDown } from "@fortawesome/free-solid-svg-icons"
 import { BrandMark } from "@/components/layout/brand-mark"
 
 import {
@@ -15,7 +15,6 @@ import {
 import {
     Sidebar,
     SidebarContent,
-    SidebarFooter,
     SidebarHeader,
     SidebarMenu,
     SidebarMenuButton,
@@ -37,7 +36,7 @@ import { useEventOptions } from "@/hooks/use-client-portal"
  *  - Items are flat by default. Only an entry that actually has children gets
  *    a chevron and a collapsible; the template rendered a chevron on every row
  *    including ones with nothing to expand.
- *  - The footer carries the upgrade and help cards, hidden when collapsed.
+ *  - No footer cards (plan card removed, help card hidden until its page exists).
  */
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     const pathname = usePathname()
@@ -280,23 +279,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 </SidebarGroup>
             </SidebarContent>
 
-            <SidebarFooter className="gap-3 p-3 group-data-[collapsible=icon]:hidden">
-                {/* The plan card was removed (Jamal, 2026-11-04) to give the menu room — Billing is in the menu. */}
-                <div className="flex items-center gap-3 rounded-lg border border-border bg-secondary/60 p-3">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-background">
-                        <FontAwesomeIcon icon={faHeadset} className="!size-[13px] text-primary" />
-                    </span>
-                    <div className="min-w-0">
-                        <p className="text-[12.5px] font-semibold text-foreground">Need Help?</p>
-                        <p className="text-[11.5px] text-muted-foreground">
-                            Visit{" "}
-                            <Link href="/dashboard/help" className="text-primary hover:underline">
-                                Help Center
-                            </Link>
-                        </p>
-                    </div>
-                </div>
-            </SidebarFooter>
+            {/* Hidden because /dashboard/help has no page. */}
         </Sidebar>
     )
 }

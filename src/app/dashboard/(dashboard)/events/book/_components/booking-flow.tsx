@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { useClientProfile } from "@/hooks/use-client-portal";
+import { layoutLocal, layoutYmd, useDateLayout } from "@/hooks/use-client-settings";
 import { CYCLE_SUFFIX, formatMoney, useBillingPlans, type AvailablePlans, type CheckoutBody } from "@/hooks/use-billing";
 import { useCreateBooking, type BookingBody, type BookingResult } from "@/hooks/use-bookings";
 
@@ -27,10 +28,7 @@ import { useCreateBooking, type BookingBody, type BookingResult } from "@/hooks/
 type Plan = AvailablePlans["plans"][number];
 type Stage = "plan" | "review" | "payment" | "done";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const pretty = (d: string) => { const [y, m, day] = d.split("-").map(Number); return `${day} ${MONTHS[m - 1]} ${y}`; };
-const withDay = (d: string) => `${pretty(d)} (${WEEK[new Date(`${d}T00:00:00`).getDay()]})`;
 const PLAN_ICONS: LucideIcon[] = [Zap, Gem, Crown];
 const planIcon = (p: Plan, i: number) => (Number(p.price) > 0 ? PLAN_ICONS[Math.max(0, i - 1) % PLAN_ICONS.length] : Gift);
 const limitText = (n: number | null | undefined, unit: string) => (n && n > 0 ? `Up to ${n} ${unit}` : `Unlimited ${unit}`);
@@ -38,6 +36,7 @@ const limitText = (n: number | null | undefined, unit: string) => (n && n > 0 ? 
 export function BookingFlow({ start, end }: { start: string; end?: string }) {
     const plans = useBillingPlans();
     const book = useCreateBooking();
+    const layout = useDateLayout();
     const [stage, setStage] = useState<Stage>("plan");
     const [planId, setPlanId] = useState<number | null>(null);
     const [result, setResult] = useState<BookingResult | null>(null);
@@ -45,7 +44,9 @@ export function BookingFlow({ start, end }: { start: string; end?: string }) {
     const list = plans.data?.plans ?? [];
     const freeUsed = !!plans.data?.free_plan_used;
     const chosen = list.find((p) => p.id === planId) ?? null;
-    const dateLabel = end ? `${pretty(start)} – ${pretty(end)}` : withDay(start);
+    // Laid out in the client's Date Format setting; the calendar day itself is never converted.
+    const pretty = (d: string) => layoutYmd(layout, d);
+    const dateLabel = end ? `${pretty(start)} – ${pretty(end)}` : `${pretty(start)} (${WEEK[new Date(`${start}T00:00:00`).getDay()]})`;
     const bookingType = end ? "Multi Date Event" : "Single Date Event";
     const stepIndex = stage === "plan" ? 2 : stage === "done" ? 4 : 3;
     const dates = { start_date: start, ...(end ? { end_date: end } : {}) };
@@ -503,8 +504,9 @@ function PaymentStep({ plan, dateLabel, dates, onBack, onSaved }: {
 function Booked({ result, dateLabel }: { result: BookingResult; dateLabel: string }) {
     const b = result.booking;
     const t = result.transaction;
+    const layout = useDateLayout();
     const when = new Date(t?.occurred_at ?? b.booked_at);
-    const at = `${when.getDate()} ${MONTHS[when.getMonth()]} ${when.getFullYear()}, ${when.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`;
+    const at = `${layoutLocal(layout, when)}, ${when.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`;
     const methodName = t ? METHODS.find((m) => m.key === t.method)?.label ?? t.method : null;
     return (
         <>

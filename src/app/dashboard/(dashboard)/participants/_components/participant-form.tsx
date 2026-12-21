@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
+import { useChangedSinceOpen } from "@/hooks/use-changed-since-open";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -141,6 +142,11 @@ export function ParticipantForm({
         !!(seed.address_line1 || seed.city || seed.table_number || seed.notes || seed.special_requirements),
     );
     const [tried, setTried] = useState(false);
+    // Closing the slide-in with something changed asks "Discard changes?" first.
+    const dirty = useChangedSinceOpen([
+        photo, title, first, last, dob, email, country, mobile, guests, foodId, side, relation,
+        company, address1, address2, loc, table, notes, special,
+    ]);
 
     const countryId = useLocationId(locationPaths.countries(), loc.country, picked.country);
     const stateId = useLocationId(countryId ? locationPaths.states(countryId) : null, loc.state, picked.state);
@@ -476,7 +482,7 @@ export function ParticipantForm({
         return (
             <>
                 <FormPanel
-                    sheet={{ open: true, onClose: sheet.onClose }}
+                    sheet={{ open: true, onClose: sheet.onClose, dirty }}
                     icon={UserPlus} title={editing ? "Edit Participant" : "Add Participant"}
                     subtitle={eventName ? `${subtitle} · ${eventName}` : subtitle}
                     footer={(

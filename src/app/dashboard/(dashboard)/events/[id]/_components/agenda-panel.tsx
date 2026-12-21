@@ -14,6 +14,7 @@ import {
     useDeleteAgendaItem, useEventAgenda, useSaveAgendaItem, type AgendaItem,
 } from "@/hooks/use-event-modules";
 import type { ClientEvent } from "@/hooks/use-client-events";
+import { layoutYmd, useDateLayout, type DateLayout } from "@/hooks/use-client-settings";
 import {
     CharCount, DatePickerField, DayCalendar, DeletePopup, FormField, FormPanel, ModuleHeader,
 } from "@/components/module-kit";
@@ -33,10 +34,10 @@ import { Empty, PanelLoading, Section } from "./module-ui";
  * Same endpoints as the app; a session's location / images are left as they are.
  */
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const parse = (d: string) => { const [y, m, day] = d.split("-").map(Number); return new Date(y, (m ?? 1) - 1, day ?? 1); };
-const dayLabel = (d: string) => { const x = parse(d); return `${WEEKDAYS[x.getDay()]}, ${x.getDate()} ${MONTHS[x.getMonth()]} ${x.getFullYear()}`; };
+/** "Mon, 12/01/2027" — the weekday, then the day in the client's Date Format. */
+const dayLabelWith = (layout: DateLayout) => (d: string) => `${WEEKDAYS[parse(d).getDay()]}, ${layoutYmd(layout, d)}`;
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : "");
 const mins = (t: string | null) => { const [h, m] = hhmm(t).split(":").map(Number); return (h || 0) * 60 + (m || 0); };
 function timeLabel(t: string | null) {
@@ -68,6 +69,8 @@ function groupDay(items: AgendaItem[]) {
 type FormState = { id?: number; date: string; start: string; end: string; title: string; description: string };
 
 export function AgendaPanel({ event }: { event: ClientEvent }) {
+    const layout = useDateLayout();
+    const dayLabel = useMemo(() => dayLabelWith(layout), [layout]);
     const query = useEventAgenda(event.id);
     const save = useSaveAgendaItem(event.id);
     const remove = useDeleteAgendaItem(event.id);
@@ -77,6 +80,8 @@ export function AgendaPanel({ event }: { event: ClientEvent }) {
     const [tried, setTried] = useState(false);
     const [deleting, setDeleting] = useState<AgendaItem | null>(null);
     const [formOpen, setFormOpen] = useState(false);
+    /** The form as it was opened, to ask "Discard changes?" only when something changed. */
+    const [formSeed, setFormSeed] = useState("");
 
     const items = useMemo(() => query.data?.items ?? [], [query.data]);
     const eventDays = useMemo(() => query.data?.days ?? [], [query.data]);
@@ -101,10 +106,15 @@ export function AgendaPanel({ event }: { event: ClientEvent }) {
     const set = (patch: Partial<FormState>) => setForm({ ...f, ...patch });
 
     const clear = () => { setForm(null); setTried(false); setFormOpen(false); };
+    // A new session's day follows the day cards, so only an edit counts a changed day.
+    const formKey = (x: FormState) => JSON.stringify([x.id ? x.date : "", x.start, x.end, x.title, x.description]);
+    const formDirty = formOpen && !!form && formKey(form) !== formSeed;
     /** A fresh session for `d` — "+ Add Session" on the day, and after each save. */
     const newFor = (d: string) => {
         setTried(false);
-        setForm({ date: d, start: "", end: "", title: "", description: "" });
+        const fresh: FormState = { date: d, start: "", end: "", title: "", description: "" };
+        setForm(fresh);
+        setFormSeed(formKey(fresh));
         setFormOpen(true);
         setTimeout(() => document.getElementById("agenda-title")?.focus(), 0);
     };
@@ -116,7 +126,9 @@ export function AgendaPanel({ event }: { event: ClientEvent }) {
     const edit = (i: AgendaItem) => {
         setTried(false);
         setFormOpen(true);
-        setForm({ id: i.id, date: i.agenda_date, start: hhmm(i.start_time), end: hhmm(i.end_time), title: i.title, description: i.description ?? "" });
+        const opened: FormState = { id: i.id, date: i.agenda_date, start: hhmm(i.start_time), end: hhmm(i.end_time), title: i.title, description: i.description ?? "" };
+        setForm(opened);
+        setFormSeed(formKey(opened));
     };
     const submit = () => {
         setTried(true);
@@ -241,7 +253,7 @@ export function AgendaPanel({ event }: { event: ClientEvent }) {
 
             {/* ── Right: Add / Edit Agenda Session ── */}
             <FormPanel
-                sheet={{ open: formOpen, onClose: clear }}
+                sheet={{ open: formOpen, onClose: clear, dirty: formDirty }}
                 icon={CalendarPlus}
                 title={f.id ? "Edit Agenda Session" : "Add Agenda Session"}
                 subtitle={f.id ? "Change this session." : `Create a new session for ${f.date ? dayLabel(f.date) : "a day"}.`}
@@ -278,7 +290,7 @@ export function AgendaPanel({ event }: { event: ClientEvent }) {
 
             <DeletePopup
                 open={!!deleting} onClose={() => setDeleting(null)} busy={remove.isPending}
-                title="Delete this session?"
+                title="Delete session?"
                 description={<>&quot;{deleting?.title}&quot; will be removed from the agenda.</>}
                 onConfirm={() => deleting && remove.mutate(deleting.id, { onSuccess: () => { if (form?.id === deleting.id) clear(); setDeleting(null); } })}
             />

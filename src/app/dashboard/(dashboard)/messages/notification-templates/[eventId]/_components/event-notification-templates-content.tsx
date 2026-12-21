@@ -244,6 +244,7 @@ export function EventNotificationTemplatesContent({ eventId }: { eventId: number
                                                     <button
                                                         type="button"
                                                         title="Preview"
+                                                        aria-label="Preview"
                                                         onClick={() => setPreviewing(t)}
                                                         className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:bg-muted"
                                                     >

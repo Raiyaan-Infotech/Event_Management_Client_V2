@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ExistingRequestConflict } from "@/hooks/use-event-availability";
-import { localToday, prettyDate, prettyRange } from "../../allocation-requests/shared";
+import { localToday, useAllocationDates } from "../../allocation-requests/shared";
 
 /**
  * Existing support request flow (Jamal's designs 2026-11-14, three images):
@@ -30,6 +30,7 @@ export function ExistingRequestDialog({
     onConfirmCancel: () => void;
     onCreateNew: () => void;
 }) {
+    const { prettyDate, prettyRange } = useAllocationDates();
     if (!conflict) return null;
     const ex = conflict.existing;
     const type = ex.contact_method === "call" ? "Call Back" : "Email Support";
@@ -75,7 +76,7 @@ export function ExistingRequestDialog({
 
                 {step === "confirm" && (
                     <>
-                        <Head icon={<Trash2 className="h-5 w-5" />} tone="red" title="Cancel Existing Support Request?" />
+                        <Head icon={<Trash2 className="h-5 w-5" />} tone="red" title="Cancel support request?" />
                         <Note tone="pink">Canceling the existing request will allow you to raise a new support ticket for the newly selected date range.</Note>
                         <Box icon={<CalendarDays />} title="Previous Request Details">
                             <Row label="Request ID" value={ex.ticket_no} />

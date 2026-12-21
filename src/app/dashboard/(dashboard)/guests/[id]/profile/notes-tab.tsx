@@ -26,6 +26,8 @@ import {
     NOTE_CATEGORIES, CATEGORY_STYLE, TINT_STYLE, REMINDER_STYLE, REMINDER_LABEL,
     type GuestProfile, type GuestNote, type NoteCategory,
 } from '@/hooks/use-guest-profile';
+import { DeletePopup, useDiscardGuard } from '@/components/module-kit/sheets';
+import { FieldError } from '@/components/module-kit/form';
 import { RichTextEditor, htmlIsEmpty } from '@/components/common/rich-text-editor';
 import { SectionHeading, Empty } from './guest-profile';
 
@@ -55,6 +57,13 @@ export function NotesTab({ guestId, data, fmt }: {
     const [editing, setEditing] = useState<GuestNote | null>(null);
     const [composing, setComposing] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState<GuestNote | null>(null);
+
+    const [tagToRemove, setTagToRemove] = useState<GuestProfile['tags'][number] | null>(null);
+    const [reminderToDelete, setReminderToDelete] = useState<GuestProfile['reminders'][number] | null>(null);
+    // Open / closed is kept apart from WHICH tag or reminder, so the popup keeps
+    // its text while it fades out instead of flashing empty quotes.
+    const [tagPopupOpen, setTagPopupOpen] = useState(false);
+    const [reminderPopupOpen, setReminderPopupOpen] = useState(false);
 
     const [tagLabel, setTagLabel] = useState('');
     const [reminderOpen, setReminderOpen] = useState(false);
@@ -136,9 +145,10 @@ export function NotesTab({ guestId, data, fmt }: {
                                             <span className="break-words">{t.label}</span>
                                             <button
                                                 type="button"
+                                                disabled={removeTag.isPending}
                                                 aria-label={`Remove ${t.label}`}
-                                                onClick={() => removeTag.mutate({ id: guestId, tagId: t.id })}
-                                                className="opacity-60 hover:opacity-100"
+                                                onClick={() => { setTagToRemove(t); setTagPopupOpen(true); }}
+                                                className="opacity-60 hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-40"
                                             >
                                                 <X className="size-3" />
                                             </button>
@@ -195,10 +205,11 @@ export function NotesTab({ guestId, data, fmt }: {
                                                     {REMINDER_LABEL[r.state]}
                                                 </Badge>
                                             </div>
-                                            <div className="flex shrink-0 items-center gap-1">
+                                            <div className="flex shrink-0 items-center gap-2 sm:gap-1">
                                                 <Button
-                                                    size="icon" variant="ghost" className="size-7"
+                                                    size="icon" variant="ghost" className="relative size-9 tap-area sm:size-7"
                                                     title={r.status === 'done' ? 'Reopen' : 'Mark done'}
+                                                    aria-label={r.status === 'done' ? `Reopen ${r.title}` : `Mark ${r.title} done`}
                                                     onClick={() => updateReminder.mutate({
                                                         id: guestId, reminderId: r.id,
                                                         status: r.status === 'done' ? 'pending' : 'done',
@@ -210,9 +221,11 @@ export function NotesTab({ guestId, data, fmt }: {
                                                 </Button>
                                                 <Button
                                                     size="icon" variant="ghost"
-                                                    className="size-7 text-destructive"
+                                                    className="relative size-9 tap-area sm:size-7 text-destructive"
+                                                    disabled={removeReminder.isPending}
                                                     title="Delete"
-                                                    onClick={() => removeReminder.mutate({ id: guestId, reminderId: r.id })}
+                                                    aria-label={`Delete reminder ${r.title}`}
+                                                    onClick={() => { setReminderToDelete(r); setReminderPopupOpen(true); }}
                                                 >
                                                     <Trash2 className="size-3.5" />
                                                 </Button>
@@ -251,10 +264,28 @@ export function NotesTab({ guestId, data, fmt }: {
                 guestId={guestId}
             />
 
+            <DeletePopup
+                open={tagPopupOpen} onClose={() => setTagPopupOpen(false)} busy={removeTag.isPending}
+                title="Delete tag?"
+                description={<>&ldquo;{tagToRemove?.label}&rdquo; will be removed from this guest.</>}
+                onConfirm={() => tagToRemove && removeTag.mutate(
+                    { id: guestId, tagId: tagToRemove.id }, { onSuccess: () => setTagPopupOpen(false) },
+                )}
+            />
+
+            <DeletePopup
+                open={reminderPopupOpen} onClose={() => setReminderPopupOpen(false)} busy={removeReminder.isPending}
+                title="Delete reminder?"
+                description={<>&ldquo;{reminderToDelete?.title}&rdquo; will be removed from this guest.</>}
+                onConfirm={() => reminderToDelete && removeReminder.mutate(
+                    { id: guestId, reminderId: reminderToDelete.id }, { onSuccess: () => setReminderPopupOpen(false) },
+                )}
+            />
+
             <Dialog open={!!confirmDelete} onOpenChange={(o) => !o && setConfirmDelete(null)}>
                 <DialogContent className="sm:max-w-[420px]">
                     <DialogHeader>
-                        <DialogTitle>Delete this note?</DialogTitle>
+                        <DialogTitle>Delete note?</DialogTitle>
                         <DialogDescription className="break-words">
                             {/* Names the note, so nobody deletes the wrong one from a list. */}
                             &ldquo;{confirmDelete?.title}&rdquo; will be removed from this guest.
@@ -275,7 +306,7 @@ export function NotesTab({ guestId, data, fmt }: {
                             }}
                         >
                             {removeNote.isPending ? <Loader2 className="size-3.5 animate-spin" /> : null}
-                            Delete note
+                            Delete
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -306,16 +337,16 @@ function NoteCard({ note, fmt, onEdit, onDelete, onTogglePin }: {
                   ⚠ Always visible, never opacity-0 + group-hover. An invisible
                   button that still takes clicks blocks whatever is beneath it.
                 */}
-                <div className="flex shrink-0 items-center gap-1">
-                    <Button size="icon" variant="ghost" className="size-7" onClick={onTogglePin}
-                        title={note.is_pinned ? 'Unpin' : 'Pin'}>
+                <div className="flex shrink-0 items-center gap-2 sm:gap-1">
+                    <Button size="icon" variant="ghost" className="relative size-9 tap-area sm:size-7" onClick={onTogglePin}
+                        title={note.is_pinned ? 'Unpin' : 'Pin'} aria-label={note.is_pinned ? 'Unpin note' : 'Pin note'}>
                         {note.is_pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
                     </Button>
-                    <Button size="icon" variant="ghost" className="size-7" onClick={onEdit} title="Edit">
+                    <Button size="icon" variant="ghost" className="relative size-9 tap-area sm:size-7" onClick={onEdit} title="Edit" aria-label="Edit note">
                         <Pencil className="size-3.5" />
                     </Button>
-                    <Button size="icon" variant="ghost" className="size-7 text-destructive"
-                        onClick={onDelete} title="Delete">
+                    <Button size="icon" variant="ghost" className="relative size-9 tap-area sm:size-7 text-destructive"
+                        onClick={onDelete} title="Delete" aria-label="Delete note">
                         <Trash2 className="size-3.5" />
                     </Button>
                 </div>
@@ -365,6 +396,11 @@ function NoteDialog({ open, onOpenChange, guestId, note }: {
     const create = useCreateNote(close);
     const update = useUpdateNote(close);
     const busy = create.isPending || update.isPending;
+    // The note's words compared without markup, so the editor tidying its HTML is not a "change".
+    const plain = (html: string) => html.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim();
+    const dirty = title !== (note?.title ?? '') || plain(body) !== plain(note?.body ?? '')
+        || category !== (note?.category ?? 'general') || pinned !== (note?.is_pinned ?? false);
+    const { requestClose, discardPopup } = useDiscardGuard({ open, dirty, onClose: close });
 
     function submit() {
         if (busy) return;
@@ -376,7 +412,9 @@ function NoteDialog({ open, onOpenChange, guestId, note }: {
     }
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
+        <>
+        {discardPopup}
+        <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(true) : !busy && requestClose())}>
             <DialogContent className="sm:max-w-[560px]">
                 <DialogHeader>
                     <DialogTitle>{note ? 'Edit note' : 'Add a note'}</DialogTitle>
@@ -396,10 +434,9 @@ function NoteDialog({ open, onOpenChange, guestId, note }: {
                             onChange={(e) => { setTitle(e.target.value.slice(0, 150)); setError(false); }}
                             placeholder="Vegetarian preference"
                             aria-invalid={error}
+                            aria-describedby={error ? 'note-title-error' : undefined}
                         />
-                        {error ? (
-                            <span className="text-[11px] text-destructive">A note needs a title.</span>
-                        ) : null}
+                        {error ? <FieldError id="note-title-error">A note needs a title.</FieldError> : null}
                     </div>
 
                     <div className="flex min-w-0 flex-col gap-1.5">
@@ -452,6 +489,7 @@ function NoteDialog({ open, onOpenChange, guestId, note }: {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+        </>
     );
 }
 
@@ -466,6 +504,7 @@ function ReminderDialog({ open, onOpenChange, guestId }: {
 
     const close = () => onOpenChange(false);
     const create = useCreateReminder(close);
+    const { requestClose, discardPopup } = useDiscardGuard({ open, dirty: title.trim() !== '' || due !== '', onClose: close });
 
     function submit() {
         if (create.isPending) return;
@@ -484,7 +523,9 @@ function ReminderDialog({ open, onOpenChange, guestId }: {
     }
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
+        <>
+        {discardPopup}
+        <Dialog open={open} onOpenChange={(o) => (o ? onOpenChange(true) : !create.isPending && requestClose())}>
             <DialogContent className="sm:max-w-[440px]">
                 <DialogHeader>
                     <DialogTitle>Add a reminder</DialogTitle>
@@ -504,7 +545,9 @@ function ReminderDialog({ open, onOpenChange, guestId }: {
                             onChange={(e) => { setTitle(e.target.value.slice(0, 150)); setErrors({}); }}
                             placeholder="Follow up if no response"
                             aria-invalid={!!errors.title}
+                            aria-describedby={errors.title ? 'rem-title-error' : undefined}
                         />
+                        {errors.title ? <FieldError id="rem-title-error">Please say what to remember.</FieldError> : null}
                     </div>
                     <div className="flex min-w-0 flex-col gap-1.5">
                         <Label htmlFor="rem-due" className="text-[12px]">
@@ -516,12 +559,9 @@ function ReminderDialog({ open, onOpenChange, guestId }: {
                             value={due}
                             onChange={(e) => { setDue(e.target.value); setErrors({}); }}
                             aria-invalid={!!errors.due}
+                            aria-describedby={errors.due ? 'rem-due-error' : undefined}
                         />
-                        {errors.due ? (
-                            <span className="text-[11px] text-destructive">
-                                Pick a date and time in the future.
-                            </span>
-                        ) : null}
+                        {errors.due ? <FieldError id="rem-due-error">Pick a date and time in the future.</FieldError> : null}
                     </div>
                 </div>
 
@@ -534,5 +574,6 @@ function ReminderDialog({ open, onOpenChange, guestId }: {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+        </>
     );
 }

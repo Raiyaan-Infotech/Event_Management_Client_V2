@@ -3,6 +3,7 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { PanelLeftIcon } from "lucide-react"
+import { usePathname, useSearchParams } from "next/navigation"
 import { Slot } from "radix-ui"
 
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -43,6 +44,7 @@ type SidebarContextProps = {
 }
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null)
+const SidebarMobileKeepOpenContext = React.createContext<() => void>(() => {})
 
 function useSidebar() {
   const context = React.useContext(SidebarContext)
@@ -51,6 +53,11 @@ function useSidebar() {
   }
 
   return context
+}
+
+/** Used by a sidebar parent link that also opens its child menu on mobile. */
+export function useKeepMobileSidebarOpen() {
+  return React.useContext(SidebarMobileKeepOpenContext)
 }
 
 function SidebarProvider({
@@ -151,6 +158,34 @@ function SidebarProvider({
   )
 }
 
+/**
+ * Closes the phone menu when the address changes by any other way than a tap in
+ * it (the browser's Back button). Mounted only while the menu is open. Every
+ * change is compared with the address just before it (not the one the menu
+ * opened on), so Back after opening a parent's page (Push) still closes it.
+ * The keep-open flag is used up by the one change it was set for.
+ */
+function CloseMobileOnNavigate({
+  onNavigate,
+  keepOpenOnNextNavigationRef,
+}: {
+  onNavigate: () => void
+  keepOpenOnNextNavigationRef: { current: boolean }
+}) {
+  const address = `${usePathname()}?${useSearchParams()}`
+  const previousAddress = React.useRef(address)
+  React.useEffect(() => {
+    if (address === previousAddress.current) return
+    previousAddress.current = address
+    if (keepOpenOnNextNavigationRef.current) {
+      keepOpenOnNextNavigationRef.current = false
+      return
+    }
+    onNavigate()
+  }, [address, onNavigate, keepOpenOnNextNavigationRef])
+  return null
+}
+
 function Sidebar({
   side = "left",
   variant = "sidebar",
@@ -164,6 +199,8 @@ function Sidebar({
   collapsible?: "offcanvas" | "icon" | "none"
 }) {
   const { isMobile, state, openMobile, setOpenMobile } = useSidebar()
+  const closeMobile = React.useCallback(() => setOpenMobile(false), [setOpenMobile])
+  const keepOpenOnNextNavigation = React.useRef(false)
 
   if (collapsible === "none") {
     return (
@@ -199,7 +236,22 @@ function Sidebar({
             <SheetTitle>Sidebar</SheetTitle>
             <SheetDescription>Displays the mobile sidebar.</SheetDescription>
           </SheetHeader>
-          <div className="flex h-full w-full flex-col">{children}</div>
+          <SidebarMobileKeepOpenContext.Provider value={() => { keepOpenOnNextNavigation.current = true }}>
+            <React.Suspense fallback={null}>
+              <CloseMobileOnNavigate onNavigate={closeMobile} keepOpenOnNextNavigationRef={keepOpenOnNextNavigation} />
+            </React.Suspense>
+            {/* Any link closes the menu, the open page's own link too. Buttons
+                (open / close a parent's list) are not links, so they keep it open. */}
+            <div
+              className="flex h-full w-full flex-col"
+              onClick={(event) => {
+                const link = (event.target as Element).closest("a[href]")
+                if (link && !link.hasAttribute("data-sidebar-keep-mobile-open")) closeMobile()
+              }}
+            >
+              {children}
+            </div>
+          </SidebarMobileKeepOpenContext.Provider>
         </SheetContent>
       </Sheet>
     )

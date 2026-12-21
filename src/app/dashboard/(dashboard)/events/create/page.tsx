@@ -1,5 +1,7 @@
 import { EventLimitGate } from "../_components/event-limit-gate";
 
+export const metadata = { title: "Create Event" };
+
 /**
  * Create New Event.
  *

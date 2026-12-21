@@ -5,6 +5,7 @@ import { Camera, Loader2 } from 'lucide-react';
 
 import { mediaUrl } from '@/lib/media-url';
 import { ImageCropDialog } from '@/components/common/image-crop-dialog';
+import { DeletePopup } from '@/components/module-kit/sheets';
 import { useUploadAvatar, useRemoveAvatar } from '@/hooks/use-client-portal';
 
 /**
@@ -26,6 +27,7 @@ export function ProfileAvatar({
     const remove = useRemoveAvatar();
     const inputRef = useRef<HTMLInputElement>(null);
     const [picked, setPicked] = useState<File | null>(null);
+    const [confirmRemove, setConfirmRemove] = useState(false);
     const busy = upload.isPending || remove.isPending;
 
     const initials = (client?.name ?? '')
@@ -68,6 +70,7 @@ export function ProfileAvatar({
                     disabled={busy}
                     onClick={() => inputRef.current?.click()}
                     title="Change photo"
+                    aria-label="Change photo"
                     className="absolute bottom-0 right-0 grid size-7 place-items-center rounded-full border bg-background text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60"
                 >
                     {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Camera className="size-3.5" />}
@@ -98,12 +101,19 @@ export function ProfileAvatar({
                 <button
                     type="button"
                     disabled={busy}
-                    onClick={() => remove.mutate()}
+                    onClick={() => setConfirmRemove(true)}
                     className="text-xs text-muted-foreground underline-offset-2 hover:underline disabled:opacity-60"
                 >
                     Remove photo
                 </button>
             )}
+
+            <DeletePopup
+                open={confirmRemove} onClose={() => setConfirmRemove(false)} busy={remove.isPending}
+                title="Delete photo?"
+                description="Your profile photo will be removed and your initials shown instead."
+                onConfirm={() => remove.mutate(undefined, { onSuccess: () => setConfirmRemove(false) })}
+            />
 
             {/* Square, and round in the cropper, because that is exactly how the
                 avatar renders — cropping to a shape the result is not is how you

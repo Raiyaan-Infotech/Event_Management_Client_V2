@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 
 import { api, ApiError } from '@/lib/api-client';
 import {
-    DEFAULT_FORMAT_PREFS, formatDate as formatWith, type FormatPrefs,
+    DEFAULT_FORMAT_PREFS, formatDate as formatWith, layoutDate, type FormatPrefs,
 } from '@/lib/format';
 
 /**
@@ -167,3 +167,28 @@ export function useDateFormatter() {
         [prefs],
     );
 }
+
+/**
+ * The client's Date Format only, as `(year, month 1–12, day) => text`.
+ *
+ * For screens that work out the calendar day themselves (a local date, a
+ * date-only string) and must keep doing so: the layout follows the Date Format
+ * setting, the day and the time zone stay exactly as the screen computed them.
+ */
+export function useDateLayout() {
+    const { data } = useClientSettings();
+    const format = data?.preferences?.date_format ?? DEFAULT_FORMAT_PREFS.date_format;
+    return useCallback(
+        (year: number, month: number, day: number) => layoutDate(format, year, month, day),
+        [format],
+    );
+}
+
+/** `(Date) => text` in the client's Date Format, using the date's LOCAL day (no zone change). */
+export type DateLayout = ReturnType<typeof useDateLayout>;
+export const layoutLocal = (layout: DateLayout, d: Date) => layout(d.getFullYear(), d.getMonth() + 1, d.getDate());
+/** A "YYYY-MM-DD…" calendar date, split (never parsed into an instant). */
+export const layoutYmd = (layout: DateLayout, ymd: string) => {
+    const [y, m, d] = ymd.slice(0, 10).split('-').map(Number);
+    return y && m && d ? layout(y, m, d) : ymd;
+};

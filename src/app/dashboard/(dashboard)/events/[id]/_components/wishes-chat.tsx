@@ -18,10 +18,11 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import {
-    ActionSheet, CountTabs, DetailRow, DetailSection, Notice, PersonAvatar, RowActions, SearchBox, StatusPill, type RowAction,
+    ActionSheet, CountTabs, DeletePopup, DetailRow, DetailSection, Notice, PersonAvatar, RowActions, SearchBox, StatusPill, type RowAction,
 } from "@/components/module-kit";
 import type { Tone } from "@/components/module-kit/tones";
 import { cn } from "@/lib/utils";
+import { useLeaveWarning } from "@/hooks/use-leave-warning";
 import { mediaUrl } from "@/lib/media-url";
 import type { ClientEvent } from "@/hooks/use-client-events";
 import { useEventParticipants, useRemoveParticipant, type ParticipantRow } from "@/hooks/use-event-participants";
@@ -507,7 +508,7 @@ function WishMediaThumb({ wish, onOpen }: { wish: Wish; onOpen: () => void }) {
     const src = wish.photo ?? wish.thumbnail_url;
     if (wish.post_type === "image" && src) {
         return (
-            <button type="button" onClick={onOpen} className="block overflow-hidden rounded-xl">
+            <button type="button" onClick={onOpen} className="block overflow-hidden rounded-xl" aria-label="Open photo">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={mediaUrl(src)} alt="" className="max-h-[240px] w-auto max-w-full rounded-xl object-cover transition hover:opacity-90" />
             </button>
@@ -549,7 +550,8 @@ function WishBubble({ wish, mine, actions, onReply, onOpen, onComments }: {
                             <Heart className="size-3 fill-current" /> {wish.like_count}
                         </span>
                         {(wish.comment_count ?? 0) > 0 && (
-                            <button type="button" onClick={onComments} className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-primary" title="Manage Comments">
+                            <button type="button" onClick={onComments} className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-primary" title="Manage Comments"
+                                aria-label={`Manage comments (${wish.comment_count})`}>
                                 <MessageSquare className="size-3" /> {wish.comment_count}
                             </button>
                         )}
@@ -606,7 +608,7 @@ function ReplyBubble({ eventId, reply, quote, name, photo }: { eventId: number; 
             <Dialog open={deleting} onOpenChange={setDeleting}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Delete Reply?</DialogTitle>
+                        <DialogTitle>Delete reply?</DialogTitle>
                         <DialogDescription>This reply will be deleted for everyone. This can&apos;t be undone.</DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
@@ -634,6 +636,8 @@ function Composer({ eventId, thread, replyTo, onClearReply }: { eventId: number;
     const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
     useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
     const busy = act.add.isPending || create.isPending;
+    // A typed reply or a picked photo not sent yet: the browser asks before a reload / leaving.
+    useLeaveWarning(text.trim() !== "" || file !== null);
     // A participant's conversation: the reply goes under the picked wish, else their latest.
     const target = replyTo ?? thread.wishes[thread.wishes.length - 1];
 
@@ -696,7 +700,7 @@ function Composer({ eventId, thread, replyTo, onClearReply }: { eventId: number;
                     placeholder={thread.isOrg ? "Post a wish as the organizer..." : "Type a message..."}
                     onChange={(e) => setText(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }}
-                    className="max-h-32 min-h-10 flex-1 resize-none rounded-xl py-2.5 !text-[12.5px]" />
+                    className="max-h-32 min-h-10 flex-1 resize-none rounded-xl py-2.5 md:!text-[12.5px]" />
                 <Button size="icon" className="size-10 shrink-0 rounded-full" disabled={busy || (!text.trim() && !file)} onClick={() => void send()} aria-label="Send">
                     {busy ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
                 </Button>
@@ -718,7 +722,7 @@ function HideChat({ eventId, thread, side, access, onClose }: {
     const run = () => hide.mutate({ thread: thread.key, hidden: !restoring, note: note.trim() || undefined }, { onSuccess: onClose });
     const pill = access ? ACCESS[access] : null;
     return (
-        <ActionSheet open onClose={onClose} icon={restoring ? Eye : EyeOff} title={restoring ? "Move to Inbox" : "Hide Chat"}
+        <ActionSheet open onClose={onClose} dirty={note.trim() !== ""} icon={restoring ? Eye : EyeOff} title={restoring ? "Move to Inbox" : "Hide Chat"}
             subtitle={restoring
                 ? "The chat goes back to the active conversation list."
                 : "The chat will be hidden from the active list but can be restored later from Hidden conversations."}
@@ -854,9 +858,12 @@ function ParticipantDetails({ eventId, thread, participant: p, loading, bubbleAc
     const all = useWishCommentsMany(eventId, wishIds);
     const act = useWishCommentActions(eventId);
     const [editing, setEditing] = useState<{ id: number; text: string } | null>(null);
+    const [deletingComment, setDeletingComment] = useState<number | null>(null);
     const comments = useMemo(() => thread.wishes
         .flatMap((w) => (all.byWish.get(w.id) ?? []).map((c) => ({ c, w })))
         .sort((a, b) => ms(b.c.created_at) - ms(a.c.created_at)), [thread.wishes, all.byWish]);
+    // An open comment edit with changed text: closing the panel asks first.
+    const editDirty = !!editing && editing.text !== (comments.find(({ c }) => c.id === editing.id)?.c.message ?? "");
     const commentCount = all.isLoading ? thread.wishes.reduce((n, w) => n + (w.comment_count ?? 0), 0) : comments.length;
     const theirComments = comments.filter(({ c }) => !c.added_by_organizer && c.author_client_id != null && `c:${c.author_client_id}` === thread.key).length;
 
@@ -879,7 +886,7 @@ function ParticipantDetails({ eventId, thread, participant: p, loading, bubbleAc
     const kindOf = (w: Wish) => (w.post_type === "video" ? "video" : w.post_type === "image" ? "photo" : "text");
 
     return (
-        <ActionSheet open onClose={onClose} icon={UserRound} title="Participant Details" subtitle="Profile, wishes, media and comments." width={520}>
+        <ActionSheet open onClose={onClose} dirty={editDirty} icon={UserRound} title="Participant Details" subtitle="Profile, wishes, media and comments." width={520}>
             {/* Header: photo, name, Active, side, Send Message · call · mail · ⋯ */}
             <div className="flex items-center gap-4">
                 <ChatAvatar name={name} photo={p?.photo ?? thread.avatar} size={60} online={thread.online} />
@@ -889,12 +896,12 @@ function ParticipantDetails({ eventId, thread, participant: p, loading, bubbleAc
                         {access && <StatusPill tone={access.tone}>{access.label}</StatusPill>}
                     </p>
                     <p className="flex flex-wrap items-center gap-x-2 text-[12px] text-muted-foreground">{side ?? "Participant"} <Presence online={thread.online} lastSeen={thread.lastSeen} /></p>
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <div className="mt-2 flex flex-wrap items-center gap-2 sm:gap-1.5">
                         {thread.participantId && (
                             <Button size="sm" variant="outline" className="h-7 rounded-full px-2.5 text-[12px]" onClick={onMessage}><MessageSquare className="size-3.5" /> Send Message</Button>
                         )}
-                        {p?.mobile && <Button asChild size="icon" variant="outline" className="size-7 rounded-full"><a href={`tel:${p.mobile}`} aria-label="Call"><Phone className="size-3.5" /></a></Button>}
-                        {p?.email && <Button asChild size="icon" variant="outline" className="size-7 rounded-full"><a href={`mailto:${p.email}`} aria-label="Email"><Mail className="size-3.5" /></a></Button>}
+                        {p?.mobile && <Button asChild size="icon" variant="outline" className="relative size-9 tap-area sm:size-7 rounded-full"><a href={`tel:${p.mobile}`} aria-label="Call"><Phone className="size-3.5" /></a></Button>}
+                        {p?.email && <Button asChild size="icon" variant="outline" className="relative size-9 tap-area sm:size-7 rounded-full"><a href={`mailto:${p.email}`} aria-label="Email"><Mail className="size-3.5" /></a></Button>}
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button size="icon" variant="outline" className="size-7 rounded-full" aria-label="More"><MoreHorizontal className="size-3.5" /></Button>
@@ -1070,7 +1077,7 @@ function ParticipantDetails({ eventId, thread, participant: p, loading, bubbleAc
                                 const video = w.post_type === "video";
                                 return (
                                     <div key={w.id} className="overflow-hidden rounded-xl border border-border p-2.5">
-                                        <button type="button" onClick={() => open(w)} className={cn("relative block w-full overflow-hidden rounded-lg bg-muted", grid ? "aspect-square" : "aspect-[16/7]")}>
+                                        <button type="button" onClick={() => open(w)} aria-label={video ? "Watch video" : "View photo"} className={cn("relative block w-full overflow-hidden rounded-lg bg-muted", grid ? "aspect-square" : "aspect-[16/7]")}>
                                             {/* eslint-disable-next-line @next/next/no-img-element */}
                                             {thumb && <img src={mediaUrl(thumb)} alt="" className="size-full object-cover" />}
                                             {video && <span className="absolute inset-0 grid place-items-center"><PlayCircle className="size-12 text-white drop-shadow" /></span>}
@@ -1182,7 +1189,7 @@ function ParticipantDetails({ eventId, thread, participant: p, loading, bubbleAc
                                                                 ? <DropdownMenuItem className="gap-2.5 text-[13px]" onClick={() => act.update.mutate({ id: c.id, data: { show_in_app: true }, done: "Comment visible" })}><Eye className="size-4 text-muted-foreground" /> Show Message</DropdownMenuItem>
                                                                 : <DropdownMenuItem className="gap-2.5 text-[13px]" onClick={() => act.update.mutate({ id: c.id, data: { show_in_app: false, reviewed: true }, done: "Comment hidden" })}><EyeOff className="size-4 text-muted-foreground" /> Hide Message</DropdownMenuItem>}
                                                             {c.can_delete && (
-                                                                <DropdownMenuItem className="gap-2.5 text-[13px] text-destructive focus:text-destructive" onClick={() => act.remove.mutate(c.id)}><Trash2 className="size-4 text-destructive" /> Delete Message</DropdownMenuItem>
+                                                                <DropdownMenuItem disabled={act.remove.isPending} className="gap-2.5 text-[13px] text-destructive focus:text-destructive" onClick={() => setDeletingComment(c.id)}><Trash2 className="size-4 text-destructive" /> Delete Message</DropdownMenuItem>
                                                             )}
                                                         </DropdownMenuContent>
                                                     </DropdownMenu>
@@ -1193,6 +1200,11 @@ function ParticipantDetails({ eventId, thread, participant: p, loading, bubbleAc
                                 ))}
                             </div>
                         )}
+                    <DeletePopup
+                        open={deletingComment !== null} onClose={() => setDeletingComment(null)} title="Delete comment?" busy={act.remove.isPending}
+                        description={<>This comment will be deleted for everyone. This can&apos;t be undone.</>}
+                        onConfirm={() => deletingComment !== null && act.remove.mutate(deletingComment, { onSuccess: () => setDeletingComment(null) })}
+                    />
                 </DCard>
             )}
         </ActionSheet>
@@ -1206,7 +1218,7 @@ function RemoveParticipant({ eventId, participantId, name, onClose }: { eventId:
         <Dialog open onOpenChange={(o) => !o && onClose()}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle>Remove Participant?</DialogTitle>
+                    <DialogTitle>Remove participant?</DialogTitle>
                     <DialogDescription>
                         {name} will be removed from this event and lose access to it in the app. Their wishes stay until you hide or delete them.
                     </DialogDescription>

@@ -1,37 +1,43 @@
 import { Ban, CheckCircle2, Hourglass, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { layoutLocal, layoutYmd, useDateLayout } from "@/hooks/use-client-settings";
 
 /** Small shared bits of the Allocation Requests pages. */
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const pad = (n: number) => String(n).padStart(2, "0");
 
+/** Today as a local calendar date (not `toISOString()`, which is the UTC day). */
+export const localToday = () => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`; };
+export const weekday = (d: string) => DAYS[new Date(`${d.slice(0, 10)}T00:00:00`).getDay()];
+
 /**
+ * The request pages' date texts, laid out in the client's Date Format setting.
+ *
  * A calendar date ("2027-01-13") is shown as-is. A full timestamp ("2026-11-15T19:44:51.000Z") is shown
  * as the viewer's LOCAL date: slicing its first 10 characters gave the UTC day, so a request raised at
  * 01:14 IST on 16 Nov read "15 Nov" (live test 2026-11-16).
  */
-export const prettyDate = (d?: string | null) => {
-    if (!d) return "—";
-    if (d.length > 10) {
-        const x = new Date(d);
-        if (!Number.isNaN(x.getTime())) return `${pad(x.getDate())} ${MONTHS[x.getMonth()]} ${x.getFullYear()}`;
-    }
-    const [y, m, day] = d.slice(0, 10).split("-").map(Number);
-    return `${pad(day)} ${MONTHS[m - 1]} ${y}`;
-};
-/** Today as a local calendar date (not `toISOString()`, which is the UTC day). */
-export const localToday = () => { const t = new Date(); return `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`; };
-export const prettyRange = (a: string, b: string) => (a === b ? prettyDate(a) : `${prettyDate(a)} – ${prettyDate(b)}`);
-export const weekday = (d: string) => DAYS[new Date(`${d.slice(0, 10)}T00:00:00`).getDay()];
-export const prettyDateTime = (v?: string | null) => {
-    if (!v) return "—";
-    const x = new Date(v);
-    if (Number.isNaN(x.getTime())) return "—";
-    const h = x.getHours();
-    return `${pad(x.getDate())} ${MONTHS[x.getMonth()]} ${x.getFullYear()}, ${pad(h % 12 || 12)}:${pad(x.getMinutes())} ${h < 12 ? "AM" : "PM"}`;
-};
+export function useAllocationDates() {
+    const layout = useDateLayout();
+    const prettyDate = (d?: string | null) => {
+        if (!d) return "—";
+        if (d.length > 10) {
+            const x = new Date(d);
+            if (!Number.isNaN(x.getTime())) return layoutLocal(layout, x);
+        }
+        return layoutYmd(layout, d);
+    };
+    const prettyRange = (a: string, b: string) => (a === b ? prettyDate(a) : `${prettyDate(a)} – ${prettyDate(b)}`);
+    const prettyDateTime = (v?: string | null) => {
+        if (!v) return "—";
+        const x = new Date(v);
+        if (Number.isNaN(x.getTime())) return "—";
+        const h = x.getHours();
+        return `${layoutLocal(layout, x)}, ${pad(h % 12 || 12)}:${pad(x.getMinutes())} ${h < 12 ? "AM" : "PM"}`;
+    };
+    return { prettyDate, prettyRange, prettyDateTime };
+}
 export const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000) + 1;
 
 const STATUS = {

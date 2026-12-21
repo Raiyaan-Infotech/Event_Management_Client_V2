@@ -1,8 +1,10 @@
 'use client';
 
+import { useCallback } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api, ApiError, type Pagination } from '@/lib/api-client';
+import { useDateLayout } from '@/hooks/use-client-settings';
 
 /**
  * Billing.
@@ -741,6 +743,16 @@ export function formatDate(value: string | null | undefined) {
     const [, y, mo, d] = m;
     const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     return `${Number(d)} ${months[Number(mo) - 1]} ${y}`;
+}
+
+/** `formatDate` laid out in the client's Date Format setting (the day is still split, never converted). */
+export function useBillingDate() {
+    const layout = useDateLayout();
+    return useCallback((value: string | null | undefined) => {
+        if (!value) return '—';
+        const m = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+        return m ? layout(Number(m[1]), Number(m[2]), Number(m[3])) : '—';
+    }, [layout]);
 }
 
 export const CYCLE_LABEL: Record<string, string> = {

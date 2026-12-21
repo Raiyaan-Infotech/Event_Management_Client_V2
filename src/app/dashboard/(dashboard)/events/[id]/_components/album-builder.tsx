@@ -240,10 +240,10 @@ export function AlbumCards({ eventId, albums, onEdit }: { eventId: number; album
             {playing && <PlayAlbumDialog album={playing} onClose={() => setPlaying(null)} />}
             <Dialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
                 <DialogContent>
-                    <DialogHeader><DialogTitle>Delete Album?</DialogTitle><DialogDescription>&ldquo;{deleting?.name}&rdquo; will be removed. Its photos stay in Media.</DialogDescription></DialogHeader>
+                    <DialogHeader><DialogTitle>Delete album?</DialogTitle><DialogDescription>&ldquo;{deleting?.name}&rdquo; will be removed. Its photos stay in Media.</DialogDescription></DialogHeader>
                     <DialogFooter>
                         <Button variant="outline" onClick={() => setDeleting(null)}>Cancel</Button>
-                        <Button variant="destructive" disabled={remove.isPending} onClick={() => deleting && remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}>Delete Album</Button>
+                        <Button variant="destructive" disabled={remove.isPending} onClick={() => deleting && remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}>Delete</Button>
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
@@ -388,7 +388,7 @@ export function AlbumBuilder({
                 </div>
 
                 {/* ── Album Settings ── */}
-                <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-3 text-[12.5px] [&_[data-slot=input]]:!h-8 [&_[data-slot=input]]:!text-[12.5px] [&_textarea]:!text-[12.5px]">
+                <div className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-3 text-[12.5px] [&_[data-slot=input]]:!h-8 md:[&_[data-slot=input]]:!text-[12.5px] md:[&_textarea]:!text-[12.5px]">
                     <div><p className="text-[14px] font-bold">Album Settings</p><p className="text-[11px] text-muted-foreground">Configure your album details, intro, background music, and timing.</p></div>
                     <FormField label="Album Name" required>
                         <Input value={name} maxLength={150} placeholder="e.g. QA Test Wedding – Highlights" onChange={(e) => setName(e.target.value)} className={cn(tried && !name.trim() && "border-destructive")} />
@@ -571,7 +571,7 @@ function PickImages({ images, folders, chosen, onClose, onAdd }: { images: Galle
                             const on = sel.includes(i.id);
                             const added = chosen.includes(i.id);
                             return (
-                                <button key={i.id} type="button" onClick={() => setSel((s) => (on ? s.filter((x) => x !== i.id) : [...s, i.id]))}
+                                <button key={i.id} type="button" aria-pressed={on} aria-label={i.title || i.file_name || "Photo"} onClick={() => setSel((s) => (on ? s.filter((x) => x !== i.id) : [...s, i.id]))}
                                     className={cn("relative aspect-square overflow-hidden rounded-lg border-2", on ? "border-primary" : "border-transparent")}>
                                     {/* eslint-disable-next-line @next/next/no-img-element */}
                                     <img src={mediaUrl(i.thumbnail_url || i.url)} alt="" className="size-full object-cover" />

@@ -38,6 +38,7 @@ import {
     type RichTextEditorRef,
 } from '@/components/common/rich-text-editor';
 import { useEventHref } from "@/lib/event-workspace";
+import { layoutYmd, useDateLayout } from '@/hooks/use-client-settings';
 
 /**
  * Send Message.
@@ -235,6 +236,7 @@ export default function SendMessagePage() {
 }
 
 function SendMessageComposer() {
+    const dateLayout = useDateLayout(); // the event date line follows the Date Format setting
     const wsHref = useEventHref();
     const router = useRouter();
     const search = useSearchParams();
@@ -647,7 +649,7 @@ function SendMessageComposer() {
                                 <div className="flex min-w-0 items-start gap-2">
                                     <Calendar className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
                                     <p className="min-w-0 text-[11.5px] break-words text-muted-foreground">
-                                        {event.start_date ? formatDate(event.start_date) : 'No date set'}
+                                        {event.start_date ? layoutYmd(dateLayout, event.start_date) : 'No date set'}
                                         {event.start_time ? `, ${formatTime(event.start_time)}` : ''}
                                         {event.venue_name ? ` · ${event.venue_name}` : ''}
                                     </p>
@@ -1391,6 +1393,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
  * and renders the previous day for anyone behind it, which on an invitation is
  * the wrong date for the wedding.
  */
+/** For the MESSAGE TEXT ({event_date}); the composer's own event line uses the Date Format setting. */
 function formatDate(value: string) {
     const m = String(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (!m) return '';

@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { ReorderButtons } from "@/components/module-kit";
 import { mediaUrl } from "@/lib/media-url";
 import { useUploadEventCover } from "@/hooks/use-client-events";
 import type { TemplateOption } from "@/hooks/use-client-portal";
@@ -130,12 +131,18 @@ export function SplashStep({
     const set = <K extends keyof SplashState>(key: K, v: SplashState[K]) => onChange({ ...value, [key]: v });
     const setPart = (key: SplashPart, on: boolean) => onChange({ ...value, parts: { ...value.parts, [key]: on } });
     const [dragKey, setDragKey] = useState<SplashPart | null>(null);
-    /** Drop the dragged part onto `target`'s place. */
-    const moveTo = (target: SplashPart) => {
-        if (!dragKey || dragKey === target) return;
-        const next = value.order.filter((k) => k !== dragKey);
-        next.splice(next.indexOf(target), 0, dragKey);
+    /** Put `moved` in `target`'s place (drag-and-drop and the Move up / down buttons). */
+    const moveTo = (moved: SplashPart | null, target: SplashPart) => {
+        if (!moved || moved === target) return;
+        const next = value.order.filter((k) => k !== moved);
+        next.splice(next.indexOf(target), 0, moved);
         onChange({ ...value, order: next });
+    };
+    /** One step up (-1) or down (1): down = the next part moves in front of this one. */
+    const moveBy = (index: number, direction: -1 | 1) => {
+        const order = value.order;
+        if (direction === -1 && index > 0) moveTo(order[index], order[index - 1]);
+        if (direction === 1 && index < order.length - 1) moveTo(order[index + 1], order[index]);
     };
     const upload = useUploadSplashMedia();
     const logoUpload = useUploadEventCover();
@@ -288,7 +295,7 @@ export function SplashStep({
                         <div>
                             <p className="text-[12.5px] font-semibold text-foreground">Component Order</p>
                             <p className="mb-2 text-[11.5px] text-muted-foreground">
-                                Drag the chips to arrange the order, top to bottom. Components switched off keep their place.
+                                Drag the chips, or use the arrows, to arrange the order, top to bottom. Components switched off keep their place.
                             </p>
                             <ul className="flex flex-wrap gap-2" aria-label="Component order">
                                 {value.order.map((key, index) => {
@@ -303,7 +310,7 @@ export function SplashStep({
                                             onDragEnd={() => setDragKey(null)}
                                             // preventDefault on dragOver, or the browser refuses the drop.
                                             onDragOver={(e) => e.preventDefault()}
-                                            onDrop={(e) => { e.preventDefault(); moveTo(key); setDragKey(null); }}
+                                            onDrop={(e) => { e.preventDefault(); moveTo(dragKey, key); setDragKey(null); }}
                                             className={cn(
                                                 "flex cursor-grab items-center gap-2 rounded-md border px-2.5 py-1.5 text-[12px] transition-colors active:cursor-grabbing",
                                                 dragKey === key ? "border-primary bg-primary/10" : "border-border bg-card",
@@ -313,6 +320,7 @@ export function SplashStep({
                                             <GripVertical className="size-3.5 text-muted-foreground" />
                                             <span className="grid size-4 place-items-center rounded bg-foreground/80 text-[9px] font-semibold text-background">{index + 1}</span>
                                             <span className={cn(!on && "line-through")}>{part.label}</span>
+                                            <ReorderButtons name={part.label} index={index} count={value.order.length} onMove={(d) => moveBy(index, d)} />
                                         </li>
                                     );
                                 })}
@@ -442,7 +450,7 @@ export function SplashStep({
                                                 {shownFrames.map((f) => {
                                                     const on = value.frame_id === f.id;
                                                     return (
-                                                        <button key={f.id} type="button" title={f.name} aria-pressed={on}
+                                                        <button key={f.id} type="button" title={f.name} aria-label={f.name} aria-pressed={on}
                                                             onClick={() => onChange({ ...value, frame_id: f.id, frame_url: f.file_url })}
                                                             className={cn(
                                                                 "relative h-[68px] w-[52px] overflow-hidden rounded-md border bg-muted/30 transition",
@@ -572,7 +580,7 @@ function TemplateTile({ template, on, onPick }: { template: TemplateOption; on: 
         gradient_colors: look.gradient_colors ?? ["#FFFFFF", "#FFFFFF"],
     });
     return (
-        <button type="button" title={template.name} aria-pressed={on} onClick={onPick}
+        <button type="button" title={template.name} aria-label={template.name} aria-pressed={on} onClick={onPick}
             className={cn("relative aspect-[3/4] overflow-hidden rounded-lg border-2 transition", on ? "border-primary" : "border-border hover:border-primary/40")}
             style={{ background: bg }}>
             {template.frame_url && (

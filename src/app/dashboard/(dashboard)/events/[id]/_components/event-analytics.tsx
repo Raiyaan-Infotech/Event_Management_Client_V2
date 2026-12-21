@@ -1,5 +1,6 @@
 "use client";
 
+import { layoutYmd, useDateLayout, type DateLayout } from "@/hooks/use-client-settings";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { LazyDonutRing, LazyTrendLines } from "@/components/charts/lazy";
@@ -56,11 +57,12 @@ const fmt = (n: number | null | undefined) => (n === null || n === undefined ? "
 const pct = (n: number, total: number) => (total ? Math.round((n / total) * 100) : 0);
 const withPct = (n: number | null, total: number) => (n === null ? "—" : `${fmt(n)} (${pct(n, total)}%)`);
 
-function prettyDate(d: string | null) {
+/** "12/01/2027 (Tue)" — the event day in the client's Date Format, then its weekday. */
+function prettyDate(d: string | null, layout: DateLayout) {
     if (!d) return "Date not set";
     const [y, m, day] = d.split("-").map(Number);
     const wd = DAYS[new Date(y, (m || 1) - 1, day || 1).getDay()];
-    return `${String(day).padStart(2, "0")} ${MONTHS[(m || 1) - 1]} ${y} (${wd})`;
+    return `${layoutYmd(layout, d)} (${wd})`;
 }
 function prettyTime(t: string | null) {
     if (!t) return null;
@@ -71,6 +73,7 @@ function prettyTime(t: string | null) {
 const ms = (v: string | null | undefined) => { const t = v ? new Date(v).getTime() : NaN; return Number.isNaN(t) ? null : t; };
 
 export function EventAnalyticsView({ eventId }: { eventId: number }) {
+    const layout = useDateLayout();
     const [bucket, setBucket] = useState<"week" | "day">("week");
 
     const event = useClientEvent(eventId);
@@ -241,7 +244,7 @@ export function EventAnalyticsView({ eventId }: { eventId: number }) {
                                 <span className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-medium text-foreground" style={{ background: tint(st.color), borderColor: tint(st.color, 40) }}><st.Icon className="h-3.5 w-3.5" style={{ color: st.color }} />{st.label}</span>
                             </div>
                             <div className="flex flex-wrap gap-x-5 gap-y-1 text-[12.5px] text-foreground">
-                                <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />{prettyDate(e.start_date)}</span>
+                                <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />{prettyDate(e.start_date, layout)}</span>
                                 {time && <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5 text-muted-foreground" />{time}</span>}
                                 <span className="inline-flex min-w-0 items-center gap-1.5"><MapPin className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /><span className="truncate">{e.venue_name || "Venue not set"}</span></span>
                             </div>

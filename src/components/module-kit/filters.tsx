@@ -37,7 +37,7 @@ export function SearchBox({
     return (
         <div className={cn("relative min-w-[200px] flex-1", className)}>
             <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="h-8 pl-9 !text-[12.5px]" />
+            <Input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="h-8 pl-9 md:!text-[12.5px]" />
         </div>
     );
 }

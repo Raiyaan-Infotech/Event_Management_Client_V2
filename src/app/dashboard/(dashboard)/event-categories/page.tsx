@@ -40,7 +40,6 @@ import {
 import {
     Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
-import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import {
     useEventCategories,
@@ -136,10 +135,8 @@ export default function EventCategoriesPage() {
         if (!form.name.trim()) next.name = true;
 
         if (Object.keys(next).length) {
+            // Shown under the field (and read out with it); toasts are for server errors.
             setErrors(next);
-            // One shared message, never a field-specific toast — the red borders
-            // already say which field.
-            toast.error('Please fill all mandatory fields.');
             return;
         }
 
@@ -397,8 +394,10 @@ export default function EventCategoriesPage() {
                                 onChange={(e) => setField('name', e.target.value.slice(0, 100))}
                                 placeholder="e.g. Wedding"
                                 className={cn('h-11 rounded-xl', errors.name && 'border-destructive')}
+                                aria-invalid={errors.name || undefined}
+                                aria-describedby={errors.name ? 'name-error' : undefined}
                             />
-                            {errors.name && <p className="text-[12px] text-destructive">Name is required.</p>}
+                            {errors.name && <p id="name-error" className="text-[12px] text-destructive">Name is required.</p>}
                         </div>
 
                         <div className="flex flex-col gap-2">

@@ -20,6 +20,7 @@ export function PhoneInput({
     placeholder = 'Mobile number',
     disabled,
     className,
+    describedBy,
 }: {
     country: CountryCode;
     number: string;
@@ -28,6 +29,8 @@ export function PhoneInput({
     placeholder?: string;
     disabled?: boolean;
     className?: string;
+    /** Id of the error line under the field, read out with the number box. */
+    describedBy?: string;
 }) {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
@@ -113,6 +116,8 @@ export function PhoneInput({
                 onChange={(e) => onChange(country, e.target.value.replace(/\D/g, '').slice(0, max))}
                 className="h-full min-w-0 flex-1 bg-transparent px-3 text-[13.5px] outline-none placeholder:text-muted-foreground"
                 aria-label={`Mobile number (${dialOf(country)})`}
+                aria-invalid={invalid || undefined}
+                aria-describedby={describedBy}
             />
         </div>
     );

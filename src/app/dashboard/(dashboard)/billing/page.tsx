@@ -27,7 +27,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 
 import {
-    useInvoices, formatMoney, formatDate, type Invoice, type InvoiceList,
+    useInvoices, formatMoney, type Invoice, type InvoiceList, useBillingDate,
 } from '@/hooks/use-billing';
 import { api } from '@/lib/api-client';
 
@@ -192,6 +192,7 @@ const prettyStatus = (s: string) => s.replace(/_/g, ' ');
  * therefore absent rather than a column of em dashes.
  */
 function InvoicesPanel({ onGoToHistory }: { onGoToHistory: () => void }) {
+    const formatDate = useBillingDate();
     const [status, setStatus] = useState<string>('all');
     const [search, setSearch] = useState('');
     const [from, setFrom] = useState('');
@@ -492,7 +493,7 @@ function InvoicesPanel({ onGoToHistory }: { onGoToHistory: () => void }) {
                                                             <Button asChild size="icon" variant="ghost" className="size-8">
                                                                 <Link
                                                                     href={`/dashboard/billing/invoices/${inv.id}`}
-                                                                    title="Download this invoice"
+                                                                    title="Download this invoice" aria-label="Download this invoice"
                                                                 >
                                                                     <Download className="size-3.5" />
                                                                 </Link>

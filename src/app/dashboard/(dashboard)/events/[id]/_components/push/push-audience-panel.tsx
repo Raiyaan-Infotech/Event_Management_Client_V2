@@ -149,10 +149,10 @@ function AudienceList({ event }: { event: ClientEvent }) {
                 text="This audience will be unavailable for new push notifications until you reactivate it."
                 cancelLabel="Keep Active" confirmLabel="Deactivate Audience" busy={setActive.isPending}
                 onConfirm={() => pausing && setActive.mutate({ id: pausing.id, status: "inactive" })} />
-            <ConfirmPopup open={!!deleting} onClose={() => setDeleting(null)} icon={Trash2} tone="danger" title="Delete Audience?"
+            <ConfirmPopup open={!!deleting} onClose={() => setDeleting(null)} icon={Trash2} tone="danger" title="Delete audience?"
                 summary={deleting && <><span className="flex items-center gap-2"><Users className="size-4 text-violet-600" /> {deleting.name}</span><span className="h-5 w-px bg-border" /><span className="font-medium">{deleting.members_count} members</span></>}
                 text={<>This permanently deletes the audience group.<br />Its members will remain in your event guest list.</>}
-                cancelLabel="Cancel" confirmLabel="Delete Audience" busy={remove.isPending}
+                cancelLabel="Cancel" confirmLabel="Delete" busy={remove.isPending}
                 onConfirm={() => deleting && remove.mutate(deleting.id)} />
         </div>
     );

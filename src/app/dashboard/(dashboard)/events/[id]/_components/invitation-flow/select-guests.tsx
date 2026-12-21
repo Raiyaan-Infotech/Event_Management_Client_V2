@@ -378,7 +378,7 @@ function RemoveGuest({ guest, onClose, onRemoved }: { guest: AudienceGuest; onCl
     return (
         <DeletePopup
             open onClose={onClose} busy={remove.isPending} confirmLabel="Remove"
-            title="Remove from List?"
+            title="Remove from list?"
             description={<>{guest.name} will be removed from this event&apos;s guest list. An RSVP they already gave and the audit history are kept.</>}
             onConfirm={() => remove.mutate(guest.id, { onSuccess: () => { onRemoved(guest.id); onClose(); } })}
         />

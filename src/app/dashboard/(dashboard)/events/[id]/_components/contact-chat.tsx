@@ -27,6 +27,7 @@ import { useDateFormatter } from "@/hooks/use-client-settings";
 import { mediaUrl } from "@/lib/media-url";
 import { useEventHref } from "@/lib/event-workspace";
 import { cn } from "@/lib/utils";
+import { useLeaveWarning } from "@/hooks/use-leave-warning";
 import { useSettingsParam } from "./event-tabs";
 import type { ClientEvent } from "@/hooks/use-client-events";
 import { ChatAvatar, DayPill, Presence, dayStart, listTime, timeOf, useFitHeight } from "./wishes-chat";
@@ -98,6 +99,7 @@ function ContactInboxView({ event, data }: { event: ClientEvent; data: ContactIn
     const pick = (id: number) => { setPicked(id); setPhoneThread(true); };
     const showView = (t: Tab, n: Narrow = "all") => { setTab(t); setNarrow(n); };
     const close = () => { setPanel(null); setSettingsOpen(false); };
+    const [settingsDirty, setSettingsDirty] = useState(false);
 
     return (
         <div className="flex flex-col gap-4">
@@ -259,9 +261,9 @@ function ContactInboxView({ event, data }: { event: ClientEvent; data: ContactIn
                 </>
             )}
             <ContactPersonSheet open={panel === "contact"} onClose={close} event={event} data={data} />
-            <ActionSheet open={panel === "settings"} onClose={close} width={560} icon={Settings} title="Contact Settings"
+            <ActionSheet open={panel === "settings"} onClose={close} dirty={settingsDirty} width={560} icon={Settings} title="Contact Settings"
                 subtitle="The contact card participants see in the app's Contact Person section.">
-                <ContactCard eventId={event.id} />
+                <ContactCard eventId={event.id} onDirtyChange={setSettingsDirty} />
             </ActionSheet>
             <NewMessageSheet open={panel === "new"} onClose={close} eventId={event.id} onSent={(chatId) => { setTab("all"); setNarrow("all"); pick(chatId); }} />
         </div>
@@ -442,6 +444,8 @@ function Composer({ eventId, chatId }: { eventId: number; chatId: number }) {
     const [text, setText] = useState("");
     const [photo, setPhoto] = usePhoto();
     const fileRef = useRef<HTMLInputElement>(null);
+    // A typed message or a picked photo not sent yet: the browser asks before a reload / leaving.
+    useLeaveWarning(text.trim() !== "" || !!photo);
     const submit = (value = text) => {
         if ((!value.trim() && !photo) || send.isPending) return;
         send.mutate({ chatId, body: value.trim(), photo: photo?.file ?? null }, {
@@ -556,7 +560,7 @@ function ReplySheet({ open, onClose, eventId, chat }: { open: boolean; onClose: 
     const close = () => { setText(""); setPhoto(null); setPickedQuote(null); onClose(); };
     const label = (m: ContactMessage) => `${(m.body || "📷 Photo").slice(0, 55)}${m.body.length > 55 ? "…" : ""} · ${listTime(ms(m.created_at))}`;
     return (
-        <ActionSheet open={open} onClose={close} width={460} title="Reply to Participant" subtitle="Send an in-app response to this contact inquiry."
+        <ActionSheet open={open} onClose={close} dirty={text.trim() !== "" || !!photo} width={460} title="Reply to Participant" subtitle="Send an in-app response to this contact inquiry."
             footer={(
                 <>
                     <Button variant="outline" onClick={close}>Cancel</Button>
@@ -604,7 +608,7 @@ function ResolveSheet({ open, onClose, eventId, chat, types }: { open: boolean; 
     const [notify, setNotify] = useState(true);
     const close = () => { setNote(""); setNotify(true); onClose(); };
     return (
-        <ActionSheet open={open} onClose={close} width={460} title="Mark as Resolved" subtitle="Close this inquiry while keeping its message history."
+        <ActionSheet open={open} onClose={close} dirty={note.trim() !== ""} width={460} title="Mark as Resolved" subtitle="Close this inquiry while keeping its message history."
             footer={(
                 <>
                     <Button variant="outline" onClick={close}>Cancel</Button>
@@ -658,7 +662,7 @@ function BlockSheet({ open, onClose, eventId, chat, reasons, ended }: { open: bo
     const [duration, setDuration] = useState<"event_end" | "permanent">(first);
     const close = () => { setReason(""); setNote(""); setDuration(first); onClose(); };
     return (
-        <ActionSheet open={open} onClose={close} width={460} title="Block Participant" subtitle="Restrict this participant from contacting the event team."
+        <ActionSheet open={open} onClose={close} dirty={reason !== "" || note.trim() !== ""} width={460} title="Block Participant" subtitle="Restrict this participant from contacting the event team."
             footer={(
                 <>
                     <Button variant="outline" onClick={close}>Cancel</Button>
@@ -724,7 +728,7 @@ function RemoveSheet({ open, onClose, eventId, chat, onDone }: { open: boolean; 
     const [notify, setNotify] = useState(false);
     const close = () => { setReason(""); setNotify(false); onClose(); };
     return (
-        <ActionSheet open={open} onClose={close} width={460} title="Remove Conversation" subtitle="Confirm this conversation-level action."
+        <ActionSheet open={open} onClose={close} dirty={reason.trim() !== ""} width={460} title="Remove Conversation" subtitle="Confirm this conversation-level action."
             footer={(
                 <>
                     <Button variant="outline" onClick={close}>Cancel</Button>
@@ -734,7 +738,7 @@ function RemoveSheet({ open, onClose, eventId, chat, onDone }: { open: boolean; 
                     </Button>
                 </>
             )}>
-            <Lead icon={Trash2} tone="danger" title="Remove this conversation?">
+            <Lead icon={Trash2} tone="danger" title="Remove conversation?">
                 This will remove {chat.participant.name}&apos;s inquiry thread from the active Contact inbox. Their event registration and RSVP will not be affected.
             </Lead>
             <ParticipantCard chat={chat} />
@@ -938,7 +942,7 @@ function NewMessageSheet({ open, onClose, eventId, onSent }: { open: boolean; on
     const close = () => { setWho([]); setFind(""); setText(""); setPhoto(null); onClose(); };
     const label = who.length > 1 ? `Send to ${who.length}` : "Send Message";
     return (
-        <ActionSheet open={open} onClose={close} width={460} title="New Message" subtitle="Write to one or more participants of this event. Each gets it in their own Contact conversation in the app."
+        <ActionSheet open={open} onClose={close} dirty={who.length > 0 || text.trim() !== "" || !!photo} width={460} title="New Message" subtitle="Write to one or more participants of this event. Each gets it in their own Contact conversation in the app."
             footer={(
                 <>
                     <Button variant="outline" disabled={start.isPending} onClick={close}>Cancel</Button>

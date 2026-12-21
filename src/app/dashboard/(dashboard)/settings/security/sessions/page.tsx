@@ -17,6 +17,7 @@ import {
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { DeletePopup } from '@/components/module-kit/sheets';
 
 import { useDateFormatter } from '@/hooks/use-client-settings';
 import {
@@ -50,6 +51,10 @@ export default function ActiveSessionsPage() {
     const revoke = useRevokeSession();
     const revokeAll = useRevokeOtherSessions();
     const [confirmAll, setConfirmAll] = useState(false);
+    // Signing out one device asks first, like every other delete (centre popup).
+    // The device is kept apart from open / closed so its name stays while it fades.
+    const [toSignOut, setToSignOut] = useState<ClientSession | null>(null);
+    const [confirmOne, setConfirmOne] = useState(false);
 
     const sessions = data?.sessions ?? [];
     const others = sessions.filter((s) => !s.is_current);
@@ -131,7 +136,7 @@ export default function ActiveSessionsPage() {
                                                 key={s.id}
                                                 session={s}
                                                 busy={revoke.isPending}
-                                                onRevoke={() => revoke.mutate(s.id)}
+                                                onRevoke={() => { setToSignOut(s); setConfirmOne(true); }}
                                             />
                                         ))}
                                 </tbody>
@@ -174,6 +179,19 @@ export default function ActiveSessionsPage() {
                     </div>
                 </CardContent>
             </Card>
+
+            <DeletePopup
+                open={confirmOne}
+                onClose={() => setConfirmOne(false)}
+                busy={revoke.isPending}
+                title="Sign out this device?"
+                description={<>
+                    &ldquo;{toSignOut?.device_name}&rdquo; will be signed out immediately. Anyone using
+                    that device will need to sign in again.
+                </>}
+                confirmLabel="Log Out"
+                onConfirm={() => toSignOut && revoke.mutate(toSignOut.id, { onSuccess: () => setConfirmOne(false) })}
+            />
 
             <Dialog open={confirmAll} onOpenChange={setConfirmAll}>
                 <DialogContent>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Camera, Eye, Loader2, User } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -13,7 +13,10 @@ import {
     Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { useChangedSinceOpen } from "@/hooks/use-changed-since-open";
+import { useLeaveWarning } from "@/hooks/use-leave-warning";
 import { PhoneInput } from "@/components/common/phone-input";
+import { FieldError } from "@/components/module-kit/form";
 import { joinPhone, mobileNumberError, splitPhone } from "@/lib/phone";
 import { mediaUrl } from "@/lib/media-url";
 import {
@@ -248,6 +251,8 @@ function ParticipantsForm({ eventId, settings, inline, onClose }: {
     const [relationship, setRelationship] = useState(settings.relationship);
     const [mobile, setMobile] = useState(settings.mobile ?? false);
     const [email, setEmail] = useState(settings.email ?? false);
+    const dirty = profileScreen !== settings.profile_screen || photo !== settings.profile_photo
+        || relationship !== settings.relationship || mobile !== (settings.mobile ?? false) || email !== (settings.email ?? false);
 
     const field = (label: string, checked: boolean, set?: (v: boolean) => void) => (
         <label className={cn("flex items-center gap-2.5 text-[13px]", !set && "opacity-70")}>
@@ -259,7 +264,7 @@ function ParticipantsForm({ eventId, settings, inline, onClose }: {
     return (
         <SettingsShell
             inline={inline} title="Participants Settings" description="What participants can open and see of each other in the app."
-            onClose={() => onClose?.()} busy={save.isPending}
+            onClose={() => onClose?.()} busy={save.isPending} dirty={dirty}
             footer={(
                 <>
                     {!inline && <Button variant="outline" onClick={() => onClose?.()} disabled={save.isPending}>Cancel</Button>}
@@ -297,16 +302,16 @@ function ParticipantsForm({ eventId, settings, inline, onClose }: {
 const LANGUAGES = ["English", "Tamil", "Hindi", "Malayalam", "Telugu", "Kannada", "Urdu", "Arabic", "Bengali", "Marathi", "Gujarati", "Punjabi"];
 
 /** Also the Contact page's "Contact Settings" panel (Jamal, 2026-11-12). */
-export function ContactCard({ eventId }: { eventId: number }) {
+export function ContactCard({ eventId, onDirtyChange }: { eventId: number; onDirtyChange?: (dirty: boolean) => void }) {
     const query = useOrganizerContact(eventId);
     if (query.isLoading) return <Section title="Contact Person"><PanelLoading /></Section>;
     if (query.isError || !query.data) {
         return <Section title="Contact Person"><Empty title="Could not load the contact person" /></Section>;
     }
-    return <ContactForm key={JSON.stringify(query.data)} eventId={eventId} contact={query.data} />;
+    return <ContactForm key={JSON.stringify(query.data)} eventId={eventId} contact={query.data} onDirtyChange={onDirtyChange} />;
 }
 
-function ContactForm({ eventId, contact }: { eventId: number; contact: OrganizerContact }) {
+function ContactForm({ eventId, contact, onDirtyChange }: { eventId: number; contact: OrganizerContact; onDirtyChange?: (dirty: boolean) => void }) {
     const save = useSaveOrganizerContact(eventId);
     const upload = useUploadOrganizerPhoto();
     const fileRef = useRef<HTMLInputElement>(null);
@@ -323,25 +328,35 @@ function ContactForm({ eventId, contact }: { eventId: number; contact: Organizer
     const [languages, setLanguages] = useState<string[]>(contact.languages ?? []);
     const [about, setAbout] = useState(contact.about ?? "");
     const [tried, setTried] = useState(false);
+    // Remounted with the saved contact after a save (key above), so a save clears it.
+    const dirty = useChangedSinceOpen([name, photo, designation, mobile, whatsapp, sameAsMobile, email, address, from, to, languages, about]);
+    useLeaveWarning(dirty);
+    useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+    useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
 
     const toggleLanguage = (l: string) =>
         setLanguages((p) => (p.includes(l) ? p.filter((x) => x !== l) : LANGUAGES.filter((x) => p.includes(x) || x === l)));
 
+    // Each problem is shown under its field once Save was pressed; toasts are for server errors.
+    const phone = splitPhone(mobile);
+    const wa = splitPhone(whatsapp);
+    const problems: Record<string, string | null> = {
+        name: !name.trim() ? "Please enter the full name." : null,
+        designation: !designation.trim() ? "Please enter the designation or role." : null,
+        mobile: !phone.number ? "Please enter the mobile number." : mobileNumberError(phone.iso, phone.number),
+        whatsapp: !sameAsMobile && wa.number ? mobileNumberError(wa.iso, wa.number) : null,
+        email: !email.trim() ? "Please enter the email address."
+            : !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim()) ? "Please enter a valid email address." : null,
+        time: !from || !to ? "Please choose both times." : null,
+        about: !about.trim() ? "Please write a few words about this person." : null,
+    };
+    const err = (k: string) => (tried ? problems[k] : null);
+    const errProps = (k: string) => (err(k) ? { "aria-invalid": true as const, "aria-describedby": `contact-${k}-error` } : {});
+    const errLine = (k: string) => (err(k) ? <FieldError id={`contact-${k}-error`}>{err(k)}</FieldError> : null);
+
     const submit = () => {
         setTried(true);
-        const phone = splitPhone(mobile);
-        if (!name.trim() || !designation.trim() || !phone.number || !email.trim() || !from || !to || !about.trim()) {
-            toast.error("Please fill all mandatory fields.");
-            return;
-        }
-        const phoneError = mobileNumberError(phone.iso, phone.number);
-        if (phoneError) return toast.error(phoneError);
-        const wa = splitPhone(whatsapp);
-        if (!sameAsMobile && wa.number) {
-            const waError = mobileNumberError(wa.iso, wa.number);
-            if (waError) return toast.error(`WhatsApp: ${waError}`);
-        }
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())) return toast.error("Please enter a valid email address.");
+        if (Object.values(problems).some(Boolean)) return;
 
         // Every key sent, so an emptied field is cleared — as the app.
         save.mutate({
@@ -352,7 +367,6 @@ function ContactForm({ eventId, contact }: { eventId: number; contact: Organizer
         });
     };
 
-    const bad = (v: string) => tried && !v.trim();
     const req = <span className="text-destructive">*</span>;
 
     return (
@@ -387,11 +401,13 @@ function ContactForm({ eventId, contact }: { eventId: number; contact: Organizer
                 <div className="grid gap-3 sm:grid-cols-2">
                     <div className="flex flex-col gap-1.5">
                         <Label className="text-[12.5px]">Full Name {req}</Label>
-                        <Input value={name} maxLength={200} placeholder="Enter full name" onChange={(e) => setName(e.target.value)} className={cn(bad(name) && "border-destructive")} />
+                        <Input value={name} maxLength={200} placeholder="Enter full name" aria-label="Full name" autoComplete="name" onChange={(e) => setName(e.target.value)} className={cn(err("name") && "border-destructive")} {...errProps("name")} />
+                        {errLine("name")}
                     </div>
                     <div className="flex flex-col gap-1.5">
                         <Label className="text-[12.5px]">Designation / Role {req}</Label>
-                        <Input value={designation} maxLength={100} placeholder="Event Organizer" onChange={(e) => setDesignation(e.target.value)} className={cn(bad(designation) && "border-destructive")} />
+                        <Input value={designation} maxLength={100} placeholder="Event Organizer" aria-label="Designation or role" onChange={(e) => setDesignation(e.target.value)} className={cn(err("designation") && "border-destructive")} {...errProps("designation")} />
+                        {errLine("designation")}
                     </div>
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -400,7 +416,10 @@ function ContactForm({ eventId, contact }: { eventId: number; contact: Organizer
                         country={splitPhone(mobile).iso}
                         number={splitPhone(mobile).number}
                         onChange={(iso, num) => setMobile(joinPhone(iso, num))}
+                        invalid={!!err("mobile")}
+                        describedBy={err("mobile") ? "contact-mobile-error" : undefined}
                     />
+                    {errLine("mobile")}
                 </div>
                 <div className="flex flex-col gap-1.5">
                     <Label className="text-[12.5px]">WhatsApp Number</Label>
@@ -409,15 +428,19 @@ function ContactForm({ eventId, contact }: { eventId: number; contact: Organizer
                             country={splitPhone(whatsapp).iso}
                             number={splitPhone(whatsapp).number}
                             onChange={(iso, num) => setWhatsapp(joinPhone(iso, num))}
+                            invalid={!!err("whatsapp")}
+                            describedBy={err("whatsapp") ? "contact-whatsapp-error" : undefined}
                         />
                     )}
+                    {!sameAsMobile && errLine("whatsapp")}
                     <label className="flex items-center gap-2 text-[12.5px]">
                         <Checkbox checked={sameAsMobile} onCheckedChange={(v) => setSameAsMobile(v === true)} /> Same as mobile number
                     </label>
                 </div>
                 <div className="flex flex-col gap-1.5">
                     <Label className="text-[12.5px]">Email Address {req}</Label>
-                    <Input type="email" value={email} maxLength={150} placeholder="contact@example.com" onChange={(e) => setEmail(e.target.value)} className={cn(bad(email) && "border-destructive")} />
+                    <Input type="email" value={email} maxLength={150} placeholder="contact@example.com" aria-label="Email address" autoComplete="email" onChange={(e) => setEmail(e.target.value)} className={cn(err("email") && "border-destructive")} {...errProps("email")} />
+                    {errLine("email")}
                 </div>
                 <div className="flex flex-col gap-1.5">
                     <Label className="text-[12.5px]">Address / Base Location</Label>
@@ -426,9 +449,10 @@ function ContactForm({ eventId, contact }: { eventId: number; contact: Organizer
                 <div className="flex flex-col gap-1.5">
                     <Label className="text-[12.5px]">Preferred Contact Time {req}</Label>
                     <div className="grid grid-cols-2 gap-3">
-                        <Input type="time" value={from} aria-label="From" onChange={(e) => setFrom(e.target.value)} className={cn(tried && !from && "border-destructive")} />
-                        <Input type="time" value={to} aria-label="To" onChange={(e) => setTo(e.target.value)} className={cn(tried && !to && "border-destructive")} />
+                        <Input type="time" value={from} aria-label="From" onChange={(e) => setFrom(e.target.value)} className={cn(tried && !from && "border-destructive")} {...(tried && !from ? errProps("time") : {})} />
+                        <Input type="time" value={to} aria-label="To" onChange={(e) => setTo(e.target.value)} className={cn(tried && !to && "border-destructive")} {...(tried && !to ? errProps("time") : {})} />
                     </div>
+                    {errLine("time")}
                 </div>
                 <div className="flex flex-col gap-1.5">
                     <Label className="text-[12.5px]">Languages</Label>
@@ -448,7 +472,8 @@ function ContactForm({ eventId, contact }: { eventId: number; contact: Organizer
                 </div>
                 <div className="flex flex-col gap-1.5">
                     <Label className="text-[12.5px]">About Contact Person {req}</Label>
-                    <Textarea value={about} rows={3} maxLength={300} placeholder="How this person helps your guests" onChange={(e) => setAbout(e.target.value)} className={cn(bad(about) && "border-destructive")} />
+                    <Textarea value={about} rows={3} maxLength={300} placeholder="How this person helps your guests" onChange={(e) => setAbout(e.target.value)} className={cn(err("about") && "border-destructive")} {...errProps("about")} />
+                    {errLine("about")}
                     <p className="text-right text-[11px] text-muted-foreground">{about.length}/300</p>
                 </div>
             </div>

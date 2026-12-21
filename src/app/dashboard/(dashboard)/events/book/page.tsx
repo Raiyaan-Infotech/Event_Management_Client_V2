@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import { BookingFlow } from "./_components/booking-flow";
 
+export const metadata = { title: "Book Event" };
+
 /**
  * Book Event (Jamal's "Create Event Updated v3" designs, 2026-11-18):
  * Check Availability → Select Plan → Review → Payment → Create Event.

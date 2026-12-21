@@ -12,7 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import { formatDate, formatMoney, useEventPlans, type EventPlanDetail, type EventPlanRow } from '@/hooks/use-billing';
+import { formatMoney, useBillingDate, useEventPlans, type EventPlanDetail, type EventPlanRow } from '@/hooks/use-billing';
 import { BookingCreateButton } from '@/components/common/booking-create-button';
 import { CREATE_STEP_COUNT, CREATE_STEP_LABELS, progressEventName, useBookingProgress } from '@/lib/booking-progress';
 
@@ -35,7 +35,8 @@ const PAYMENT: Record<string, { label: string; cls: string }> = {
     pending: { label: 'Pending', cls: 'bg-amber-50 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400' },
 };
 
-const dates = (r: EventPlanRow) => (r.end_date && r.end_date !== r.start_date ? `${formatDate(r.start_date)} – ${formatDate(r.end_date)}` : formatDate(r.start_date));
+const datesWith = (formatDate: (v: string | null | undefined) => string) => (r: EventPlanRow) =>
+    (r.end_date && r.end_date !== r.start_date ? `${formatDate(r.start_date)} – ${formatDate(r.end_date)}` : formatDate(r.start_date));
 const chip = (cls: string, label: React.ReactNode) => <span className={cn('inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[12px] font-semibold', cls)}>{label}</span>;
 
 export function EventPlansPanel() {
@@ -139,6 +140,7 @@ function PendingName({ row: r }: { row: EventPlanRow }) {
 }
 
 function PlanRow({ index, row: r, onView }: { index: number; row: EventPlanRow; onView: () => void }) {
+    const dates = datesWith(useBillingDate());
     const pay = r.payment_status ? PAYMENT[r.payment_status] : null;
     const stage = r.event ? STAGE[r.event.stage] : null;
     return (
@@ -189,6 +191,8 @@ function Limit({ icon: Icon, label, value }: { icon: LucideIcon; label: string; 
 }
 
 function PlanDetails({ row, plan, onClose }: { row: EventPlanRow | null; plan: EventPlanDetail | null; onClose: () => void }) {
+    const formatDate = useBillingDate();
+    const dates = datesWith(formatDate);
     return (
         <Dialog open={!!row} onOpenChange={(o) => { if (!o) onClose(); }}>
             <DialogContent className="sm:max-w-lg">

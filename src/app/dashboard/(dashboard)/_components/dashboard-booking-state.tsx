@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { useBookings, useBookingSummary, type Booking } from "@/hooks/use-bookings";
 import { BookingCreateButton, BookingStartOver } from "@/components/common/booking-create-button";
 import { CREATE_STEP_COUNT, CREATE_STEP_LABELS, useBookingProgress } from "@/lib/booking-progress";
+import { layoutYmd, useDateLayout } from "@/hooks/use-client-settings";
 
 /**
  * The dashboard's top half (Jamal's "Create Event updated v4" designs, 2026-11-19):
@@ -27,17 +28,19 @@ import { CREATE_STEP_COUNT, CREATE_STEP_LABELS, useBookingProgress } from "@/lib
  * Four tiles in every state: Total Booked Dates (booked dates waiting + events), Draft, Published, Past.
  */
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const dayText = (d: string) => {
-    const [y, m, day] = d.split("-").map(Number);
-    return `${day} ${MONTHS[m - 1]} ${y} (${WEEK[new Date(`${d}T00:00:00`).getDay()]})`;
-};
-const bookingDates = (b: Booking) => (b.end_date && b.end_date !== b.start_date ? `${dayText(b.start_date)} – ${dayText(b.end_date)}` : dayText(b.start_date));
-const atText = (iso: string) => {
-    const d = new Date(iso);
-    return `${dayText(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)} at ${d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`;
-};
+
+/** The booking date texts, laid out in the client's Date Format setting (the calendar day is never converted). */
+function useBookingDates() {
+    const layout = useDateLayout();
+    const dayText = (d: string) => `${layoutYmd(layout, d)} (${WEEK[new Date(`${d}T00:00:00`).getDay()]})`;
+    const bookingDates = (b: Booking) => (b.end_date && b.end_date !== b.start_date ? `${dayText(b.start_date)} – ${dayText(b.end_date)}` : dayText(b.start_date));
+    const atText = (iso: string) => {
+        const d = new Date(iso);
+        return `${dayText(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`)} at ${d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}`;
+    };
+    return { dayText, bookingDates, atText };
+}
 
 export interface DashboardCounts {
     draft: number;
@@ -47,6 +50,7 @@ export interface DashboardCounts {
 }
 
 export function DashboardBookingState({ counts, loading }: { counts: DashboardCounts; loading: boolean }) {
+    const { dayText } = useBookingDates();
     const summary = useBookingSummary();
     const reserved = useBookings("reserved");
     const all = useBookings();
@@ -181,6 +185,7 @@ interface AllottedCardProps {
 }
 
 function AllottedCard({ bookings, booking, step, onPick, onDetails }: AllottedCardProps) {
+    const { dayText, bookingDates } = useBookingDates();
     const many = bookings.length > 1;
     return (
         <div className="grid gap-4 xl:grid-cols-[1.65fr_1fr]">
@@ -231,6 +236,7 @@ function AllottedCard({ bookings, booking, step, onPick, onDetails }: AllottedCa
 
 /** A selectable booked date inside the "Event Date Allotted" card (several bookings). */
 function BookingOption({ booking, selected, onSelect }: { booking: Booking; selected: boolean; onSelect: () => void }) {
+    const { bookingDates } = useBookingDates();
     const step = stepOf(useBookingProgress(booking.id));
     return (
         <button
@@ -353,6 +359,7 @@ function Steps({ id, icon: Icon, title, text, steps }: { id?: string; icon: Luci
 }
 
 function RecentActivity({ items }: { items: Booking[] }) {
+    const { dayText, atText } = useBookingDates();
     return (
         <Card className="gap-0 rounded-xl border p-4 shadow-none">
             <div className="flex items-start gap-3">
@@ -386,6 +393,7 @@ function RecentActivity({ items }: { items: Booking[] }) {
 }
 
 function BookingDetails({ booking, onClose }: { booking: Booking | null; onClose: () => void }) {
+    const { bookingDates, atText } = useBookingDates();
     return (
         <Dialog open={!!booking} onOpenChange={(o) => { if (!o) onClose(); }}>
             <DialogContent className="sm:max-w-md">

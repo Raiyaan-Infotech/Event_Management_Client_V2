@@ -260,7 +260,7 @@ export function DownloadsPanel({ event }: { event: ClientEvent }) {
 
             <DeletePopup
                 open={!!deleting} onClose={() => setDeleting(null)} busy={remove.isPending}
-                title="Delete this download?"
+                title="Delete download?"
                 description={<>&ldquo;{deleting?.title}&rdquo; ({deleting?.file_name}) will be deleted for everyone. This cannot be undone.</>}
                 onConfirm={() => deleting && remove.mutate(deleting.id, { onSuccess: () => setDeleting(null) })}
             />

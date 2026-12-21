@@ -219,7 +219,7 @@ function PushList({ event }: { event: ClientEvent }) {
             {testing && <TestDialog event={event} title={testing.title} message={testing.message} image={testing.image_url} onClose={() => setTesting(null)} />}
             {moving && <RescheduleDialog event={event} n={moving} onClose={() => setMoving(null)} />}
             <ConfirmPopup
-                open={!!cancelling} onClose={() => setCancelling(null)} icon={TriangleAlert} tone="danger" title="Cancel Schedule?"
+                open={!!cancelling} onClose={() => setCancelling(null)} icon={TriangleAlert} tone="danger" title="Cancel schedule?"
                 summary={cancelling && (<><span className="flex items-center gap-2"><Bell className="size-4 text-violet-600" /> {cancelling.title}</span>
                     <span className="h-5 w-px bg-border" />
                     <span className="flex items-center gap-2 font-medium"><CalendarDays className="size-4" /> {scheduleWords(cancelling.scheduled_date, cancelling.scheduled_time, cancelling.timezone)}</span></>)}
@@ -227,7 +227,7 @@ function PushList({ event }: { event: ClientEvent }) {
                 cancelLabel="Keep Schedule" confirmLabel="Cancel Schedule" busy={cancel.isPending}
                 onConfirm={() => cancelling && cancel.mutate(cancelling.id)}
             />
-            <DeletePopup open={!!deleting} onClose={() => setDeleting(null)} title="Delete Notification?" busy={remove.isPending}
+            <DeletePopup open={!!deleting} onClose={() => setDeleting(null)} title="Delete notification?" busy={remove.isPending}
                 description={<>“{deleting?.title}” will be deleted. This cannot be undone.</>} confirmLabel="Delete"
                 onConfirm={() => deleting && remove.mutate(deleting.id)} />
         </div>

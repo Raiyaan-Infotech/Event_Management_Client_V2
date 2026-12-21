@@ -3,6 +3,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { GuestProfileScreen } from './guest-profile';
 
+export const metadata = { title: 'Guest Profile' };
+
 /**
  * Guest Profile.
  *

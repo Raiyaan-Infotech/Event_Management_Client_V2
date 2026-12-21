@@ -19,7 +19,7 @@ import {
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
 import {
-    useBillingPlans, useChangePlan, formatMoney, formatDate, CYCLE_SUFFIX, CYCLE_LABEL,
+    useBillingPlans, useChangePlan, formatMoney, CYCLE_SUFFIX, CYCLE_LABEL, useBillingDate,
 } from '@/hooks/use-billing';
 
 /**
@@ -45,6 +45,7 @@ import {
  * charge is a worse outcome than the row not being there.
  */
 export default function UpgradeNowPage() {
+    const formatDate = useBillingDate();
     const { data, isLoading } = useBillingPlans();
     const changePlan = useChangePlan();
     const [confirmId, setConfirmId] = useState<number | null>(null);

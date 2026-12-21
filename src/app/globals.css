@@ -222,6 +222,39 @@
   }
 }
 
+/* iPhone / iPad zoom the page into any field whose text is under 16px (the 15px
+   root makes text-base 15px). Input and Textarea are 16px below md themselves;
+   this catches fields that set their own smaller size (text-[12px] …). Only on
+   iOS (-webkit-touch-callout exists nowhere else) and only below md, so desktop
+   and Android keep their sizes. Not layered, so it beats the text-* utilities. */
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 47.99rem) {
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"]),
+    textarea,
+    select,
+    [contenteditable="true"] {
+      font-size: 16px !important;
+    }
+  }
+}
+
+/* Phones: a ~41px tap area around a small icon button without making it look
+   bigger. The button must be positioned (relative / absolute). Off from sm up,
+   so desktop is unchanged. Neighbours need gap-2 so the areas do not overlap. */
+@utility tap-area {
+  @media (width < 40rem) {
+    &::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: max(100%, 2.75rem);
+      height: max(100%, 2.75rem);
+      translate: -50% -50%;
+    }
+  }
+}
+
 
 @layer components {
   .dash-card {

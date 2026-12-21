@@ -17,6 +17,7 @@ import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 
+import { FieldError } from '@/components/module-kit/form';
 import { useContactSales } from '@/hooks/use-billing';
 import { useClientProfile } from '@/hooks/use-client-portal';
 
@@ -91,10 +92,11 @@ export default function ContactSalesPage() {
             message: !form.message.trim(),
         };
         setErrors(next);
+        // Each problem is shown under its field (and read out with it); toasts are
+        // kept for server / network errors.
         if (Object.values(next).some(Boolean)) {
-            // The shared wording every form in this project uses, never a
-            // field-specific toast.
-            import('sonner').then(({ toast }) => toast.error('Please fill all mandatory fields.'));
+            const first = next.full_name ? 'cs-name' : next.work_email ? 'cs-email' : 'cs-message';
+            document.getElementById(first)?.focus();
             return;
         }
 
@@ -160,19 +162,29 @@ export default function ContactSalesPage() {
                         <div className="flex flex-col gap-1.5">
                             <Label htmlFor="cs-name">Full Name <span className="text-rose-500">*</span></Label>
                             <Input
-                                id="cs-name" value={form.full_name}
+                                id="cs-name" value={form.full_name} autoComplete="name"
                                 onChange={(e) => set('full_name', e.target.value)}
                                 className={errors.full_name ? 'border-rose-500' : ''}
+                                aria-invalid={errors.full_name || undefined}
+                                aria-describedby={errors.full_name ? 'cs-name-error' : undefined}
                             />
+                            {errors.full_name && <FieldError id="cs-name-error">Please enter your name.</FieldError>}
                         </div>
 
                         <div className="flex flex-col gap-1.5">
                             <Label htmlFor="cs-email">Work Email <span className="text-rose-500">*</span></Label>
                             <Input
-                                id="cs-email" type="email" value={form.work_email}
+                                id="cs-email" type="email" value={form.work_email} autoComplete="email"
                                 onChange={(e) => set('work_email', e.target.value)}
                                 className={errors.work_email ? 'border-rose-500' : ''}
+                                aria-invalid={errors.work_email || undefined}
+                                aria-describedby={errors.work_email ? 'cs-email-error' : undefined}
                             />
+                            {errors.work_email && (
+                                <FieldError id="cs-email-error">
+                                    {form.work_email.trim() ? 'Please enter a valid email address.' : 'Please enter your work email.'}
+                                </FieldError>
+                            )}
                         </div>
 
                         <div className="grid gap-4 sm:grid-cols-2">
@@ -229,7 +241,10 @@ export default function ContactSalesPage() {
                                 onChange={(e) => set('message', e.target.value)}
                                 className={errors.message ? 'border-rose-500' : ''}
                                 placeholder="What are you trying to do, and what is getting in the way?"
+                                aria-invalid={errors.message || undefined}
+                                aria-describedby={errors.message ? 'cs-message-error' : undefined}
                             />
+                            {errors.message && <FieldError id="cs-message-error">Please tell us what you need.</FieldError>}
                         </div>
 
                         <div className="flex flex-col gap-1.5">

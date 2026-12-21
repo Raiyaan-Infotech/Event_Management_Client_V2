@@ -220,7 +220,7 @@ export function LivePanel({ event }: { event: ClientEvent }) {
             {sharing && <ShareSheet stream={streams.find((s) => s.id === sharing.id) ?? sharing} eventName={event.name} whenText={when(sharing)} canEdit={canEdit} onClose={() => setSharing(null)} />}
             <DeletePopup
                 open={!!deleting} onClose={() => setDeleting(null)} busy={remove.isPending}
-                title="Delete this live stream?"
+                title="Delete live stream?"
                 description={<>&quot;{deleting?.title}&quot; will be removed for everyone.</>}
                 onConfirm={() => deleting && remove.mutate(deleting.id, { onSuccess: () => { setDeleting(null); if (viewingId === deleting.id) setViewingId(null); } })}
             />

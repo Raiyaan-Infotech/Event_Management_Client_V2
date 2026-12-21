@@ -9,7 +9,7 @@ import Footer from "@/components/layout/Footer/Footer";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { ClientAuthGate } from "@/components/common/client-auth-gate";
 import { ThemeSync } from "@/components/common/theme-sync";
-import { EventSidebar, EventTopInfo, ExitEventButton } from "@/components/layout/EventWorkspace/EventWorkspace";
+import { EventPageTitle, EventSidebar, EventTopInfo, ExitEventButton } from "@/components/layout/EventWorkspace/EventWorkspace";
 
 /**
  * The event workspace (`/event/:id?tab=…`) — opened in a new browser tab by
@@ -25,6 +25,8 @@ export default function EventWorkspaceShell({ children, params }: { children: Re
         <ClientAuthGate>
             <>
                 <ThemeSync />
+                {/* Reads ?tab= too, hence its own Suspense boundary. */}
+                <Suspense fallback={null}><EventPageTitle eventId={eventId} /></Suspense>
                 <SidebarProvider style={{ "--sidebar-width": "13.5rem" } as React.CSSProperties}>
                     {/* The sidebar reads ?tab= (useSearchParams), hence the Suspense boundary. */}
                     <Suspense fallback={null}><EventSidebar eventId={eventId} /></Suspense>

@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { EventThumbnail } from "@/components/common/event-thumbnail";
 import type { ClientEvent } from "@/hooks/use-client-events";
+import { layoutYmd, useDateLayout } from "@/hooks/use-client-settings";
 
 /**
  * Delete Event (Jamal, 2026-11-17) — the centre popup of the dashboard and My Events, drawn
@@ -12,16 +13,12 @@ import type { ClientEvent } from "@/hooks/use-client-events";
  * deleting does and Cancel / Delete Event. Both buttons lock and Delete spins while it runs.
  */
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const prettyDate = (d?: string | null) => {
-    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d ?? ""));
-    return m ? `${m[3]} ${MONTHS[Number(m[2]) - 1]} ${m[1]}` : "";
-};
 
 export function DeleteEventDialog({
     event, busy, onClose, onConfirm,
 }: { event: ClientEvent | null; busy?: boolean; onClose: () => void; onConfirm: (event: ClientEvent) => void }) {
-    const when = prettyDate(event?.start_date);
+    const dateLayout = useDateLayout();
+    const when = event?.start_date ? layoutYmd(dateLayout, event.start_date) : "";
     const guests = event?.guest_count ?? 0;
     return (
         <Dialog open={!!event} onOpenChange={(v) => { if (!v && !busy) onClose(); }}>

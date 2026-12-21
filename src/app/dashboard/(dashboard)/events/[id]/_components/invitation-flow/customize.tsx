@@ -13,6 +13,8 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { ReorderButtons } from "@/components/module-kit";
+import { layoutYmd, useDateLayout } from "@/hooks/use-client-settings";
 import { mediaUrl } from "@/lib/media-url";
 import { PRIMARY_SWATCHES } from "@/lib/event-themes";
 import type { ClientEvent } from "@/hooks/use-client-events";
@@ -22,7 +24,7 @@ import { InvitationCard, type InvitationData } from "@/components/common/invitat
 import { ImageCropDialog } from "@/components/common/image-crop-dialog";
 import { EventLogoField } from "../../../_components/event-wizard";
 import {
-    COMPONENT_SWITCHES, hostsOf, prettyDate, prettyTime,
+    COMPONENT_SWITCHES, hostsOf, prettyTime,
     type ComponentKey, type InvitationDesign,
 } from "./shared";
 
@@ -64,6 +66,7 @@ export function CardDesign({
     const [tab, setTab] = useState<Tab>("content");
     const [full, setFull] = useState(false);
     const [dragLabel, setDragLabel] = useState<string | null>(null);
+    const dateLayout = useDateLayout();
     const isCustom = template?.background_type === "custom";
 
     const toggle = (keys: ComponentKey[], v: boolean) =>
@@ -78,13 +81,19 @@ export function CardDesign({
         else if (!units.some((u) => u.label === owner.label)) units.push({ label: owner.label, keys: owner.keys });
     }
     const chips = units.filter((u): u is { label: string; keys: ComponentKey[] } => u.label !== null);
-    const moveTo = (target: string) => {
-        if (!dragLabel || dragLabel === target) return;
+    /** Put chip `label` in chip `target`'s place (drag-and-drop and the Move up / down buttons). */
+    const moveTo = (label: string | null, target: string) => {
+        if (!label || label === target) return;
         const next = [...units];
-        const from = next.findIndex((u) => u.label === dragLabel);
+        const from = next.findIndex((u) => u.label === label);
         const [moved] = next.splice(from, 1);
         next.splice(next.findIndex((u) => u.label === target), 0, moved);
         setDesign((d) => ({ ...d, component_order: next.flatMap((u) => u.keys) }));
+    };
+    /** One step up (-1) or down (1): down = the next chip moves in front of this one. */
+    const moveBy = (i: number, direction: -1 | 1) => {
+        if (direction === -1 && i > 0) moveTo(chips[i].label, chips[i - 1].label);
+        if (direction === 1 && i < chips.length - 1) moveTo(chips[i + 1].label, chips[i].label);
     };
 
     return (
@@ -127,7 +136,7 @@ export function CardDesign({
                                 <Detail label="Invitation Title" value={event.name} wide />
                                 <Detail label="Couple / Host Names" value={hostsOf(event)} />
                                 <Detail label="Template Style" value={template?.name ?? ""} />
-                                <Detail label="Event Date" value={prettyDate(event.start_date)} />
+                                <Detail label="Event Date" value={event.start_date ? layoutYmd(dateLayout, event.start_date) : ""} />
                                 <Detail label="Start Time" value={prettyTime(event.start_time)} />
                                 <Detail label="Event Venue & Location" value={[event.venue_name, event.venue_address].filter(Boolean).join(", ")} wide />
                             </dl>
@@ -147,7 +156,7 @@ export function CardDesign({
 
                         <div>
                             <p className="text-[13px] font-semibold text-foreground">Component Order</p>
-                            <p className="mb-2 text-[11.5px] text-muted-foreground">Drag the chips to arrange the order on the invitation. Switched-off parts keep their place.</p>
+                            <p className="mb-2 text-[11.5px] text-muted-foreground">Drag the chips, or use the arrows, to arrange the order on the invitation. Switched-off parts keep their place.</p>
                             <ul className="flex flex-wrap gap-2" aria-label="Component order">
                                 {chips.map((c, i) => {
                                     const on = c.keys.some((k) => components[k]);
@@ -156,12 +165,13 @@ export function CardDesign({
                                             onDragStart={() => setDragLabel(c.label)}
                                             onDragEnd={() => setDragLabel(null)}
                                             onDragOver={(e) => e.preventDefault()}
-                                            onDrop={(e) => { e.preventDefault(); moveTo(c.label); setDragLabel(null); }}
+                                            onDrop={(e) => { e.preventDefault(); moveTo(dragLabel, c.label); setDragLabel(null); }}
                                             className={cn("flex cursor-grab items-center gap-2 rounded-md border px-2.5 py-1.5 text-[11.5px] active:cursor-grabbing",
                                                 dragLabel === c.label ? "border-primary bg-primary/10" : "border-border bg-card", !on && "opacity-50")}>
                                             <GripVertical className="size-3 text-muted-foreground" />
                                             <span className="grid size-4 place-items-center rounded bg-foreground/80 text-[9px] font-semibold text-background">{i + 1}</span>
                                             <span className={cn(!on && "line-through")}>{c.label}</span>
+                                            <ReorderButtons name={c.label} index={i} count={chips.length} onMove={(d) => moveBy(i, d)} />
                                         </li>
                                     );
                                 })}

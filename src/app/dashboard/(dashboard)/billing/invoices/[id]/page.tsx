@@ -1,5 +1,7 @@
 import InvoiceDetail from './invoice-detail';
 
+export const metadata = { title: 'Invoice' };
+
 /**
  * Invoice detail.
  *

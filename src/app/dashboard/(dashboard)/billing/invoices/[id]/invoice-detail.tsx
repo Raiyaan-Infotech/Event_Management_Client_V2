@@ -18,8 +18,7 @@ import { Progress } from '@/components/ui/progress';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 import {
-    useInvoice, formatMoney, formatDate,
-    type Invoice, type BillingUsage, type UsageMetric,
+    useInvoice, formatMoney, type Invoice, type BillingUsage, type UsageMetric, useBillingDate,
 } from '@/hooks/use-billing';
 import { useDateFormatter } from '@/hooks/use-client-settings';
 
@@ -132,6 +131,7 @@ const PRINT_CSS = `
 `;
 
 export default function InvoiceDetail({ invoiceId }: { invoiceId: number }) {
+    const formatDate = useBillingDate();
     const { data, isLoading, isError } = useInvoice(invoiceId);
     const fmt = useDateFormatter();
     const [copied, setCopied] = useState(false);
@@ -659,6 +659,7 @@ function Totals({ invoice }: { invoice: Invoice }) {
  * on the heading so the two can be checked against each other.
  */
 function UsageCard({ usage }: { usage: BillingUsage }) {
+    const formatDate = useBillingDate();
     return (
         <Card className="py-0">
             <CardContent className="flex min-w-0 flex-col gap-4 p-5">

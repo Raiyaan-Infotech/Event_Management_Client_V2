@@ -1,6 +1,8 @@
 import { EventWizard, type EditSectionKey } from "../../_components/event-wizard";
 import { EditEventHub } from "../_components/edit-event-hub";
 
+export const metadata = { title: "Edit Event" };
+
 /**
  * /dashboard/events/:id/edit
  *

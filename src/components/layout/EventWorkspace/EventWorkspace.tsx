@@ -9,13 +9,14 @@ import { Button } from "@/components/ui/button";
 import { BrandMark } from "@/components/layout/brand-mark";
 import {
     Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuAction, SidebarMenuButton, SidebarMenuItem,
-    SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, useSidebar,
+    SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, useKeepMobileSidebarOpen, useSidebar,
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { useClientEvent } from "@/hooks/use-client-events";
+import { usePageTitle } from "@/hooks/use-page-title";
 import { useDateFormatter } from "@/hooks/use-client-settings";
 import {
-    ADDITIONAL_EXTRA_TABS, EVENT_STATUS, EVENT_TAB_ICONS, REPORT_TABS, SETTING_TABS, TAB_MENU_SLUG, TOP_TABS, settingsFrom, tabFrom, useVisibleEventTabs, useVisibleSettingsPages,
+    ADDITIONAL_EXTRA_TABS, EVENT_STATUS, EVENT_TABS, EVENT_TAB_ICONS, REPORT_TABS, SETTING_TABS, TAB_MENU_SLUG, TOP_TABS, settingsFrom, tabFrom, useVisibleEventTabs, useVisibleSettingsPages,
 } from "@/app/dashboard/(dashboard)/events/[id]/_components/event-tabs";
 import { useEventOptions } from "@/hooks/use-client-portal";
 
@@ -43,15 +44,28 @@ const PUSH_CHILDREN = [
 /** Menu slugs a section may have in the DB — Gallery's became "media" on production (2026-11-07). */
 const SLUG_ALIASES: Record<string, string[]> = { gallery: ["gallery", "media"] };
 
+/** The open section. A page under the event (/event/:id/guests/groups, …/rsvps/5) belongs to its section. */
+const sectionOf = (pathname: string, eventId: number, asked: string | null) => {
+    const sub = pathname.slice(`/event/${eventId}`.length).match(/^\/(guests|rsvps|participants|messages)(\/|$)/);
+    return tabFrom(sub ? sub[1] : asked);
+};
+
+/** The browser tab: "Event name · Section", so two open events can be told apart. Uses the event already loaded for the top bar. */
+export function EventPageTitle({ eventId }: { eventId: number }) {
+    const pathname = usePathname();
+    const tab = sectionOf(pathname, eventId, useSearchParams().get("tab"));
+    const name = useClientEvent(eventId).data?.name?.trim();
+    const section = pathname === `/event/${eventId}/edit` ? "Edit Event" : EVENT_TABS.find((t) => t.value === tab)?.label;
+    usePageTitle([name, section].filter(Boolean).join(" · "));
+    return null;
+}
+
 /** The event's sections, as a sidebar. Each one is `?tab=` on /event/:id. */
 export function EventSidebar({ eventId }: { eventId: number }) {
     const search = useSearchParams();
-    const asked = search.get("tab");
     const pathname = usePathname();
-    // A page under the event (/event/:id/guests/groups, …/rsvps/5) lights up its section.
     const base = `/event/${eventId}`;
-    const sub = pathname.slice(base.length).match(/^\/(guests|rsvps|participants|messages)(\/|$)/);
-    const tab = tabFrom(sub ? sub[1] : asked);
+    const tab = sectionOf(pathname, eventId, search.get("tab"));
     const tabs = useVisibleEventTabs();
     const settingsPages = useVisibleSettingsPages();
     // App Menu sub-items open their settings page inside App Menu (`?tab=settings&set=<key>`) — back to
@@ -67,6 +81,7 @@ export function EventSidebar({ eventId }: { eventId: number }) {
     const galleryCreate = search.get("create");
     const [pushToggled, setPushToggled] = useState<boolean | null>(null);
     const pushOpen = pushToggled ?? tab === "push";
+    const keepMobileSidebarOpen = useKeepMobileSidebarOpen();
     const pushSec = search.get("sec") === "audience" ? "audience" : "notifications";
     const { state } = useSidebar();
     const collapsed = state === "collapsed";
@@ -124,7 +139,14 @@ export function EventSidebar({ eventId }: { eventId: number }) {
                                     <>
                                         <SidebarMenuButton asChild isActive={on} tooltip={t.label}
                                             className={cn("h-9 gap-3 text-[13.5px]", on && "bg-primary/10 font-semibold text-primary hover:bg-primary/10 hover:text-primary")}>
-                                            <Link href={`${base}?tab=push`} scroll={false} title={t.label} onClick={() => setPushToggled(true)}>
+                                            <Link
+                                                href={`${base}?tab=push`} scroll={false} title={t.label}
+                                                data-sidebar-keep-mobile-open
+                                                onClick={() => {
+                                                    setPushToggled(true);
+                                                    if (pathname !== base || search.toString() !== "tab=push") keepMobileSidebarOpen();
+                                                }}
+                                            >
                                                 <Icon className="size-[18px]" /> <span>{t.label}</span>
                                             </Link>
                                         </SidebarMenuButton>

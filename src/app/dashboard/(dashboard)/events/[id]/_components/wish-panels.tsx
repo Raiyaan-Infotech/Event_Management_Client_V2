@@ -11,9 +11,10 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ActionSheet, CharCount, FormField, Notice, PersonAvatar, StatusPill } from "@/components/module-kit";
+import { ActionSheet, CharCount, DeletePopup, FormField, Notice, PersonAvatar, StatusPill } from "@/components/module-kit";
 import type { Tone } from "@/components/module-kit/tones";
 import { cn } from "@/lib/utils";
+import { useChangedSinceOpen } from "@/hooks/use-changed-since-open";
 import { mediaUrl } from "@/lib/media-url";
 import type { ParticipantRow } from "@/hooks/use-event-participants";
 import {
@@ -208,6 +209,7 @@ export function EditWish({ eventId, wish, onClose }: { eventId: number; wish: Wi
     const [audience, setAudience] = useState<WishAudience>(wish.audience);
     const [message, setMessage] = useState(wish.message);
     const [file, setFile] = useState<File | null>(null);
+    const dirty = useChangedSinceOpen([kind, audience, message, file?.name ?? null]);
     const fileRef = useRef<HTMLInputElement>(null);
     const preview = useMemo(() => (file ? URL.createObjectURL(file) : null), [file]);
     const busy = update.isPending || replace.isPending;
@@ -234,7 +236,7 @@ export function EditWish({ eventId, wish, onClose }: { eventId: number; wish: Wi
     };
 
     return (
-        <ActionSheet open onClose={onClose} icon={Pencil} title="Edit Wish" subtitle={wish.added_by_organizer ? "Modify your post — participants see the change in the app straight away." : "Correct this participant's wish — the change shows in the app straight away."}
+        <ActionSheet open onClose={onClose} dirty={dirty} icon={Pencil} title="Edit Wish" subtitle={wish.added_by_organizer ? "Modify your post — participants see the change in the app straight away." : "Correct this participant's wish — the change shows in the app straight away."}
             footer={<>
                 <Button variant="outline" disabled={busy} onClick={onClose}>Cancel</Button>
                 <Button disabled={busy} onClick={save}>{busy && <Loader2 className="size-3.5 animate-spin" />} Save Changes</Button>
@@ -360,6 +362,7 @@ export function ManageComments({ eventId, wish, onClose }: { eventId: number; wi
     const update = useUpdateWish(eventId);
     const [tab, setTab] = useState<CommentTab>("all");
     const [allow, setAllow] = useState(wish.allow_comments ?? true);
+    const [deleting, setDeleting] = useState<number | null>(null);
     const list = comments.data ?? [];
     const count = (t: CommentTab) => (t === "all" ? list.length : list.filter((c) => commentState(c).tab === t).length);
     const shown = tab === "all" ? list : list.filter((c) => commentState(c).tab === tab);
@@ -371,7 +374,7 @@ export function ManageComments({ eventId, wish, onClose }: { eventId: number; wi
     };
     const small = "h-7 px-2.5 text-[12px]";
     return (
-        <ActionSheet open onClose={onClose} icon={MessageSquare} title="Manage Comments" subtitle="Review and moderate comments on this wish."
+        <ActionSheet open onClose={onClose} dirty={changed} icon={MessageSquare} title="Manage Comments" subtitle="Review and moderate comments on this wish."
             footer={<>
                 <Button variant="outline" onClick={onClose}>Close</Button>
                 <Button disabled={update.isPending} onClick={save}>{update.isPending && <Loader2 className="size-3.5 animate-spin" />} Save Settings</Button>
@@ -427,7 +430,7 @@ export function ManageComments({ eventId, wish, onClose }: { eventId: number; wi
                                                 {c.is_hidden && !c.is_flagged
                                                     ? <Button size="sm" variant="outline" className={small} disabled={act.update.isPending} onClick={() => act.update.mutate({ id: c.id, data: { show_in_app: true }, done: "Comment visible" })}><Eye className="size-3" /> Show</Button>
                                                     : <Button size="sm" variant="outline" className={small} disabled={act.update.isPending} onClick={() => act.update.mutate({ id: c.id, data: { show_in_app: false, reviewed: true }, done: "Comment hidden" })}><EyeOff className="size-3" /> Hide</Button>}
-                                                <Button size="sm" variant="outline" className={cn(small, "text-destructive hover:text-destructive")} disabled={act.remove.isPending} onClick={() => act.remove.mutate(c.id)}>
+                                                <Button size="sm" variant="outline" className={cn(small, "text-destructive hover:text-destructive")} disabled={act.remove.isPending} onClick={() => setDeleting(c.id)}>
                                                     <Trash2 className="size-3" /> Delete
                                                 </Button>
                                             </div>
@@ -444,6 +447,11 @@ export function ManageComments({ eventId, wish, onClose }: { eventId: number; wi
                 </div>
                 <Switch checked={allow} onCheckedChange={setAllow} aria-label="Allow new comments on this wish" />
             </div>
+            <DeletePopup
+                open={deleting !== null} onClose={() => setDeleting(null)} title="Delete comment?" busy={act.remove.isPending}
+                description={<>This comment will be deleted for everyone. This can&apos;t be undone.</>}
+                onConfirm={() => deleting !== null && act.remove.mutate(deleting, { onSuccess: () => setDeleting(null) })}
+            />
         </ActionSheet>
     );
 }
@@ -457,9 +465,10 @@ export function SendNotification({ eventId, wish, onClose }: { eventId: number; 
     const first = wish.guest_name.split(" ")[0];
     const [subject, setSubject] = useState("A Special Message for You");
     const [message, setMessage] = useState(`Hi ${first},\n\nThank you so much for your lovely wishes! 💖\nYour message truly made our day more special.\n\n– Event Organizer`);
+    const dirty = useChangedSinceOpen([subject, message]);
     const ready = !!subject.trim() && !!message.trim() && wish.participant_id !== null;
     return (
-        <ActionSheet open onClose={onClose} icon={Bell} title="Send In-App Notification" subtitle="Send a private in-app message to a participant."
+        <ActionSheet open onClose={onClose} dirty={dirty} icon={Bell} title="Send In-App Notification" subtitle="Send a private in-app message to a participant."
             footer={<>
                 <Button variant="outline" disabled={send.isPending} onClick={onClose}>Cancel</Button>
                 <Button disabled={send.isPending || !ready}

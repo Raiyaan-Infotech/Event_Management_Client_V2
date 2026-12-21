@@ -16,6 +16,7 @@ import {
     ActionSheet, CheckChoices, DeletePopup, DetailRow, DetailSection, FormField, InfoGrid, Notice, PersonSummary, StatusPill, TONE_TEXT, type Tone,
 } from "@/components/module-kit";
 import { cn } from "@/lib/utils";
+import { useChangedSinceOpen } from "@/hooks/use-changed-since-open";
 import { useDateFormatter } from "@/hooks/use-client-settings";
 import { useClientEvent } from "@/hooks/use-client-events";
 import {
@@ -152,6 +153,7 @@ function SendInvitation({ guest, eventId, onClose }: P) {
     const [channels, setChannels] = useState<InviteChannel[]>(guest.invite_channels?.length ? guest.invite_channels : ["whatsapp"]);
     const [template, setTemplate] = useState<string>("classic");
     const [message, setMessage] = useState<string>(guest.invite_message || "");
+    const dirty = useChangedSinceOpen([channels, template, message]);
     const text = message || textFor(template);
 
     const send = () => {
@@ -166,7 +168,7 @@ function SendInvitation({ guest, eventId, onClose }: P) {
     };
 
     return (
-        <ActionSheet open onClose={onClose} icon={Mail} title="Send Invitation" subtitle="Invite the selected guest through available channels"
+        <ActionSheet open onClose={onClose} dirty={dirty} icon={Mail} title="Send Invitation" subtitle="Invite the selected guest through available channels"
             footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={bulk.isPending} onClick={send}>Send Invitation</Button></>}>
             <Summary g={guest} />
             <DetailSection title="Invitation Channels">
@@ -280,6 +282,7 @@ function MarkVip({ guest, onClose }: P) {
     const [category, setCategory] = useState(guest.vip_category || VIP_CATEGORIES[0]);
     const [label, setLabel] = useState(guest.vip_label || "VIP Guest");
     const [where, setWhere] = useState<VipHighlight[]>(guest.vip_highlight?.length ? guest.vip_highlight : ["organizer_list", "app_directory"]);
+    const vipDirty = useChangedSinceOpen([on, category, label, where]);
     const was = guest.is_vip === true;
     const save = () => update.mutate({
         id: guest.id,
@@ -288,7 +291,7 @@ function MarkVip({ guest, onClose }: P) {
             : { is_vip: false },
     });
     return (
-        <ActionSheet open onClose={onClose} icon={Star} title="Mark as VIP" subtitle="Highlight a guest with a VIP badge"
+        <ActionSheet open onClose={onClose} dirty={vipDirty} icon={Star} title="Mark as VIP" subtitle="Highlight a guest with a VIP badge"
             footer={(
                 <>
                     <Button variant="outline" onClick={onClose}>Cancel</Button>
@@ -340,8 +343,9 @@ function HideGuest({ guest, onClose }: P) {
     const [hide, setHide] = useState(true);
     const [reason, setReason] = useState(guest.hidden_reason || HIDE_REASONS[0]);
     const [note, setNote] = useState(guest.hidden_note || "");
+    const hideDirty = useChangedSinceOpen([hide, reason, note]);
     return (
-        <ActionSheet open onClose={onClose} icon={EyeOff} title="Hide Guest" subtitle="Remove from public guest lists without deletion"
+        <ActionSheet open onClose={onClose} dirty={hideDirty} icon={EyeOff} title="Hide Guest" subtitle="Remove from public guest lists without deletion"
             footer={(
                 <>
                     <Button variant="outline" onClick={onClose}>Cancel</Button>
@@ -394,8 +398,8 @@ function DeleteGuest({ guest, onClose }: P) {
     return (
         // The centre confirm popup of every module (Jamal, 2026-11-09 / 11-11).
         <DeletePopup
-            open onClose={onClose} busy={remove.isPending} confirmLabel="Delete Guest"
-            title="Delete Guest?"
+            open onClose={onClose} busy={remove.isPending}
+            title="Delete guest?"
             description={<>{guest.name} will be permanently deleted from this event. Their invitation link is removed; an RSVP they already gave and the audit history are kept.</>}
             onConfirm={() => remove.mutate(guest.id, { onSuccess: onClose })}
         />

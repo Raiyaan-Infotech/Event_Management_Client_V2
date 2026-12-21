@@ -141,7 +141,7 @@ export default function AuthorizedDevicesPage() {
             <Dialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Remove this device?</DialogTitle>
+                        <DialogTitle>Remove device?</DialogTitle>
                         <DialogDescription>
                             {confirm?.device_name} will be signed out immediately and will need to
                             sign in again.

@@ -16,9 +16,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Skeleton } from '@/components/ui/skeleton';
 
 import {
-    useRsvp, useUpdateRsvp,
-    BUCKET_LABEL, BUCKET_STYLE, formatDate, formatTime,
-    type RsvpDetail,
+    useRsvp, useUpdateRsvp, BUCKET_LABEL, BUCKET_STYLE, formatTime, type RsvpDetail, useRsvpDate,
 } from '@/hooks/use-rsvps';
 import { PhoneInput } from '@/components/common/phone-input';
 import { countryForDial, dialOf, mobileNumberError, nationalMobile } from '@/lib/phone';
@@ -97,6 +95,7 @@ function EditForm({ rsvpId, data }: {
     rsvpId: number;
     data: RsvpDetail;
 }) {
+    const formatDate = useRsvpDate();
     const wsHref = useEventHref();
     const router = useRouter();
     const fmt = useDateFormatter();

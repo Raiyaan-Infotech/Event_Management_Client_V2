@@ -577,7 +577,7 @@ function LinkedEventsTab({ data, fmt }: { data: GuestProfile; fmt: Fmt }) {
                                     </TableCell>
                                     <TableCell className="text-end">
                                         <Button asChild size="icon" variant="ghost" className="size-8">
-                                            <Link href={wsHref(`/dashboard/rsvps/${l.id}`)} title="Open this RSVP">
+                                            <Link href={wsHref(`/dashboard/rsvps/${l.id}`)} title="Open this RSVP" aria-label="Open this RSVP">
                                                 <Eye className="size-3.5" />
                                             </Link>
                                         </Button>

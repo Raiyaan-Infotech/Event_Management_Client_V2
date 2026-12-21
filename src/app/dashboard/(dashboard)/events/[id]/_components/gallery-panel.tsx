@@ -280,7 +280,7 @@ export function ShortDialog({
                     <div className="flex items-center gap-2">
                         <Button type="button" size="sm" variant="outline" onClick={() => musicRef.current?.click()}><Music className="size-3.5" /> {music ? "Change Music" : "Choose Music"}</Button>
                         {music && <span className="min-w-0 flex-1 truncate text-[12px]">{music.name}</span>}
-                        {music && <Button size="icon" variant="ghost" className="size-7" aria-label="Remove music" onClick={() => setMusic(null)}><X className="size-3.5" /></Button>}
+                        {music && <Button size="icon" variant="ghost" className="relative size-9 tap-area sm:size-7" aria-label="Remove music" onClick={() => setMusic(null)}><X className="size-3.5" /></Button>}
                     </div>
                     {music && (
                         <div className="flex items-center gap-2 text-[12px]">

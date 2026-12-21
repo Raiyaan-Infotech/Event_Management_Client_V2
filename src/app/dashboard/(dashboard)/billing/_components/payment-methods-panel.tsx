@@ -5,7 +5,6 @@ import {
     CreditCard, Star, Trash2, Plus, ShieldCheck, Lock, Info, TriangleAlert,
     Loader2, MoreVertical, Headphones, Landmark, Smartphone, BadgeCheck, Banknote,
 } from 'lucide-react';
-import { toast } from 'sonner';
 import Link from 'next/link';
 
 import { Card, CardContent } from '@/components/ui/card';
@@ -239,7 +238,7 @@ export function PaymentMethodsPanel() {
             <Dialog open={!!confirmRemove} onOpenChange={(open) => !open && setConfirmRemove(null)}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Remove this payment method?</DialogTitle>
+                        <DialogTitle>Delete payment method?</DialogTitle>
                         <DialogDescription>
                             {confirmRemove?.label} will be removed from your account. Invoices it has
                             already paid will still show it. If it is your default, another saved
@@ -257,7 +256,7 @@ export function PaymentMethodsPanel() {
                             }}
                         >
                             {remove.isPending && <Loader2 className="size-4 animate-spin" />}
-                            Remove
+                            Delete
                         </Button>
                     </DialogFooter>
                 </DialogContent>
@@ -417,8 +416,7 @@ function AddMethodCard({
     function submit() {
         if (add.isPending) return;
 
-        // The shared pattern: mark every missing field, then ONE toast that does
-        // not name a field — the asterisks on screen already do that.
+        // Mark every missing field; each shows "This is required." under itself.
         const bad: Record<string, boolean> = {};
         if (type === 'upi') {
             if (!upi.trim()) bad.upi = true;
@@ -427,9 +425,9 @@ function AddMethodCard({
             if (last4.length !== 4) bad.last4 = true;
         }
         // Cash has nothing to validate — that is the point of it.
+        // Each missing field says so under itself; toasts are for server errors.
         if (Object.keys(bad).length) {
             setErrors(bad);
-            toast.error('Please fill all mandatory fields.');
             return;
         }
         setErrors({});
@@ -542,6 +540,7 @@ function AddMethodCard({
                                         placeholder="name@okhdfcbank"
                                         autoComplete="off"
                                         aria-invalid={errors.upi || undefined}
+                                        aria-describedby={errors.upi ? 'upi-id-error' : undefined}
                                     />
                                 </Field>
                             ) : type === 'cash' ? (
@@ -562,6 +561,7 @@ function AddMethodCard({
                                             onChange={(e) => setBank(e.target.value)}
                                             placeholder="HDFC Bank"
                                             aria-invalid={errors.bank || undefined}
+                                            aria-describedby={errors.bank ? 'bank-name-error' : undefined}
                                         />
                                     </Field>
 
@@ -582,6 +582,7 @@ function AddMethodCard({
                                             placeholder="4242"
                                             autoComplete="off"
                                             aria-invalid={errors.last4 || undefined}
+                                            aria-describedby={errors.last4 ? 'acc-last4-error' : undefined}
                                         />
                                     </Field>
 
@@ -638,9 +639,8 @@ function AddMethodCard({
 /**
  * One labelled field.
  *
- * The asterisk and the red ring are the only per-field error signalling — the
- * toast on submit stays generic, so somebody filling three empty boxes gets one
- * message rather than three.
+ * A missing value shows "This is required." under the field; give the control
+ * aria-describedby={`${id}-error`} so it is read out with it.
  */
 function Field({ id, label, required, error, hint, children }: {
     id: string;
@@ -657,7 +657,7 @@ function Field({ id, label, required, error, hint, children }: {
             </Label>
             {children}
             {error ? (
-                <span className="text-[11px] text-destructive">This is required.</span>
+                <span id={`${id}-error`} className="text-[11px] text-destructive">This is required.</span>
             ) : hint ? (
                 <span className="text-[11px] break-words text-muted-foreground">{hint}</span>
             ) : null}

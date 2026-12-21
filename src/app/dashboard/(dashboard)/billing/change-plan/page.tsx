@@ -15,7 +15,7 @@ import {
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 import {
-    useBillingPlans, useChangePlan, formatMoney, formatDate, CYCLE_SUFFIX, CYCLE_LABEL,
+    useBillingPlans, useChangePlan, formatMoney, CYCLE_SUFFIX, CYCLE_LABEL, useBillingDate,
 } from '@/hooks/use-billing';
 
 /**
@@ -32,6 +32,7 @@ import {
  * a comparison table that promises them would be selling something undeliverable.
  */
 export default function ChangePlanPage() {
+    const formatDate = useBillingDate();
     const { data, isLoading } = useBillingPlans();
     const changePlan = useChangePlan();
     const [confirmId, setConfirmId] = useState<number | null>(null);

@@ -239,7 +239,7 @@ export function SocialLinksPanel({ event }: { event: ClientEvent }) {
 
             <DeletePopup
                 open={!!deleting} onClose={() => setDeleting(null)} busy={remove.isPending}
-                title="Delete this social link?"
+                title="Delete social link?"
                 description={<>&ldquo;{deleting?.title || deleting?.platform_name}&rdquo; will be removed from the event app.</>}
                 onConfirm={() => deleting && remove.mutate({ id: deleting.id, preset: false }, { onSuccess: () => setDeleting(null) })}
             />

@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMyAllocationRequests } from "@/hooks/use-event-availability";
-import { RequestStatusChip, prettyDate, prettyDateTime, prettyRange } from "./shared";
+import { RequestStatusChip, useAllocationDates } from "./shared";
 
 /**
  * Allocation Requests — the client's own Contact Support requests for unavailable dates
@@ -14,6 +14,7 @@ import { RequestStatusChip, prettyDate, prettyDateTime, prettyRange } from "./sh
  * Rejected page.
  */
 export default function AllocationRequestsPage() {
+    const { prettyDate, prettyDateTime, prettyRange } = useAllocationDates();
     const { data, isLoading, isError, refetch } = useMyAllocationRequests();
     const rows = data ?? [];
 

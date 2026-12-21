@@ -112,6 +112,17 @@ const SHORT_MONTHS = [
     'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
+/**
+ * A calendar date the caller has already worked out (year, month 1–12, day) laid
+ * out in the chosen Date Format. No time-zone conversion: for screens that keep
+ * their own date logic and only need the client's layout.
+ */
+export function layoutDate(format: string, year: number, month: number, day: number): string {
+    const short = format === 'DD MMM YYYY' || format === 'MMM DD, YYYY';
+    const monthText = short ? SHORT_MONTHS[month - 1] ?? String(month) : String(month).padStart(2, '0');
+    return assemble(format, String(day).padStart(2, '0'), monthText, String(year));
+}
+
 /** The chosen layout, given the three pieces. One place, so both paths agree. */
 function assemble(format: string, day: string, month: string, year: string): string {
     switch (format) {

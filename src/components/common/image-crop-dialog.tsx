@@ -87,7 +87,7 @@ export function ImageCropDialog({
         <Dialog open={open} onOpenChange={onOpenChange}>
             {/* Laid out like the mobile app's cropper: a coloured title bar, a dark
                 crop area with grid lines, then rotate / zoom and the actions. */}
-            <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-[520px] [&>button]:text-primary-foreground">
+            <DialogContent className="gap-0 p-0 sm:max-w-[520px] [&>button]:text-primary-foreground">
                 <div className="bg-primary px-4 py-3 text-primary-foreground">
                     <DialogTitle className="text-[15px] font-semibold">{title}</DialogTitle>
                     <DialogDescription className="text-[11.5px] text-primary-foreground/80">

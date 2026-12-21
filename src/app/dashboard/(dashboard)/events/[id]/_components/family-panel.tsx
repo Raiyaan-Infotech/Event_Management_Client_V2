@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
 import {
     Download, Eye, EyeOff, Layers, Loader2, Pencil, Settings, Smartphone, Trash2, User, UserPlus, Users,
 } from "lucide-react";
@@ -19,7 +18,7 @@ import {
 } from "@/hooks/use-event-modules";
 import type { ClientEvent } from "@/hooks/use-client-events";
 import {
-    ChoiceRadio, CountTabs, DeletePopup, FormField, FormPanel, ListCard, ModuleHeader, OverviewCard, Pager, PersonCell, PhotoDropzone, SearchBox, SortSelect, StarBadge, StatTile, StatusPill, SwitchField, Toolbar, SETTINGS_BTN,
+    ChoiceRadio, CountTabs, DeletePopup, FieldError, FormField, FormPanel, ListCard, ModuleHeader, OverviewCard, Pager, PersonCell, PhotoDropzone, SearchBox, SortSelect, StarBadge, StatTile, StatusPill, SwitchField, Toolbar, SETTINGS_BTN,
 } from "@/components/module-kit";
 import { Empty, PanelLoading, Section, SettingsShell, SwitchRow } from "./module-ui";
 import { useSettingsParam } from "./event-tabs";
@@ -87,6 +86,8 @@ export function FamilyPanel({ event }: { event: ClientEvent }) {
     const [sort, setSort] = useState<Sort>("order");
     const [page, setPage] = useState(1);
     const [form, setForm] = useState<FormState | null>(null);
+    /** An edited member as it was opened (null = a new one), for "Discard changes?". */
+    const [formSeed, setFormSeed] = useState<string | null>(null);
     const [tried, setTried] = useState(false);
     const [deleting, setDeleting] = useState<FamilyMember | null>(null);
     const [settingsOpen, setSettingsOpen] = useSettingsParam();
@@ -137,16 +138,20 @@ export function FamilyPanel({ event }: { event: ClientEvent }) {
     // Functional, so a photo upload that ends while typing does not undo the typing.
     const set = (patch: Partial<FormState>) => setForm((prev) => ({ ...(prev ?? blank()), ...patch }));
     const clear = () => { setForm(null); setTried(false); setFormOpen(false); };
-    const addNew = () => { setForm(null); setTried(false); setFormOpen(true); };
+    const addNew = () => { setForm(null); setFormSeed(null); setTried(false); setFormOpen(true); };
     const edit = (m: FamilyMember) => {
         setTried(false);
-        setForm({
+        const opened: FormState = {
             id: m.id, side: m.side, name: m.full_name, relation: m.relationship ?? "", photo: m.photo,
             dial: m.dial_code || "+91", mobile: m.mobile ?? "", order: String(place.get(m.id) ?? 1),
             notes: m.notes ?? "", visible: m.is_visible, key: m.is_key,
-        });
+        };
+        setForm(opened);
+        setFormSeed(JSON.stringify(opened));
         setFormOpen(true);
     };
+    // A new member's form stays null until something is entered.
+    const formDirty = formOpen && !!form && (formSeed === null || JSON.stringify(form) !== formSeed);
     const changeSide = (side: Side) => {
         const patch: Partial<FormState> = { side };
         // A relation of the other side does not carry over; a new member goes last on its side.
@@ -168,11 +173,11 @@ export function FamilyPanel({ event }: { event: ClientEvent }) {
 
     const orderNum = Number(f.order);
     const orderBad = !Number.isInteger(orderNum) || orderNum < 1;
+    const phoneError = f.mobile ? mobileNumberError(countryForDial(f.dial), f.mobile) : null;
     const submit = () => {
         setTried(true);
-        if (!f.name.trim() || !f.relation || orderBad) return toast.error("Please fill all mandatory fields.");
-        const phoneError = f.mobile ? mobileNumberError(countryForDial(f.dial), f.mobile) : null;
-        if (phoneError) return toast.error(phoneError);
+        // Each problem is shown under its field; toasts stay for server errors.
+        if (!f.name.trim() || !f.relation || orderBad || phoneError) return;
         const picked = (relations.data ?? []).find((o) => o.name === f.relation);
         const before = all;
         save.mutate(
@@ -202,6 +207,7 @@ export function FamilyPanel({ event }: { event: ClientEvent }) {
     };
 
     const bad = (v: boolean) => tried && v;
+    const aria = (on: boolean, id: string) => (on ? { "aria-invalid": true as const, "aria-describedby": id } : {});
 
     /** Export (Jamal, 2026-11-07): the list as shown — tab, search and sort, every page — as CSV. */
     const exportCsv = () => {
@@ -222,7 +228,7 @@ export function FamilyPanel({ event }: { event: ClientEvent }) {
 
     const aside = (
         <FormPanel
-            sheet={{ open: formOpen, onClose: clear }}
+            sheet={{ open: formOpen, onClose: clear, dirty: formDirty }}
             icon={UserPlus}
             title={f.id ? "Edit Family Member" : "Add Family Member"}
             footer={(
@@ -246,27 +252,32 @@ export function FamilyPanel({ event }: { event: ClientEvent }) {
             </FormField>
             <FormField label="Member Name" required>
                 <Input value={f.name} maxLength={150} placeholder="Enter full name" onChange={(e) => set({ name: e.target.value })}
-                    className={cn("h-9", bad(!f.name.trim()) && "border-destructive")} />
+                    className={cn("h-9", bad(!f.name.trim()) && "border-destructive")} aria-label="Member name" {...aria(bad(!f.name.trim()), "family-name-error")} />
+                {bad(!f.name.trim()) && <FieldError id="family-name-error">Please enter the member&apos;s name.</FieldError>}
             </FormField>
             <FormField label="Relationship" required>
                 <Select value={f.relation} onValueChange={(v) => set({ relation: v })}>
-                    <SelectTrigger className={cn("h-9 w-full", bad(!f.relation) && "border-destructive")}>
+                    <SelectTrigger className={cn("h-9 w-full", bad(!f.relation) && "border-destructive")} aria-label="Relationship" {...aria(bad(!f.relation), "family-relation-error")}>
                         <SelectValue placeholder={relations.isLoading ? "Loading…" : "Select relationship"} />
                     </SelectTrigger>
                     <SelectContent>
                         {relationItems.map((o) => <SelectItem key={`${o.id}-${o.name}`} value={o.name}>{o.name}</SelectItem>)}
                     </SelectContent>
                 </Select>
+                {bad(!f.relation) && <FieldError id="family-relation-error">Please choose the relationship.</FieldError>}
             </FormField>
             <FormField label="Photo Upload">
                 <PhotoDropzone value={f.photo} onChange={(url) => set({ photo: url })} />
             </FormField>
             <FormField label="Mobile Number" hint=" (Optional)">
-                <PhoneInput country={countryForDial(f.dial)} number={f.mobile} onChange={(iso, num) => set({ dial: dialOf(iso), mobile: num })} />
+                <PhoneInput country={countryForDial(f.dial)} number={f.mobile} onChange={(iso, num) => set({ dial: dialOf(iso), mobile: num })}
+                    invalid={bad(!!phoneError)} describedBy={bad(!!phoneError) ? "family-mobile-error" : undefined} />
+                {bad(!!phoneError) && <FieldError id="family-mobile-error">{phoneError}</FieldError>}
             </FormField>
             <FormField label="Display Order" required note="Lower number appears first in the app.">
                 <Input type="number" min={1} value={f.order} onChange={(e) => set({ order: e.target.value })}
-                    className={cn("h-9", bad(orderBad) && "border-destructive")} />
+                    className={cn("h-9", bad(orderBad) && "border-destructive")} aria-label="Display order" {...aria(bad(orderBad), "family-order-error")} />
+                {bad(orderBad) && <FieldError id="family-order-error">Please enter a whole number of 1 or more.</FieldError>}
             </FormField>
             <FormField label="Short Description / Notes">
                 <Textarea value={f.notes} maxLength={500} rows={2} placeholder="E.g. Chief guest, elder brother, etc."
@@ -344,7 +355,7 @@ export function FamilyPanel({ event }: { event: ClientEvent }) {
 
             <DeletePopup
                 open={!!deleting} onClose={() => setDeleting(null)} busy={remove.isPending}
-                title="Delete Family Member?"
+                title="Delete family member?"
                 description={<>{deleting?.full_name} will be removed from this event&apos;s family list. To keep them but not show them, choose Hide from App instead.</>}
                 onConfirm={() => deleting && remove.mutate(deleting.id, { onSuccess: () => { if (form?.id === deleting.id) clear(); setDeleting(null); } })}
             />
@@ -393,10 +404,11 @@ function FamilySettingsDialog({ eventId, settings, onClose, inline }: { eventId:
     const [profileScreen, setProfileScreen] = useState(settings.profile_screen);
     const [photo, setPhoto] = useState(settings.profile_photo);
     const [relationship, setRelationship] = useState(settings.relationship);
+    const dirty = profileScreen !== settings.profile_screen || photo !== settings.profile_photo || relationship !== settings.relationship;
 
     return (
         <SettingsShell inline={inline} title="Family Settings" description="What a participant sees of the family list. The name is always shown."
-            onClose={onClose} busy={save.isPending}
+            onClose={onClose} busy={save.isPending} dirty={dirty}
             footer={<>
                 {!inline && <Button variant="outline" onClick={onClose}>Cancel</Button>}
                 <Button disabled={save.isPending}

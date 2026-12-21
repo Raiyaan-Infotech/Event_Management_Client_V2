@@ -1,5 +1,7 @@
 import RsvpDetailScreen from './rsvp-detail';
 
+export const metadata = { title: 'RSVP Details' };
+
 /**
  * One RSVP.
  *

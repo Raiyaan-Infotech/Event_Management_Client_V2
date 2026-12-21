@@ -122,13 +122,13 @@ export function FormPanel({
     title: string; icon?: LucideIcon; subtitle?: string; children: React.ReactNode; footer?: React.ReactNode;
     className?: string; panelRef?: React.Ref<HTMLDivElement>;
     /** Open as a slide-in panel from the right ("canvas", Jamal 2026-11-04) instead of a card in the page. */
-    sheet?: { open: boolean; onClose: () => void };
+    sheet?: { open: boolean; onClose: () => void; dirty?: boolean };
     /** The Wed Wishes panel header (small pink line above a large title), slide-in only. */
     eyebrow?: string;
 }) {
     if (sheet) {
         return (
-            <ActionSheet open={sheet.open} onClose={sheet.onClose} icon={Icon} title={title} subtitle={subtitle} footer={footer} width={520} eyebrow={eyebrow}>
+            <ActionSheet open={sheet.open} onClose={sheet.onClose} dirty={sheet.dirty} icon={Icon} title={title} subtitle={subtitle} footer={footer} width={520} eyebrow={eyebrow}>
                 <div className={cn("flex flex-col gap-2.5", COMPACT_FIELDS)}>{children}</div>
             </ActionSheet>
         );
@@ -146,7 +146,7 @@ export function FormPanel({
 }
 
 /** The compact field sizes every form panel uses. */
-const COMPACT_FIELDS = "text-[12.5px] [&_[data-slot=input]]:!h-8 [&_[data-slot=input]]:!text-[12.5px] [&_[data-slot=select-trigger]]:!h-8 [&_[data-slot=select-trigger]]:!text-[12.5px] [&_textarea]:!text-[12.5px] [&_textarea]:min-h-14";
+const COMPACT_FIELDS = "text-[12.5px] [&_[data-slot=input]]:!h-8 md:[&_[data-slot=input]]:!text-[12.5px] [&_[data-slot=select-trigger]]:!h-8 [&_[data-slot=select-trigger]]:!text-[12.5px] md:[&_textarea]:!text-[12.5px] [&_textarea]:min-h-14";
 
 /** Page grid: the list on the left, a FormPanel on the right. */
 export function SplitLayout({ children, aside, asideWidth = 340 }: { children: React.ReactNode; aside: React.ReactNode; asideWidth?: number }) {

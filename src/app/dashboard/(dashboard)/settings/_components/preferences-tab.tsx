@@ -4,9 +4,10 @@ import { useMemo } from 'react';
 import Link from 'next/link';
 import { useTheme } from 'next-themes';
 import {
-    Info, RotateCcw, Loader2, Monitor, Globe, SlidersHorizontal, Mail, HelpCircle, ArrowUpRight,
+    Info, RotateCcw, Loader2, Monitor, Globe, SlidersHorizontal, Mail, HelpCircle,
 } from 'lucide-react';
 
+import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -278,7 +279,10 @@ export function PreferencesTab() {
                         <span className="grid size-9 place-items-center rounded-full bg-primary/10">
                             <HelpCircle className="size-[17px] text-primary" />
                         </span>
-                        <h2 className="mt-3 text-[13.5px] font-semibold">Need Help?</h2>
+                        {/* No guide pages yet: plain rows (no arrow), one "Soon" like Settings' Quick Links. */}
+                        <h2 className="mt-3 flex items-center gap-2 text-[13.5px] font-semibold">
+                            Need Help? <Badge variant="secondary" className="text-[10px]">Soon</Badge>
+                        </h2>
                         <div className="mt-3 flex flex-col gap-2.5">
                             {[
                                 'Managing Preferences',
@@ -286,12 +290,8 @@ export function PreferencesTab() {
                                 'Account Settings Guide',
                                 'Help Center',
                             ].map((label) => (
-                                <span
-                                    key={label}
-                                    className="flex items-center gap-1.5 text-[12.5px] font-medium text-muted-foreground"
-                                >
+                                <span key={label} className="text-[12.5px] font-medium text-muted-foreground">
                                     {label}
-                                    <ArrowUpRight className="size-3.5" />
                                 </span>
                             ))}
                         </div>
