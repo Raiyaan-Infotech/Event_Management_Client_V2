@@ -669,6 +669,16 @@ export function EventWizard({
         setForm((prev) => ({ ...prev, home_day_order: order }));
     }, []);
 
+    // The default theme is not the host's own change: leaving the section does not ask to discard it.
+    const preselectTheme = useCallback((id: string) => {
+        setForm((prev) => (prev.home_screen_template_id ? prev : { ...prev, home_screen_template_id: id }));
+        if (loadedSnapshot.current) {
+            const snapshot = JSON.parse(loadedSnapshot.current);
+            snapshot[0].home_screen_template_id = id;
+            loadedSnapshot.current = JSON.stringify(snapshot);
+        }
+    }, []);
+
     const categoryId = form.category_id ? Number(form.category_id) : null;
     const homeTemplates = useHomeScreenTemplates(form.category_id || null);
     const selectedHomeTemplate =
@@ -1631,6 +1641,7 @@ export function EventWizard({
                                     categoryName={selectedCategory?.name}
                                     value={form.home_screen_template_id}
                                     onChange={(id) => setField("home_screen_template_id", id)}
+                                    onPreselect={preselectTheme}
                                     keepId={existing.data?.home_screen_template_id ? String(existing.data.home_screen_template_id) : undefined}
                                     error={!!errors.home_screen_template_id}
                                     nextLabel={step === S_THEME ? "Save" : "Next"}
@@ -2076,21 +2087,31 @@ export function EventWizard({
                             {/* Live: the chosen home template with exactly these menus. */}
                             <aside className="flex flex-col items-center gap-2 self-start rounded-xl border border-primary/20 bg-primary/5 p-3 xl:sticky xl:top-4">
                                 <p className="text-[12.5px] font-bold text-foreground">Mobile Home Preview</p>
-                                <HomeScreenPreview
-                                    imageUrl={selectedHomeTemplate?.image_url}
-                                    colors={selectedHomeTemplate?.colors ?? []}
-                                    title={
-                                        form.host_one.trim() && form.host_two.trim()
-                                            ? `${form.host_one.trim()} & ${form.host_two.trim()}`
-                                            : form.name || undefined
-                                    }
-                                    date={form.start_date ? formatDate(form.start_date) : undefined}
-                                    eventAt={form.start_date ? `${form.start_date}${form.start_time ? `T${String(form.start_time).slice(0, 5)}` : ''}` : undefined}
-                                    menus={previewMenus}
-                                />
-                                <p className="text-center text-[11px] text-muted-foreground">
-                                    {previewMenus.length} menus · updates as you switch and reorder
-                                </p>
+                                {/* An App Studio theme has no colours to draw with: its own picture is the true preview, or an empty phone, never another look. */}
+                                {selectedHomeTemplate && !selectedHomeTemplate.colors.length ? (
+                                    <>
+                                        <PhoneShot src={selectedHomeTemplate.image_url} width={210} />
+                                        <p className="max-w-[210px] text-center text-[11.5px] text-muted-foreground">{selectedHomeTemplate.image_url ? "Sample details." : "This theme has no picture yet."} The app shows your event with the menus you choose here.</p>
+                                    </>
+                                ) : (
+                                    <>
+                                        <HomeScreenPreview
+                                            imageUrl={selectedHomeTemplate?.image_url}
+                                            colors={selectedHomeTemplate?.colors ?? []}
+                                            title={
+                                                form.host_one.trim() && form.host_two.trim()
+                                                    ? `${form.host_one.trim()} & ${form.host_two.trim()}`
+                                                    : form.name || undefined
+                                            }
+                                            date={form.start_date ? formatDate(form.start_date) : undefined}
+                                            eventAt={form.start_date ? `${form.start_date}${form.start_time ? `T${String(form.start_time).slice(0, 5)}` : ''}` : undefined}
+                                            menus={previewMenus}
+                                        />
+                                        <p className="text-center text-[11px] text-muted-foreground">
+                                            {previewMenus.length} menus · updates as you switch and reorder
+                                        </p>
+                                    </>
+                                )}
                             </aside>
                             </div>
                         )}

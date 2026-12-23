@@ -24,6 +24,10 @@
  * runs 1–7 days. A shorter event picks WHICH designs it uses, one per event day, under
  * "Choose Your Day Designs" — a 3-day event can take designs 2, 5 and 7. Saved on the
  * event as `home_day_order` ([2, 5, 7]); the app shows design 2 on Day 1, and so on.
+ *
+ * The default theme is picked already (2026-12-23): the category's own default, else the one
+ * for all categories. Multi Screen is off while there is no Multi Day theme, so an event of
+ * several days gets a Single Day theme, shown on every day.
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -78,6 +82,7 @@ export function HomeTemplatePicker({
     categoryName,
     value,
     onChange,
+    onPreselect,
     keepId,
     error,
     nextLabel = "Next",
@@ -91,6 +96,8 @@ export function HomeTemplatePicker({
     /** Selected theme id as a string; "" = none. */
     value: string;
     onChange: (id: string) => void;
+    /** The default theme, picked for an event that has none yet. */
+    onPreselect: (id: string) => void;
     /** The event's saved theme (edit): kept even if the admin has since hidden it. */
     keepId?: string;
     /** The wizard's "please pick a theme" flag. */
@@ -107,7 +114,8 @@ export function HomeTemplatePicker({
     const { data, isLoading, isError } = useHomeScreenTemplates(categoryId);
     const allThemes = useMemo(() => data?.templates ?? [], [data]);
     const days = eventDayCount(startDate, endDate);
-    const multiAllowed = days >= 2;
+    const hasMulti = allThemes.some((t) => t.screen_type === 'multi');
+    const multiAllowed = days >= 2 && hasMulti;
 
     // Theme type: the picked theme's own type; else Multi for a multi-day event.
     const [screenType, setScreenType] = useState<ScreenType | null>(null);
@@ -142,6 +150,14 @@ export function HomeTemplatePicker({
         if (!allThemes.some((t) => String(t.id) === value)) onChange('');
     }, [data, allThemes, value, keepId, onChange]);
 
+    // Nothing picked yet: start with the default theme, unless the host chose a type it is not.
+    const defaults = allThemes.filter((t) => Number(t.is_default) === 1 && !themeUnfitReason(t, days)
+        && (!screenType || (t.screen_type || 'single') === screenType));
+    const defaultId = (defaults.find((t) => t.event_category_id) ?? defaults[0])?.id;
+    useEffect(() => {
+        if (!value && defaultId) onPreselect(String(defaultId));
+    }, [value, defaultId, onPreselect]);
+
     // Multi Day: keep one distinct design per event day. A missing or stale pick (the
     // theme or the dates changed) goes back to designs 1, 2, 3…; a Single theme has none.
     const selectedTheme = allThemes.find((t) => String(t.id) === value) ?? null;
@@ -168,7 +184,6 @@ export function HomeTemplatePicker({
     const selected = selectedTheme;
     const previewed = allThemes.find((t) => t.id === previewId) ?? null;
     const label = categoryName || 'Event';
-    const hasMulti = allThemes.some((t) => t.screen_type === 'multi');
 
     return (
         <section className="min-w-0 border-t border-border pt-4">
@@ -180,7 +195,9 @@ export function HomeTemplatePicker({
                     ['single', 'Single Screen', 'One home screen for the entire event.'],
                     ['multi', 'Multi Screen', multiAllowed
                         ? `A different home screen for each event date, changing automatically. Your event has ${days} days.`
-                        : 'Separate home screens for each event date. Your event is on one day, so this is not available.'],
+                        : days >= 2
+                            ? 'Separate home screens for each event date. No theme has this yet.'
+                            : 'Separate home screens for each event date. Your event is on one day, so this is not available.'],
                 ] as const).map(([v, title, hint]) => {
                     const on = type === v;
                     const off = v === 'multi' && !multiAllowed;
