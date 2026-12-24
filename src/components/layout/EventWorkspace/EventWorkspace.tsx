@@ -6,12 +6,13 @@ import { useState } from "react";
 import { Bell, CalendarDays, ChevronDown, Clapperboard, Images, LibraryBig, LogOut, MapPin, Tag, Users, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { BrandMark } from "@/components/layout/brand-mark";
+import { BrandMark, BrandName } from "@/components/layout/brand-mark";
 import {
     Sidebar, SidebarContent, SidebarHeader, SidebarMenu, SidebarMenuAction, SidebarMenuButton, SidebarMenuItem,
     SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem, useKeepMobileSidebarOpen, useSidebar,
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
+import { isJoinedOnly } from "@/components/common/event-owner-gate";
 import { useClientEvent } from "@/hooks/use-client-events";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { useDateFormatter } from "@/hooks/use-client-settings";
@@ -103,7 +104,7 @@ export function EventSidebar({ eventId }: { eventId: number }) {
         ] },
         { key: "setting", label: "Setting", items: tabs.filter((t) => SETTING_TABS.includes(t.value)) },
         { key: "report", label: "Report", items: tabs.filter((t) => REPORT_TABS.includes(t.value)) },
-    ].filter((g) => g.items.length > 0);
+    ].filter((g) => g.items.length > 0 && !isJoinedOnly(event));
     return (
         <Sidebar collapsible="icon" className="pointer-events-auto border-r border-border bg-sidebar">
             {/* pointer-events-auto: a module's settings popup switches off clicks outside itself; the sidebar
@@ -111,11 +112,7 @@ export function EventSidebar({ eventId }: { eventId: number }) {
             <SidebarHeader className={cn("sticky top-0 z-50 flex h-14 flex-col justify-center border-b border-border bg-sidebar", collapsed ? "px-1.5" : "px-4")}>
                 <Link href="/dashboard" className={cn("flex items-center gap-2.5 no-underline", collapsed && "justify-center")}>
                     <BrandMark />
-                    {!collapsed && (
-                        <span className="text-[17px] leading-none font-bold tracking-tight whitespace-nowrap">
-                            <span className="text-foreground">Event</span> <span className="text-primary">Invite</span>
-                        </span>
-                    )}
+                    {!collapsed && <BrandName />}
                 </Link>
             </SidebarHeader>
             <SidebarContent className="px-2 py-3">
@@ -243,15 +240,20 @@ export function EventTopInfo({ eventId }: { eventId: number }) {
     const status = EVENT_STATUS[event.derived_status];
     // The top bar shows the CITY only (Jamal, 2026-11-06) — the "City" field is venue_landmark.
     const venue = event.venue_landmark?.trim() || "";
+    const badge = (
+        <span className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold", status.className)}>
+            <span className={cn("size-1.5 rounded-full", status.dot)} /> {status.label}
+        </span>
+    );
     return (
         <div className="flex min-w-0 flex-1 items-center gap-3">
             <div className="min-w-0">
                 <p className="flex min-w-0 items-center gap-2">
                     <span className="truncate text-[15px] leading-tight font-bold" title={event.name}>{event.name}</span>
-                    <span className={cn("inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold", status.className)}>
-                        <span className={cn("size-1.5 rounded-full", status.dot)} /> {status.label}
-                    </span>
+                    <span className="hidden shrink-0 md:inline-flex">{badge}</span>
                 </p>
+                {/* On a phone the status goes under the name, so the name has the whole line. */}
+                <p className="mt-0.5 flex md:hidden">{badge}</p>
                 <p className="hidden min-w-0 items-center gap-3 text-[12px] text-foreground/80 md:flex">
                     <span className="flex shrink-0 items-center gap-1"><CalendarDays className="size-3.5 text-primary" /> {event.start_date ? fmt(event.start_date) : "—"}</span>
                     {venue && <span className="flex min-w-0 items-center gap-1"><MapPin className="size-3.5 shrink-0 text-primary" /> <span className="truncate" title={venue}>{venue}</span></span>}
@@ -277,7 +279,7 @@ export function ExitEventButton() {
     };
     return (
         <Button size="sm" variant="outline" className="h-8 border-primary/40 text-primary hover:bg-primary/5 hover:text-primary" onClick={exit}>
-            <LogOut className="size-3.5" /> Exit Event
+            <LogOut className="size-3.5" /> <span className="sr-only sm:not-sr-only">Exit Event</span>
         </Button>
     );
 }

@@ -10,6 +10,7 @@ import { QueryProvider } from "@/lib/query-provider";
 import { ThemeTokens } from "@/components/theme-tokens";
 import { GlobalLoader } from "@/components/global-loader";
 import { fetchThemeCss } from "@/lib/theme-css";
+import { APP_NAME } from "@/lib/brand";
 
 /**
  * The font is NOT loaded through next/font here.
@@ -20,7 +21,7 @@ import { fetchThemeCss } from "@/lib/theme-css";
  * Google and subset it differently, so the two portals would not match.
  */
 export const metadata: Metadata = {
-  title: { default: "Event Invite Client Portal", template: "%s · Event Invite" },
+  title: { default: `${APP_NAME} Client Portal`, template: `%s · ${APP_NAME}` },
   description: "Manage your events, guests and RSVPs.",
 };
 

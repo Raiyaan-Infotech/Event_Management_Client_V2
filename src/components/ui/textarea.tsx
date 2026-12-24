@@ -1,11 +1,15 @@
+"use client"
+
 import * as React from "react"
 
+import { useFieldName } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 
 const Textarea = React.forwardRef<
     HTMLTextAreaElement,
     React.ComponentProps<"textarea">
 >(({ className, ...props }, ref) => {
+    const name = useFieldName(props)
     return (
         <textarea
             className={cn(
@@ -14,6 +18,7 @@ const Textarea = React.forwardRef<
             )}
             ref={ref}
             {...props}
+            aria-label={name}
         />
     )
 })

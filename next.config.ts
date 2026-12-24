@@ -20,6 +20,10 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // The template's sample page: kept in the code as an example, not part of the portal.
+  async redirects() {
+    return [{ source: '/dashboard/event-categories', destination: '/dashboard', permanent: false }];
+  },
   async headers() {
     return [{ source: '/:path*', headers: SECURITY_HEADERS }];
   },

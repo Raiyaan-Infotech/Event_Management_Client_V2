@@ -245,7 +245,7 @@ function Overview({
                 <div className="ml-auto flex flex-wrap items-center gap-2">
                     <SearchBox value={search} onChange={setSearch} placeholder="Search folders..." className="w-[240px]" />
                     <SortSelect value={sort} onChange={setSort} className="w-[190px]" options={[{ value: "order", label: "Sort: Display Order" }, { value: "recent", label: "Sort: Recent Activity" }, { value: "name", label: "Sort: Name" }, { value: "items", label: "Sort: Most Items" }]} />
-                    <SortSelect<GalleryFolderType | "all"> value={type} onChange={setType} className="w-[150px]"
+                    <SortSelect<GalleryFolderType | "all"> label="Folder type" value={type} onChange={setType} className="w-[150px]"
                         options={[{ value: "all", label: "Filter: All" }, ...FOLDER_TYPES.map((t) => ({ value: t.value, label: `Filter: ${t.label}` }))]} />
                     <GridToggle grid={grid} onChange={setGrid} />
                 </div>

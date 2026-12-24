@@ -7,6 +7,7 @@ import { CodeXml, Eye } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+import { orSectionError } from '@/components/common/section-error';
 
 /**
  * The admin panel's rich text editor, ported to the client portal.
@@ -37,7 +38,7 @@ import { cn } from '@/lib/utils';
  */
 
 // Dynamic, ssr:false — Quill touches `document` at module scope.
-const ReactQuill = dynamic(() => import('react-quill-new'), {
+const ReactQuill = dynamic(() => import('react-quill-new').catch(orSectionError), {
     ssr: false,
     loading: () => <div className="h-[260px] w-full animate-pulse rounded-md border bg-muted" />,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

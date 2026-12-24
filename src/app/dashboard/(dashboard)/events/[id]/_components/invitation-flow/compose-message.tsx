@@ -5,7 +5,7 @@ import { CalendarDays, ChevronDown, ChevronUp, Eye, Image as ImageIcon, Info, Lo
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { FieldNameContext, Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -18,6 +18,7 @@ import {
     CHANNEL_LABEL, EVENT_DETAILS_HTML, GREETINGS, NO_GREETING, PLACEHOLDERS, QUICK_TOKENS,
     type Compose, type FlowChannel,
 } from "./compose";
+import { APP_NAME } from "@/lib/brand";
 
 /**
  * Customize → Message tab (designs 03_1_1 / 03_1_2 Email, 03_2 Push, 03_4 In-App):
@@ -115,7 +116,7 @@ function Field({ label, required, count, max, children, action }: { label: strin
                 <Label className="text-[13px] font-semibold">{label}{required && <span className="text-destructive"> *</span>}</Label>
                 {action}
             </div>
-            {children}
+            <FieldNameContext.Provider value={label}>{children}</FieldNameContext.Provider>
             {max !== undefined && <p className={cn("self-end text-[11.5px]", (count ?? 0) > max ? "text-destructive" : "text-muted-foreground")}>{count ?? 0} / {max}</p>}
         </div>
     );
@@ -290,7 +291,7 @@ function InAppForm(p: Props) {
             <div className="border-t border-border pt-3"><VariableChips onPick={insert} /></div>
             <p className="flex items-start gap-2 rounded-lg bg-violet-50 px-3 py-2 text-[11.5px] text-violet-800 dark:bg-violet-500/10 dark:text-violet-300">
                 <Info className="mt-0.5 size-3.5 shrink-0" />
-                Goes to the Notifications list in each registered guest&apos;s Event Invite app. No phone alert — send a Push Notification for that.
+                Goes to the Notifications list in each registered guest&apos;s {APP_NAME} app. No phone alert — send a Push Notification for that.
             </p>
         </div>
     );
@@ -328,7 +329,7 @@ function PushForm(p: Props) {
             <div className="border-t border-border pt-3"><VariableChips onPick={insert} /></div>
             <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-[11.5px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-300">
                 <Info className="mt-0.5 size-3.5 shrink-0" />
-                Reaches registered guests whose phones have the Event Invite app with notifications turned on. Tapping it opens the destination you choose.
+                Reaches registered guests whose phones have the {APP_NAME} app with notifications turned on. Tapping it opens the destination you choose.
             </p>
         </div>
     );

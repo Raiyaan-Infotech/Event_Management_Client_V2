@@ -356,7 +356,7 @@ export function EventAnalyticsView({ eventId }: { eventId: number }) {
                                 {delta !== null && (
                                     <div className="text-right">
                                         <span className={cn("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[12px] font-semibold tabular-nums",
-                                            delta > 0 ? "bg-success/15 text-success" : delta < 0 ? "bg-destructive/15 text-destructive" : "bg-muted text-foreground")}>
+                                            delta > 0 ? "bg-success/15 text-success-ink" : delta < 0 ? "bg-destructive/15 text-destructive" : "bg-muted text-foreground")}>
                                             {delta > 0 ? <ArrowUp className="h-3.5 w-3.5" /> : delta < 0 ? <ArrowDown className="h-3.5 w-3.5" /> : null}
                                             {delta === 0 ? "No change" : `${delta > 0 ? "+" : "−"}${Math.abs(delta)} pts`}
                                         </span>

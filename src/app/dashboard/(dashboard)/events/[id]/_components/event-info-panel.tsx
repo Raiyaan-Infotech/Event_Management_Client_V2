@@ -20,6 +20,7 @@ import { useEventOptions } from "@/hooks/use-client-portal";
 import { useHomeScreenTemplates } from "@/hooks/use-home-screen-templates";
 import { useEventHref } from "@/lib/event-workspace";
 import type { ClientEvent } from "@/hooks/use-client-events";
+import { APP_NAME } from "@/lib/brand";
 
 /**
  * Event Info (Jamal's design, 2026-11-17): header card + Basic Information, Media & Design,
@@ -251,7 +252,7 @@ function IRow({ icon: Icon, label, value }: { icon: LucideIcon; label: string; v
 
 const PILL: Record<string, string> = {
     primary: "bg-primary/10 text-primary",
-    success: "bg-success/12 text-success",
+    success: "bg-success/12 text-success-ink",
     violet: "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300",
     info: "bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300",
     muted: "bg-muted text-muted-foreground",
@@ -295,7 +296,7 @@ function EventQrChip({ event }: { event: ClientEvent }) {
                 <DialogContent className="sm:max-w-[360px]">
                     <DialogHeader>
                         <DialogTitle>Event QR Code</DialogTitle>
-                        <DialogDescription>Guests scan it in the Event Invite app to open {event.name} and RSVP.</DialogDescription>
+                        <DialogDescription>Guests scan it in the {APP_NAME} app to open {event.name} and RSVP.</DialogDescription>
                     </DialogHeader>
                     <div ref={bigRef} className="mx-auto rounded-lg border border-border bg-white p-3">
                         <span data-qr-svg className="block">

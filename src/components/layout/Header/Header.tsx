@@ -245,6 +245,7 @@ export default function Header({ left, exit }: { left?: React.ReactNode; exit?: 
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <button
+                            aria-label={client?.name ? `Account menu, ${client.name}` : "Account menu"}
                             className={cn(
                                 "flex items-center gap-2.5 rounded-md py-1 pl-1 pr-2 transition-colors hover:bg-secondary",
                                 "!outline-none focus-visible:ring-2 focus-visible:ring-ring"

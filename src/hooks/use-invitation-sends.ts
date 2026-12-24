@@ -130,6 +130,8 @@ export interface SendInvitationPayload {
     /** The IANA zone the schedule was picked in (shown back later). */
     timezone?: string;
     scheduled_at?: string;
+    /** The same key twice = the server answers with the first send and sends nothing. */
+    request_key?: string;
 }
 
 export interface SendInvitationResult {
@@ -139,7 +141,10 @@ export interface SendInvitationResult {
     channel: InviteChannel;
     channels?: InviteChannel[];
     by_channel?: Partial<Record<InviteChannel, { recipients: number; delivered: number; failed: number; skipped: number; reasons?: string[] }>>;
-    status: 'recorded' | 'scheduled' | 'sent' | 'failed';
+    /** `sending`: a repeated request while the first one is still delivering. */
+    status: 'recorded' | 'scheduled' | 'sending' | 'sent' | 'failed';
+    /** This request was a repeat; the counts are the first send's. */
+    duplicate?: boolean;
     recipients: number;
     /** Email only: how many went out / could not be sent. */
     delivered?: number;

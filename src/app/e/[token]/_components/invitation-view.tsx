@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api-client";
 import { mediaUrl } from "@/lib/media-url";
 import { StyledQrSvg } from "@/components/common/styled-qr";
+import { APP_NAME } from "@/lib/brand";
 
 /**
  * The public invitation page behind Share Event's "Shareable Event Link" (2026-11-17).
@@ -17,7 +18,7 @@ import { StyledQrSvg } from "@/components/common/styled-qr";
  * printed QR is, and the answer is the narrowed guest view of the event.
  *
  * The page shows the event and its QR code, because joining (and the RSVP) happens
- * in the Event Invite app by scanning that code.
+ * in the EventInvit app by scanning that code.
  */
 
 interface PublicEvent {
@@ -110,7 +111,7 @@ export function InvitationView({ token }: { token: string }) {
                                 <StyledQrSvg value={token} size={190} level="M" marginSize={2} style={{ width: 190, height: 190, display: "block" }} />
                             </div>
                             <p className="text-[12.5px] text-muted-foreground">
-                                Open the <span className="font-semibold text-foreground">Event Invite</span> app and scan this code to join the event and send your RSVP.
+                                Open the <span className="font-semibold text-foreground">{APP_NAME}</span> app and scan this code to join the event and send your RSVP.
                             </p>
                             {e.organizer && <p className="text-[11.5px] text-muted-foreground">Hosted by {e.organizer}</p>}
                         </div>

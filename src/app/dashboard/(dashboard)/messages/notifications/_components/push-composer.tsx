@@ -10,7 +10,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
+import { FieldNameContext, Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import {
     Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -20,6 +20,7 @@ import {
     type PushOptions, type SendPayload, type SendResult, type AudiencePreview,
 } from '@/hooks/use-messages';
 import { useParticipants } from '@/hooks/use-guests';
+import { APP_NAME } from '@/lib/brand';
 
 /**
  * The push notification composer — Content, Audience, Schedule, Preview.
@@ -612,7 +613,7 @@ function NotificationPreview({
                 </div>
                 <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-[11px] font-medium opacity-70">Event Invit</span>
+                        <span className="truncate text-[11px] font-medium opacity-70">{APP_NAME}</span>
                         <span className="shrink-0 text-[10px] opacity-60">now</span>
                     </div>
                     <p className="mt-0.5 break-words text-[12.5px] font-semibold leading-snug line-clamp-2">
@@ -661,7 +662,7 @@ function Field({
                 </Label>
                 {hint ? <span className="text-[11px] text-muted-foreground">{hint}</span> : null}
             </div>
-            {children}
+            <FieldNameContext.Provider value={label}>{children}</FieldNameContext.Provider>
             {note ? <span className="text-[11px] text-muted-foreground">{note}</span> : null}
             {error ? (
                 <span className="text-[11px] text-destructive">Please fill all mandatory fields.</span>

@@ -27,6 +27,7 @@ import {
     useResendCampaign, useResendInvitation,
     type CampaignStatus, type InvitationCampaign, type InvitationCampaignDetail, type InvitationSendRow, type InviteChannel, type InviteStatus,
 } from "@/hooks/use-invitation-sends";
+import { downloadCsv } from "@/lib/csv";
 
 /**
  * Invitation History (design 00, Jamal 2026-12-15) — the Invitation page's
@@ -171,7 +172,7 @@ export function InvitationHistory({
         setBusyKey(c.key);
         try {
             const res = await fetchCampaignRows(event.id, c.key);
-            downloadCsv(c, res.rows, templateName(c.template_code), fullStamp);
+            saveReport(c, res.rows, templateName(c.template_code), fullStamp);
         } catch {
             toast.error("Could not export the report.");
         } finally {
@@ -504,25 +505,14 @@ function CampaignDetails({
 
 /* ── Export Report: one CSV row per guest ───────────────────────────────── */
 
-const csvCell = (v: unknown) => {
-    const s = String(v ?? "");
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-function downloadCsv(c: InvitationCampaign, rows: InvitationSendRow[], templateLabel: string, fullStamp: Stamp) {
+function saveReport(c: InvitationCampaign, rows: InvitationSendRow[], templateLabel: string, fullStamp: Stamp) {
     const head = ["Campaign", "Channel", "Template", "Guest", "Email", "Mobile", "Group", "Status", "Sent At", "Opened At", "Clicked At", "Failed Reason"];
     const lines = rows.map((r) => [
         c.name, CHANNEL_META[c.channel].tab, templateLabel, r.guest?.name ?? "Removed guest", r.guest?.email ?? "",
         [r.guest?.dial_code, r.guest?.mobile].filter(Boolean).join(" "), r.guest?.group?.name ?? "", ROW_STATUS[r.status].label,
         r.status === "scheduled" ? fullStamp(r.scheduled_at) : fullStamp(r.sent_at), r.opened_at ? fullStamp(r.opened_at) : "", r.clicked_at ? fullStamp(r.clicked_at) : "",
         r.failed_reason ?? "",
-    ].map(csvCell).join(","));
-    const blob = new Blob([`﻿${[head.join(","), ...lines].join("\r\n")}`], { type: "text/csv;charset=utf-8" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${c.name.replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-") || "invitation"}-report.csv`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    ]);
+    downloadCsv(`${c.name || "invitation"}-report`, [head, ...lines]);
     toast.success(`Report exported (${rows.length} guest${rows.length === 1 ? "" : "s"}).`);
 }

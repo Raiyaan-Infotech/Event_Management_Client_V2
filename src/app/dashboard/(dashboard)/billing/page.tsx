@@ -30,6 +30,7 @@ import {
     useInvoices, formatMoney, type Invoice, type InvoiceList, useBillingDate,
 } from '@/hooks/use-billing';
 import { api } from '@/lib/api-client';
+import { downloadCsv } from '@/lib/csv';
 
 /**
  * Subscription (sidebar) — was Billing.
@@ -273,16 +274,7 @@ function InvoicesPanel({ onGoToHistory }: { onGoToHistory: () => void }) {
                 r.payment_method?.label ?? '',
             ]);
 
-            const csv = [header, ...body].map((line) => line.map(csvCell).join(',')).join('\r\n');
-            // The BOM is what makes Excel read the ₹ and any non-ASCII name
-            // correctly instead of as mojibake.
-            const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `invoices-${new Date().toISOString().slice(0, 10)}.csv`;
-            a.click();
-            URL.revokeObjectURL(url);
+            downloadCsv(`invoices-${new Date().toISOString().slice(0, 10)}`, [header, ...body]);
             toast.success(`Exported ${rows.length} invoice${rows.length === 1 ? '' : 's'}.`);
         } catch {
             toast.error('Could not export your invoices.');
@@ -758,19 +750,6 @@ function LegendRow({ dot, label, value, share }: {
             </span>
         </div>
     );
-}
-
-/**
- * One CSV cell.
- *
- * Quoted and quote-doubled, and a leading =, +, - or @ is prefixed with an
- * apostrophe: a spreadsheet treats those as FORMULAS, so an invoice note could
- * otherwise execute when the file is opened.
- */
-function csvCell(v: unknown) {
-    const raw = v === null || v === undefined ? '' : String(v);
-    const safe = /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
-    return `"${safe.replace(/"/g, '""')}"`;
 }
 
 /* -----------------------------------------------------------------------------

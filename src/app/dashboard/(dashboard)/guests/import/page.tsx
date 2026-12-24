@@ -451,7 +451,7 @@ function ImportGuests() {
                                                 variant="ghost"
                                                 className={cn(
                                                     "rounded px-2 py-0.5 text-[10.5px] font-medium",
-                                                    m.field ? "bg-success/12 text-success" : "bg-muted text-muted-foreground line-through"
+                                                    m.field ? "bg-success/12 text-success-ink" : "bg-muted text-muted-foreground line-through"
                                                 )}
                                                 title={m.field ? `Maps to ${FIELD_LABELS[m.field] ?? m.field}` : "Not recognised — this column is ignored"}
                                             >

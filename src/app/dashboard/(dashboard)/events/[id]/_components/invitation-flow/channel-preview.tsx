@@ -6,6 +6,8 @@ import type { ClientEvent } from "@/hooks/use-client-events";
 import type { TemplateOption } from "@/hooks/use-client-portal";
 import { InvitationCard, type InvitationData } from "@/components/common/invitation-card";
 import { emailHtml, renderInvite, renderInviteHtml, renderLine, type Compose } from "./compose";
+import { SafeHtml } from "@/components/common/safe-html";
+import { APP_NAME, APP_NAME_PARTS } from "@/lib/brand";
 
 /**
  * How the invitation reaches a guest, per channel (designs 02_2, 03_x, 05):
@@ -64,9 +66,9 @@ export function EmailPreview(p: PreviewProps) {
     const body = (
         <div className="flex flex-col bg-white text-neutral-800">
             <div className="flex justify-center bg-neutral-100 p-3"><Card {...p} className={p.mobile ? "w-[200px]" : "w-[260px]"} /></div>
-            <div
+            <SafeHtml
                 className="email-preview px-5 py-4 text-[13px] leading-relaxed [overflow-wrap:anywhere] [&_a]:text-pink-600 [&_a]:underline [&_img]:my-2 [&_img]:max-w-full [&_img]:rounded-md [&_ol]:list-decimal [&_ol]:pl-5 [&_p]:min-h-[1em] [&_ul]:list-disc [&_ul]:pl-5"
-                dangerouslySetInnerHTML={{ __html: renderInviteHtml(emailHtml(e), p.event, p.guestName, p.link, p.code) }}
+                html={renderInviteHtml(emailHtml(e), p.event, p.guestName, p.link, p.code)}
             />
             <div className="px-5 pb-6">
                 <span className="inline-block rounded-lg bg-pink-600 px-5 py-2.5 text-[13px] font-semibold text-white">Open your invitation</span>
@@ -98,7 +100,7 @@ export function InAppPreview(p: PreviewProps) {
         <Phone>
             <div className="flex items-center justify-between px-4 pb-2 pt-9">
                 <Menu className="size-4" />
-                <span className="text-[14px] font-bold">Event <span className="text-primary">Invite</span></span>
+                <span className="text-[14px] font-bold">{APP_NAME_PARTS[0]}<span className="text-primary">{APP_NAME_PARTS[1]}</span></span>
                 <Bell className="size-4" />
             </div>
             <p className="px-4 text-[17px] font-bold">Message Center</p>
@@ -136,7 +138,7 @@ export function PushPreview(p: PreviewProps) {
             <div className="mx-3 mt-8 rounded-2xl bg-white/85 p-3 text-neutral-900 shadow-lg backdrop-blur" data-push-card>
                 <div className="flex items-center gap-2 text-[11px]">
                     <span className="grid size-5 place-items-center rounded-md bg-primary text-[9px] font-bold text-primary-foreground">EI</span>
-                    <span className="font-semibold">Event Invite</span>
+                    <span className="font-semibold">{APP_NAME}</span>
                     <span className="ml-auto text-neutral-500">now</span>
                     {!a.sound && <span className="rounded bg-neutral-200 px-1 text-[9px] font-semibold text-neutral-600">Silent</span>}
                 </div>

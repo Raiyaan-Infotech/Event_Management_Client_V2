@@ -25,6 +25,7 @@ import {
     type DownloadLogQuery, type DownloadLogRow,
 } from "@/hooks/use-event-download-logs";
 import { ParticipantSheet } from "../../../participants/_components/participant-actions";
+import { downloadCsv } from "@/lib/csv";
 
 /**
  * QR Code → File Downloads (Jamal's design, 2026-11-16): who downloaded which of the event's files.
@@ -81,19 +82,13 @@ export function FileDownloadsPanel({ event }: { event: ClientEvent }) {
         setExporting(true);
         try {
             const all = await fetchAllDownloadLogs(eventId, { ...query, page: undefined, limit: undefined });
-            const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
             const head = ["#", "Participant", "Mobile", "Email", "File Name", "File Category", "Download Time", "Device", "Status", "Reason"];
             const lines = all.map((r, i) => [
                 i + 1, r.participant?.name ?? "", r.participant?.mobile ? `${r.participant.dial_code} ${r.participant.mobile}` : "", r.participant?.email ?? "",
                 r.file.file_name, categoryOf(r.file.category_key), fmt(r.downloaded_at, true), r.device ? DEVICE[r.device]?.label : "",
                 r.status === "completed" ? "Completed" : "Failed", r.failed_reason ?? "",
-            ].map(esc).join(","));
-            const blob = new Blob(["﻿" + [head.map(esc).join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(blob);
-            a.download = `${event.name.replace(/[^\w-]+/g, "-")}-file-downloads.csv`;
-            a.click();
-            URL.revokeObjectURL(a.href);
+            ]);
+            downloadCsv(`${event.name}-file-downloads`, [head, ...lines]);
             toast.success(`Exported ${all.length} download${all.length === 1 ? "" : "s"}`);
         } catch {
             toast.error("Could not export the list");

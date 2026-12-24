@@ -59,10 +59,34 @@ export class ApiError extends Error {
         this.payload = payload;
     }
 
-    /** 401/403 — not signed in, or signed in without the right permission. */
+    /**
+     * 401/403: the session is over or closed. A 403 WITH a code is about one thing only
+     * (`menu_not_allowed`, `event_not_allowed`): the person is signed in, the message says what is refused.
+     */
     get isAuthError() {
-        return this.status === 401 || this.status === 403;
+        return this.status === 401 || (this.status === 403 && !apiErrorCode(this));
     }
+}
+
+/** The server's short reason (`mobile_taken`, `menu_not_allowed`, …), when it gave one. */
+export function apiErrorCode(error: unknown): string | undefined {
+    const code = error instanceof ApiError ? (error.payload as { code?: unknown } | null)?.code : undefined;
+    return typeof code === 'string' ? code : undefined;
+}
+
+/**
+ * What the client reads when a request got no answer. Nothing was thrown away:
+ * the form is still open, so pressing the same button again is the retry.
+ */
+function noAnswer(method: string) {
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    if (method === 'GET') {
+        return new ApiError(0, `${offline ? 'You are not connected to the internet.' : 'The server could not be reached.'} Check your connection and try again.`);
+    }
+    return new ApiError(0, offline
+        ? 'You are not connected to the internet, so this was not saved. What you entered is still here: try again when you are connected.'
+        // The request may have arrived and only the answer got lost.
+        : 'The server could not be reached, so this may not be saved. What you entered is still here: check your connection and try again.');
 }
 
 type Query = Record<string, string | number | boolean | null | undefined>;
@@ -113,7 +137,7 @@ async function request<T>(method: string, path: string, body?: unknown, query?: 
         });
     } catch {
         // fetch only rejects on network/CORS failure — never on a 4xx/5xx.
-        throw new ApiError(0, 'Cannot reach the server. Check that the backend is running.');
+        throw noAnswer(method);
     }
 
     // 204 and other empty bodies would make res.json() throw.
@@ -159,7 +183,7 @@ function upload<T>(path: string, form: FormData, onProgress?: (pct: number) => v
         if (onProgress) {
             xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.min(100, Math.round((e.loaded / e.total) * 100))); };
         }
-        xhr.onerror = () => reject(new ApiError(0, 'Cannot reach the server. Check that the backend is running.'));
+        xhr.onerror = () => reject(noAnswer('POST'));
         xhr.onload = () => {
             const payload = xhr.responseText ? safeParse(xhr.responseText) : null;
             if (xhr.status < 200 || xhr.status >= 300) {

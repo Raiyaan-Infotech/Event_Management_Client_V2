@@ -24,6 +24,7 @@ import {
     useTwoFactor, useSetupTwoFactor, useConfirmTwoFactor, useDisableTwoFactor,
     useRegenerateBackupCodes,
 } from '@/hooks/use-client-security';
+import { APP_NAME } from '@/lib/brand';
 
 /**
  * Manage Two-Factor Authentication.
@@ -399,7 +400,7 @@ function BackupCodesDialog({ codes, onClose }: { codes: string[] | null; onClose
     const download = () => {
         if (!codes) return;
         const body = [
-            'Event Invit — two-factor backup codes',
+            `${APP_NAME} — two-factor backup codes`,
             `Generated ${new Date().toLocaleString()}`,
             '',
             'Each code works once. Keep them somewhere safe and private.',

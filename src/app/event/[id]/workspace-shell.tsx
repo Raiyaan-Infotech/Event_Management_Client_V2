@@ -8,6 +8,7 @@ import Header from "@/components/layout/Header/Header";
 import Footer from "@/components/layout/Footer/Footer";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { ClientAuthGate } from "@/components/common/client-auth-gate";
+import { AccessRefusedNote, EventOwnerGate } from "@/components/common/event-owner-gate";
 import { ThemeSync } from "@/components/common/theme-sync";
 import { EventPageTitle, EventSidebar, EventTopInfo, ExitEventButton } from "@/components/layout/EventWorkspace/EventWorkspace";
 
@@ -34,7 +35,8 @@ export default function EventWorkspaceShell({ children, params }: { children: Re
                         <Header left={<EventTopInfo eventId={eventId} />} exit={<ExitEventButton />} />
                         <div className="flex min-w-0 flex-1 flex-col overflow-y-auto">
                             <div id="main-content" className="relative flex min-h-0 min-w-0 flex-1 flex-col px-4 pt-3 pb-4 sm:px-5">
-                                <PlanSectionGate path={dashboardPathFor(pathname)}>{children}</PlanSectionGate>
+                                <Suspense fallback={null}><AccessRefusedNote /></Suspense>
+                                <EventOwnerGate><PlanSectionGate path={dashboardPathFor(pathname)}>{children}</PlanSectionGate></EventOwnerGate>
                             </div>
                             <Footer />
                         </div>

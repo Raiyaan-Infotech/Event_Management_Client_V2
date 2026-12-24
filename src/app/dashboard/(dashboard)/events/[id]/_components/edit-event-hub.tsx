@@ -45,6 +45,7 @@ import {
 import { EventQr } from "@/components/common/event-qr";
 import { useClientEvent } from "@/hooks/use-client-events";
 import { useEventHref } from "@/lib/event-workspace";
+import { APP_NAME } from "@/lib/brand";
 
 type Row = {
     icon: IconDefinition;
@@ -75,7 +76,7 @@ export function EditEventHub({ eventId }: { eventId: number }) {
         { icon: faLocationDot, title: "Venue", description: "Edit venue details and map location", href: section("venue") },
         { icon: faListCheck, title: "Agenda", description: "Add, edit and manage event agenda", href: tab("agenda") },
         { icon: faPeopleGroup, title: "Family", description: "Manage family members", href: tab("family") },
-        { icon: faUsers, title: "Participants", description: "Manage event participants", href: tab("rsvps") },
+        { icon: faUsers, title: "Participants", description: "Manage event participants", href: tab("participants") },
         { icon: faSquareCheck, title: "RSVP", description: "Configure RSVP settings", href: tab("settings") },
         { icon: faImages, title: "Media", description: "Add, edit and manage event photos, videos and shorts", href: tab("gallery") },
         { icon: faHeart, title: "Wed Wishes", description: "View, hide and manage participant wishes", href: tab("wishes") },
@@ -174,7 +175,7 @@ export function EditEventHub({ eventId }: { eventId: number }) {
                             Event QR
                         </DialogTitle>
                         <DialogDescription className="break-words">
-                            Guests scan this in the Event Invite app to open &ldquo;{e?.name}&rdquo;.
+                            Guests scan this in the {APP_NAME} app to open &ldquo;{e?.name}&rdquo;.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="flex justify-center py-2">

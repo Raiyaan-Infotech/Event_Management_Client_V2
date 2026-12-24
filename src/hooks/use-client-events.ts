@@ -92,6 +92,10 @@ export interface ClientEvent {
     status: EventStatus;
     /** Computed server-side from the dates — this is what the UI badges. */
     derived_status: DerivedStatus;
+    /** false = this person only joined the event as a guest. */
+    is_owner?: boolean;
+    /** They manage it as one of its contact persons. */
+    is_organizer?: boolean;
 
     menu_ids: number[];
     /** Menu ids in the host's order; null = the admin's sort_order. */

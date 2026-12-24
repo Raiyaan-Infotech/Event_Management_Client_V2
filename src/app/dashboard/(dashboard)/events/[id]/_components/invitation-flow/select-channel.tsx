@@ -6,6 +6,7 @@ import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { FlowChannel } from "./compose";
+import { APP_NAME } from "@/lib/brand";
 
 /**
  * Step 1 — Select Channel (design 01). One channel per send: Email, In-App,
@@ -30,7 +31,7 @@ const CARDS: {
         noteTint: "bg-emerald-50 text-foreground dark:bg-emerald-500/10", noteIcon: <Zap className="size-5 text-emerald-600" />,
     },
     {
-        v: "in_app", title: "In-App Notification", text: "Send an event invitation inside the Event Invite app to registered guests.",
+        v: "in_app", title: "In-App Notification", text: `Send an event invitation inside the ${APP_NAME} app to registered guests.`,
         note: "Ideal for app users and event participants.",
         icon: <Smartphone className="size-12 text-violet-600" />, tint: "bg-violet-50 dark:bg-violet-500/10",
         noteTint: "bg-violet-50 text-foreground dark:bg-violet-500/10", noteIcon: <Users className="size-5 text-violet-600" />,

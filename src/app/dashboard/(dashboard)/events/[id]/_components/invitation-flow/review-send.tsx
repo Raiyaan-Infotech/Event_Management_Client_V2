@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
     ArrowLeft, Bell, CalendarDays, CalendarPlus, Check, CircleCheck, Clock, ExternalLink, FileText, Globe, Home,
     Info, Layers, List, Loader2, Mail, Pencil, Send, Smartphone, Tag, Users, X,
@@ -13,12 +13,15 @@ import { cn } from "@/lib/utils";
 import { useInvitationAudience, useSendInvitation, type SendInvitationPayload, type SendInvitationResult } from "@/hooks/use-invitation-sends";
 import { ChannelPreview, type PreviewProps } from "./channel-preview";
 import {
-    CHANNEL_SHORT, autoCampaignName, defaultTimeZone, emailHtml, isCustomized, renderInviteHtml, renderLine, timeZoneOptions, todayIn, zoneAbbr, zonedToUtc,
+    CHANNEL_SHORT, autoCampaignName, defaultTimeZone, dropSendKey, emailHtml, escHtml, isCustomized, renderInviteHtml, renderLine, sendKeyFor, timeZoneOptions, todayIn, zoneAbbr, zonedToUtc,
     type FlowChannel,
 } from "./compose";
 import { composeError } from "./compose-message";
 import { AUDIENCE_OPTIONS, eligible, inAudience } from "./select-guests";
 import { weekday } from "./shared";
+import { ApiError } from "@/lib/api-client";
+import { cleanHtml } from "@/lib/safe-html";
+import { APP_NAME } from "@/lib/brand";
 
 /**
  * Step 5 — Review & Send (designs 05_1, 05_2): the summary, the invitation as
@@ -67,6 +70,8 @@ export function ReviewSend(p: Omit<PreviewProps, "guestName" | "mobile"> & {
     const [date, setDate] = useState(() => todayIn(defaultTimeZone()));
     const [time, setTime] = useState("10:00");
     const send = useSendInvitation();
+    /** Locked in the click itself: a second click comes before React has drawn the button as disabled. */
+    const locked = useRef(false);
 
     // Pre-filled (Jamal, 2026-12-15): "Email Invitation – 15 Dec 2026"; the host may rename it.
     useEffect(() => {
@@ -78,6 +83,7 @@ export function ReviewSend(p: Omit<PreviewProps, "guestName" | "mobile"> & {
     const guestName = recipients[0]?.name ?? "Guest";
 
     const submit = () => {
+        if (locked.current) return;
         const err = composeError(compose);
         if (err) { toast.error(err); p.onEditStep(3); return; }
         if (!compose.who || !recipients.length) { toast.error("Choose at least one guest who can get it."); p.onEditStep(4); return; }
@@ -109,19 +115,25 @@ export function ReviewSend(p: Omit<PreviewProps, "guestName" | "mobile"> & {
             scheduled_at,
         };
         const o: Omit<SendOutcome, "result"> = { channel, templateLabel: p.templateLabel, sendToLabel: sendTo, total: members.length, eligibleCount: recipients.length, customized, timezone: tz };
-        send.mutate(body, { onSuccess: (r) => p.onDone({ ...o, result: r }) });
+        locked.current = true;
+        send.mutate({ ...body, request_key: sendKeyFor(event.id, JSON.stringify(body)) }, {
+            onSuccess: (r) => { dropSendKey(event.id); p.onDone({ ...o, result: r }); },
+            // 409 = this key was used for something else. Any other error keeps the key, so trying again cannot send twice.
+            onError: (e) => { if (e instanceof ApiError && e.status === 409) dropSendKey(event.id); },
+            onSettled: () => { locked.current = false; },
+        });
     };
 
     /** Email only: the message in a new tab, as the guest's mail app shows it. */
     const openInTab = () => {
         const w = window.open("", "_blank");
         if (!w) { toast.error("Your browser blocked the new tab."); return; }
-        const img = event.invitation_image ? `<p style="text-align:center;margin:0 0 20px"><img src="${event.invitation_image}" alt="" style="max-width:360px;width:100%;border-radius:8px"></p>` : "";
+        const img = event.invitation_image ? `<p style="text-align:center;margin:0 0 20px"><img src="${escHtml(event.invitation_image)}" alt="" style="max-width:360px;width:100%;border-radius:8px"></p>` : "";
         const subject = renderLine(compose.email.subject, event, guestName, p.link, p.code);
-        w.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${subject.replace(/</g, "&lt;")}</title></head>
+        w.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escHtml(subject)}</title></head>
 <body style="margin:0;background:#f4f4f5;font-family:Arial,Helvetica,sans-serif"><div style="max-width:640px;margin:24px auto;background:#fff;border-radius:12px;padding:28px;color:#27272a;font-size:15px;line-height:1.6">
-<p style="color:#71717a;font-size:13px;margin:0 0 16px"><b>Subject:</b> ${subject.replace(/</g, "&lt;")}</p>${img}
-${renderInviteHtml(emailHtml(compose.email), event, guestName, p.link, p.code)}
+<p style="color:#71717a;font-size:13px;margin:0 0 16px"><b>Subject:</b> ${escHtml(subject)}</p>${img}
+${cleanHtml(renderInviteHtml(emailHtml(compose.email), event, guestName, p.link, p.code))}
 <p style="margin:24px 0"><span style="background:#e6007e;color:#fff;padding:12px 22px;border-radius:8px;font-weight:600;display:inline-block">Open your invitation</span></p></div></body></html>`);
         w.document.close();
     };
@@ -150,7 +162,7 @@ ${renderInviteHtml(emailHtml(compose.email), event, guestName, p.link, p.code)}
                     </section>
                     <p className="flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-[12.5px] text-sky-900 dark:border-sky-500/20 dark:bg-sky-500/10 dark:text-sky-200" data-review-note>
                         <Info className="mt-0.5 size-4 shrink-0" />
-                        <span><strong className="block">Note</strong>The invitation will be sent to {recipients.length} guest{recipients.length === 1 ? "" : "s"} {channel === "email" ? "who have valid email addresses" : "registered in the Event Invite app"}.</span>
+                        <span><strong className="block">Note</strong>The invitation will be sent to {recipients.length} guest{recipients.length === 1 ? "" : "s"} {channel === "email" ? "who have valid email addresses" : `registered in the ${APP_NAME} app`}.</span>
                     </p>
                 </div>
 
@@ -259,7 +271,8 @@ export function SentScreen({ o, onHistory, onDashboard }: { o: SendOutcome; onHi
     const failed = o.result.failed ?? 0;
     const delivered = o.result.delivered ?? o.result.recipients;
     // Nobody reached = say so, with the reason; never "Sent Successfully" for 0 guests.
-    const none = delivered === 0 && failed > 0;
+    const sending = o.result.status === "sending";
+    const none = !sending && delivered === 0 && failed > 0;
     const reasons = o.result.by_channel?.[o.channel]?.reasons ?? [];
     return (
         <section className="flex flex-col items-center gap-6 py-6 text-center" data-sent-screen data-outcome={none ? "failed" : "sent"}>
@@ -274,6 +287,11 @@ export function SentScreen({ o, onHistory, onDashboard }: { o: SendOutcome; onHi
                     <>
                         <h2 className="text-[30px] font-bold text-foreground">Invitation <span className="text-destructive">Not Sent</span></h2>
                         <p className="mx-auto mt-1 max-w-xl text-[15px] text-muted-foreground">None of the {failed} selected guest{failed === 1 ? "" : "s"} could be reached.</p>
+                    </>
+                ) : sending ? (
+                    <>
+                        <h2 className="text-[30px] font-bold text-foreground">Invitation <span className="text-primary">Being Sent</span></h2>
+                        <p className="mx-auto mt-1 max-w-xl text-[15px] text-muted-foreground">Your invitation is on its way to the selected guests. Open Invitation History to follow the delivery.</p>
                     </>
                 ) : (
                     <>
@@ -290,7 +308,7 @@ export function SentScreen({ o, onHistory, onDashboard }: { o: SendOutcome; onHi
             </div>
             <div className="grid w-full max-w-5xl grid-cols-1 gap-4 rounded-2xl border border-primary/15 bg-primary/[0.03] p-5 text-left sm:grid-cols-2 lg:grid-cols-4">
                 <Big icon={channelIcon(o.channel, "size-7")} tint="bg-sky-50 text-sky-600 dark:bg-sky-500/10" label="Channel" value={CHANNEL_SHORT[o.channel]} />
-                <Big icon={<Users className="size-7" />} tint="bg-violet-50 text-violet-600 dark:bg-violet-500/10" label="Recipients" value={`${delivered} Guest${delivered === 1 ? "" : "s"}`} />
+                <Big icon={<Users className="size-7" />} tint="bg-violet-50 text-violet-600 dark:bg-violet-500/10" label="Recipients" value={`${sending ? o.result.recipients : delivered} Guest${(sending ? o.result.recipients : delivered) === 1 ? "" : "s"}`} />
                 <Big icon={<CalendarDays className="size-7" />} tint="bg-primary/10 text-primary" label="Send Time" value={`${s.date}, ${s.time}`} />
                 <Big icon={<FileText className="size-7" />} tint="bg-sky-50 text-sky-600 dark:bg-sky-500/10" label="Template" value={o.templateLabel || "—"} />
             </div>
@@ -334,7 +352,7 @@ export function ScheduledScreen({ o, onHistory, onAnother, onBack }: { o: SendOu
                     <Big icon={<Clock className="size-7" />} tint="bg-card text-primary" box label="Scheduled Time" value={`${s.time} (${zoneAbbr(o.timezone)})`} />
                 </div>
                 <p className="flex w-full max-w-2xl items-center gap-2 rounded-lg bg-sky-50 px-4 py-3 text-[13px] text-sky-900 dark:bg-sky-500/10 dark:text-sky-200">
-                    <Info className="size-4 shrink-0" />The invitation will be sent to {o.result.recipients} guest{o.result.recipients === 1 ? "" : "s"} {o.channel === "email" ? "with valid email addresses" : "registered in the Event Invite app"}.
+                    <Info className="size-4 shrink-0" />The invitation will be sent to {o.result.recipients} guest{o.result.recipients === 1 ? "" : "s"} {o.channel === "email" ? "with valid email addresses" : `registered in the ${APP_NAME} app`}.
                 </p>
                 <div className="flex flex-wrap justify-center gap-3">
                     <Button className="h-11 px-6 text-[14px] font-semibold" onClick={onHistory}><List className="size-4" />View Invitation History</Button>

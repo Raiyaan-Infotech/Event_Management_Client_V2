@@ -10,6 +10,7 @@ import { StatusPill, type Tone } from "@/components/module-kit";
 import { mediaUrl } from "@/lib/media-url";
 import { cn } from "@/lib/utils";
 import { RSVP_LABEL, type PushStatus, type RsvpAnswer } from "@/hooks/use-push-notifications";
+import { APP_NAME } from "@/lib/brand";
 
 /**
  * Shared pieces of the Push Notifications + Audience pages (Jamal's mockup, 2026-12-04):
@@ -212,7 +213,7 @@ export function PhonePreview({
                             </span>
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-center justify-between gap-2">
-                                    <p className="text-[12px] font-bold text-neutral-900">Event Invite</p>
+                                    <p className="text-[12px] font-bold text-neutral-900">{APP_NAME}</p>
                                     <span className="text-[10.5px] text-neutral-500">now</span>
                                 </div>
                                 <p className="truncate text-[12px] font-semibold text-neutral-900">{title || "Notification title"}</p>

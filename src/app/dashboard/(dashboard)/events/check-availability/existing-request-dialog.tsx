@@ -85,8 +85,8 @@ export function ExistingRequestDialog({
                             <Row label="Unavailable Date" value={<Pill tone="red">{exDates}</Pill>} />
                             <Row label="Status" value={<Pill tone="amber"><Clock className="h-3 w-3" />Pending</Pill>} />
                         </Box>
-                        <p className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
-                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                        <p className="flex items-start gap-2 rounded-md border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-amber-900 dark:text-amber-300">
+                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
                             This action will remove the pending {ex.contact_method === "call" ? "callback" : "email"} request and its support queue position.
                         </p>
                         <Note tone="muted" icon>You can create a new support request immediately after cancellation.</Note>
@@ -102,7 +102,7 @@ export function ExistingRequestDialog({
                 {step === "cancelled" && (
                     <>
                         <Head icon={<CheckCircle2 className="h-5 w-5" />} tone="green" title="Previous Request Cancelled Successfully" />
-                        <p className="rounded-md bg-emerald-50 px-3 py-2 text-emerald-900">Your previous support request for {exDates} has been canceled. You can now raise a new ticket for the currently selected dates.</p>
+                        <p className="rounded-md bg-emerald-50 dark:bg-emerald-500/10 px-3 py-2 text-emerald-900 dark:text-emerald-300">Your previous support request for {exDates} has been canceled. You can now raise a new ticket for the currently selected dates.</p>
                         <div className="grid gap-3 sm:grid-cols-2">
                             <Box icon={<FileText />} title="Canceled Request">
                                 <Row label="Request ID" value={ex.ticket_no} />
@@ -135,7 +135,7 @@ export function ExistingRequestDialog({
 function Head({ icon, tone, title }: { icon: React.ReactNode; tone: "red" | "green"; title: string }) {
     return (
         <div className="flex items-center gap-3 pr-6">
-            <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full", tone === "red" ? "bg-red-50 text-red-600" : "bg-emerald-100 text-emerald-600")}>{icon}</span>
+            <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full", tone === "red" ? "bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-300" : "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-300")}>{icon}</span>
             <DialogTitle className="text-[18px] font-bold">{title}</DialogTitle>
             <DialogDescription className="sr-only">{title}</DialogDescription>
         </div>
@@ -171,6 +171,6 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
 
 function Pill({ tone, children }: { tone: "red" | "amber"; children: React.ReactNode }) {
     return (
-        <span className={cn("inline-flex items-center gap-1 rounded px-2 py-0.5 text-[12px] font-semibold", tone === "red" ? "bg-red-50 text-red-600" : "bg-amber-50 text-amber-700")}>{children}</span>
+        <span className={cn("inline-flex items-center gap-1 rounded px-2 py-0.5 text-[12px] font-semibold", tone === "red" ? "bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-300" : "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300")}>{children}</span>
     );
 }

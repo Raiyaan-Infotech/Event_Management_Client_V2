@@ -27,6 +27,7 @@ import {
     COMPONENT_SWITCHES, hostsOf, prettyTime,
     type ComponentKey, type InvitationDesign,
 } from "./shared";
+import { APP_NAME } from "@/lib/brand";
 
 /**
  * Customize → Card Design tab (was step 2 "Customize & Save", design 02.png;
@@ -238,7 +239,7 @@ export function CardDesign({
                         </div>
                         <p className="flex items-start gap-2 rounded-lg bg-muted/40 px-3 py-2.5 text-[12px] text-muted-foreground">
                             <Info className="mt-0.5 size-4 shrink-0 text-primary" />
-                            The QR code is your event&apos;s own. Guests scan it in the Event Invite app to join the event.
+                            The QR code is your event&apos;s own. Guests scan it in the {APP_NAME} app to join the event.
                         </p>
                     </div>
                 )}

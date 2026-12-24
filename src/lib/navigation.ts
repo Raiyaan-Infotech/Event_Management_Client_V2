@@ -124,11 +124,3 @@ export const guestActionIcons = {
     import: faFileImport,
     send: faPaperPlane,
 }
-
-/**
- * The sample module, kept reachable while the client screens are built out.
- * Remove this once it is no longer the reference implementation.
- */
-export const navDev = [
-    { title: "Event Categories", url: "/dashboard/event-categories", icon: faLayerGroup, items: [] },
-]

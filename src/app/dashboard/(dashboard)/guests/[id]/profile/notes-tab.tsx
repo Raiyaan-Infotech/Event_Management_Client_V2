@@ -30,6 +30,7 @@ import { DeletePopup, useDiscardGuard } from '@/components/module-kit/sheets';
 import { FieldError } from '@/components/module-kit/form';
 import { RichTextEditor, htmlIsEmpty } from '@/components/common/rich-text-editor';
 import { SectionHeading, Empty } from './guest-profile';
+import { SafeHtml } from '@/components/common/safe-html';
 
 type Fmt = (v: string | number | Date | null | undefined, withTime?: boolean) => string;
 
@@ -355,12 +356,12 @@ function NoteCard({ note, fmt, onEdit, onDelete, onTogglePin }: {
             {/*
               ⚠ HTML from the rich editor. Splitting it as plain text would
               render the tags to the reader — same rule as every other Quill
-              field in this codebase.
+              field in this codebase. SafeHtml cleans it first.
             */}
             {note.body && !htmlIsEmpty(note.body) ? (
-                <div
+                <SafeHtml
                     className="prose-sm min-w-0 text-[12.5px] break-words [&_a]:text-primary [&_p]:my-0.5"
-                    dangerouslySetInnerHTML={{ __html: note.body }}
+                    html={note.body}
                 />
             ) : null}
 

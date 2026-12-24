@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
     ArrowLeft, Eye, EyeOff, Loader2, Trash2, TriangleAlert, XCircle, Info, ShieldCheck,
@@ -13,22 +13,17 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Separator } from '@/components/ui/separator';
 
-import { useClientProfile, useDeleteAccount } from '@/hooks/use-client-portal';
+import { useDeleteAccount, useDeletionSummary, useRequestDeletionCode } from '@/hooks/use-client-portal';
+import { ApiError, apiErrorCode } from '@/lib/api-client';
+import { announceSignedOut } from '@/lib/session-events';
 
 /**
  * Delete Account.
  *
- * ── THE DESIGN'S "WHAT WILL BE DELETED?" LIST IS NOT WHAT HAPPENS ───────────
- * It promised five things: events/guests/RSVP data, templates and designs,
- * settings and integrations, billing history and payment information, and team
- * members. `deleteMyAccount` does exactly ONE thing — it soft-deletes the
- * `website_clients` row and frees the email address. Nothing cascades. The
- * events, guests, invoices and uploaded images all stay exactly where they are.
- *
- * Printing that list would be a promise of erasure the system does not perform,
- * on the one screen where somebody might be deleting their account BECAUSE they
- * want their data gone. So the panel is split in two — what actually happens,
- * and what is deliberately kept — and it names the way to ask for the rest.
+ * ── WHAT THE LISTS SAY ──────────────────────────────────────────────────────
+ * Exactly what services/accountErasure.service.js does (2026-12-24): the data is deleted, not just the
+ * sign-in. Change one, change the other. An account with events cannot go before they are deleted,
+ * because guests use them.
  *
  * ── WHY THE SUCCESS SCREEN IS NOT IN THIS ROUTE ─────────────────────────────
  * The moment the account closes, the server clears the session cookies. Every
@@ -43,28 +38,65 @@ import { useClientProfile, useDeleteAccount } from '@/hooks/use-client-portal';
  */
 
 export default function DeleteAccountPage() {
-    const { data: client } = useClientProfile();
+    const summary = useDeletionSummary();
+    const send = useRequestDeletionCode();
     const del = useDeleteAccount();
 
     const [password, setPassword] = useState('');
-    const [confirmEmail, setConfirmEmail] = useState('');
+    const [code, setCode] = useState('');
+    const [picked, setPicked] = useState<'password' | 'mobile' | 'email' | null>(null);
+    const [sentAt, setSentAt] = useState(0);
+    const [now, setNow] = useState(0);
     const [showPassword, setShowPassword] = useState(false);
     const [understood, setUnderstood] = useState(false);
 
-    /*
-      A social-only client has no password to be asked for (nullable column, by
-      design — see the OAuth flow). They re-type their email instead. The SERVER
-      decides which it requires; this only decides which field to show, so a
-      wrong guess here cannot weaken the check.
-    */
-    const hasPassword = Boolean(client?.has_password);
-    const identityGiven = hasPassword ? password.length > 0 : confirmEmail.trim().length > 0;
-    const canSubmit = understood && identityGiven && !del.isPending;
+    const methods = summary.data?.methods ?? [];
+    const events = summary.data?.events ?? [];
+    const bookings = summary.data?.bookings ?? 0;
+    const method = picked ?? methods[0]?.type ?? null;
+    const byCode = method === 'mobile' || method === 'email';
+
+    // Seconds until another code may be asked for.
+    useEffect(() => {
+        if (!sentAt) return;
+        const t = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(t);
+    }, [sentAt]);
+    const wait = sentAt ? Math.max(0, Math.ceil((sentAt + (send.data?.resend_in ?? 60) * 1000 - now) / 1000)) : 0;
+    // A used-up or expired code can be replaced as soon as the minute is over; until then it is of no use.
+    const codeDead = ['deletion_code_expired', 'deletion_code_locked', 'deletion_code_missing'].includes(apiErrorCode(del.error) ?? '');
+
+    const identityGiven = byCode ? code.length === 6 && !codeDead : password.length > 0;
+    const canSubmit = understood && identityGiven && !del.isPending && events.length === 0;
+
+    function pick(next: 'password' | 'mobile' | 'email') {
+        setPicked(next);
+        setCode('');
+        setSentAt(0);
+        del.reset();
+        send.reset();
+    }
+
+    function sendCode() {
+        if (!byCode || send.isPending) return;
+        send.mutate(method, {
+            onSuccess: () => {
+                setCode('');
+                del.reset();
+                setSentAt(Date.now());
+                setNow(Date.now());
+            },
+        });
+    }
 
     function submit() {
         if (!canSubmit) return;
         del.mutate(
-            hasPassword ? { password } : { confirm_email: confirmEmail },
+            {
+                ...(byCode ? { code } : { password }),
+                // The checkbox below names the booked dates.
+                ...(bookings ? { accept_booking_loss: true } : {}),
+            },
             {
                 /*
                   A FULL navigation, not router.push. A soft one keeps the React
@@ -74,7 +106,16 @@ export default function DeleteAccountPage() {
                   of it down. `replace` so Back cannot return to a form whose
                   session no longer exists.
                 */
-                onSuccess: () => window.location.replace('/account-deleted'),
+                onSuccess: () => {
+                    window.location.replace('/account-deleted');
+                    // The other open tabs show this account too.
+                    announceSignedOut();
+                },
+                onError: (error) => {
+                    if (apiErrorCode(error) === 'deletion_code_wrong') setCode('');
+                    // Something changed meanwhile (a new event, a booked date): show it.
+                    if (error instanceof ApiError && error.status === 409) void summary.refetch();
+                },
             },
         );
     }
@@ -104,50 +145,55 @@ export default function DeleteAccountPage() {
                             <div className="min-w-0">
                                 <h2 className="text-base font-semibold">Delete Your Account</h2>
                                 <p className="mt-1 text-[12.5px] break-words text-muted-foreground">
-                                    This closes your account for good. You will be signed out at once
-                                    and will not be able to sign in again.
+                                    This deletes your account and your data for good. It cannot be
+                                    undone, by you or by us.
                                 </p>
                             </div>
                         </div>
 
-                        {/* WHAT ACTUALLY HAPPENS — every line here is something the
-                            endpoint really does. */}
                         <div className="mt-6 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
-                            <p className="text-[13px] font-semibold text-destructive">
-                                What happens when you delete
-                            </p>
+                            <p className="text-[13px] font-semibold text-destructive">What is deleted</p>
                             <ul className="mt-3 flex flex-col gap-2">
-                                <Consequence>You are signed out immediately, on every device.</Consequence>
+                                <Consequence>Your profile: name, mobile number, email, photo, date of birth and address.</Consequence>
+                                <Consequence>Your guest book, groups and notes, and everything left of events you deleted before.</Consequence>
                                 <Consequence>
-                                    You lose access to your events, guests, RSVPs and invitation
-                                    designs through this portal.
+                                    Your answers, wishes, comments, likes and chats at events of other hosts.
                                 </Consequence>
-                                <Consequence>Your subscription plan stops being yours to manage.</Consequence>
-                                <Consequence>
-                                    Your email address is released, so it can be used to sign up
-                                    again later as a new account.
-                                </Consequence>
+                                <Consequence>Your notifications, saved contacts, payment methods and settings.</Consequence>
+                                <Consequence>Photos and videos you uploaded.</Consequence>
+                                <Consequence>You are signed out on every device.</Consequence>
                             </ul>
                         </div>
 
-                        {/*
-                          ⚠ The honest counterpart. Somebody closing an account to
-                          get their data removed needs to know this BEFORE they
-                          click, not after they write in and ask.
-                        */}
                         <div className="mt-3 rounded-lg border bg-muted/40 p-4">
                             <p className="flex items-center gap-2 text-[13px] font-semibold">
                                 <Info className="size-3.5 shrink-0 text-muted-foreground" />
-                                What is not removed
+                                What is kept
                             </p>
-                            <p className="mt-2 text-[12.5px] break-words text-muted-foreground">
-                                Your event, guest and RSVP records stay in the system, as do any
-                                invoices and billing history, which are kept for accounting. Images
-                                you uploaded are not erased either. If you need all of it deleted
-                                rather than closed, contact us before deleting — this screen cannot
-                                do it, and afterwards you will have no account to ask from.
-                            </p>
+                            <ul className="mt-2 flex list-disc flex-col gap-1.5 pl-4 text-[12.5px] break-words text-muted-foreground">
+                                <li>Invoices and payment records of paid plans, for as long as tax and accounting law requires. Your email is removed from them.</li>
+                                <li>Your name or number, if another host typed it into their own guest list. Only that host can remove it.</li>
+                            </ul>
                         </div>
+
+                        {events.length > 0 && (
+                            <div role="alert" className="mt-3 rounded-lg border border-warning/50 bg-warning/10 p-4">
+                                <p className="text-[13px] font-semibold">
+                                    Delete your {events.length === 1 ? 'event' : `${events.length} events`} first
+                                </p>
+                                <p className="mt-1 text-[12.5px] break-words text-muted-foreground">
+                                    Your guests use {events.length === 1 ? 'it' : 'them'}, so we do not delete {events.length === 1 ? 'it' : 'them'} without asking.
+                                    Delete {events.length === 1 ? 'it' : 'them'} under Events, then come back here.
+                                </p>
+                                <ul className="mt-2 flex list-disc flex-col gap-1 pl-4 text-[12.5px] break-words">
+                                    {events.slice(0, 5).map((event) => <li key={event.id}>{event.name}</li>)}
+                                    {events.length > 5 && <li>and {events.length - 5} more</li>}
+                                </ul>
+                                <Button asChild variant="outline" size="sm" className="mt-3">
+                                    <Link href="/dashboard/events">Go to Events</Link>
+                                </Button>
+                            </div>
+                        )}
 
                         <Separator className="my-6" />
 
@@ -155,7 +201,39 @@ export default function DeleteAccountPage() {
                             To continue, please confirm your identity.
                         </p>
 
-                        {hasPassword ? (
+                        {summary.isPending && (
+                            <p className="mt-4 flex items-center gap-2 text-[12.5px] text-muted-foreground">
+                                <Loader2 className="size-3.5 animate-spin" /> Loading…
+                            </p>
+                        )}
+                        {summary.isError && (
+                            <div role="alert" className="mt-4 text-[12.5px] text-destructive">
+                                {summary.error instanceof ApiError ? summary.error.message : 'This could not be loaded.'}{' '}
+                                <button type="button" className="font-medium underline" onClick={() => void summary.refetch()}>Try again</button>
+                            </div>
+                        )}
+                        {summary.data && methods.length === 0 && (
+                            <p role="alert" className="mt-4 max-w-md text-[12.5px] break-words text-muted-foreground">
+                                This account has no password, mobile number or confirmed email to confirm with. Add and confirm a mobile
+                                number in Settings first, or contact us.
+                            </p>
+                        )}
+
+                        {methods.length > 1 && (
+                            <div role="radiogroup" aria-label="Confirm with" className="mt-4 flex max-w-md flex-col gap-2">
+                                {methods.map((m) => (
+                                    <label key={m.type} className="flex cursor-pointer items-center gap-2.5 text-[12.5px] break-words">
+                                        <input
+                                            type="radio" name="delete-method" className="size-4 shrink-0 accent-primary"
+                                            checked={method === m.type} disabled={del.isPending} onChange={() => pick(m.type)}
+                                        />
+                                        {m.type === 'password' ? 'My password' : `A code to ${m.to}`}
+                                    </label>
+                                ))}
+                            </div>
+                        )}
+
+                        {method === 'password' && (
                             <div className="mt-4 max-w-md">
                                 <Label htmlFor="delete-password" className="text-[12.5px]">
                                     Enter your password
@@ -187,24 +265,42 @@ export default function DeleteAccountPage() {
                                     </button>
                                 </div>
                             </div>
-                        ) : (
+                        )}
+                        {byCode && (
                             <div className="mt-4 max-w-md">
-                                <Label htmlFor="delete-confirm-email" className="text-[12.5px]">
-                                    Type your email address to confirm
-                                </Label>
-                                <Input
-                                    id="delete-confirm-email"
-                                    className="mt-1.5"
-                                    value={confirmEmail}
-                                    autoComplete="off"
-                                    placeholder={client?.email ?? 'you@example.com'}
-                                    onChange={(e) => setConfirmEmail(e.target.value)}
-                                    onKeyDown={(e) => { if (e.key === 'Enter') submit(); }}
-                                />
-                                <p className="mt-1.5 text-[11.5px] break-words text-muted-foreground">
-                                    This account signs in with Google or Facebook and has no
-                                    password, so your email address is the confirmation.
-                                </p>
+                                {methods.length === 1 && !sentAt && (
+                                    <p className="mb-2 text-[12.5px] break-words text-muted-foreground">
+                                        We send a 6-digit code to {methods[0].to}.
+                                    </p>
+                                )}
+                                {sentAt > 0 && (
+                                    <>
+                                        <Label htmlFor="delete-code" className="text-[12.5px]">
+                                            Code sent to {send.data?.sent_to}
+                                        </Label>
+                                        <Input
+                                            id="delete-code" className="mt-1.5" autoFocus inputMode="numeric" autoComplete="one-time-code"
+                                            maxLength={6} placeholder="6-digit code" value={code}
+                                            onChange={(e) => {
+                                                setCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                                                if (del.isError && !codeDead) del.reset();
+                                            }}
+                                            onKeyDown={(e) => { if (e.key === 'Enter') submit(); }}
+                                        />
+                                    </>
+                                )}
+                                <Button
+                                    type="button" variant="outline" size="sm" className="mt-2"
+                                    disabled={send.isPending || wait > 0} onClick={sendCode}
+                                >
+                                    {send.isPending && <Loader2 className="size-3.5 animate-spin" />}
+                                    {!sentAt ? 'Send code' : wait > 0 ? `Send a new code in ${wait} s` : 'Send a new code'}
+                                </Button>
+                                {send.isError && (
+                                    <p role="alert" className="mt-2 text-[12px] break-words text-destructive">
+                                        {send.error instanceof ApiError ? send.error.message : 'The code could not be sent. Please try again.'}
+                                    </p>
+                                )}
                             </div>
                         )}
 
@@ -215,10 +311,16 @@ export default function DeleteAccountPage() {
                                 className="mt-0.5"
                             />
                             <span className="text-[12.5px] break-words text-muted-foreground">
-                                I understand that my account will be closed, that I will lose access
-                                to it, and that this cannot be undone from here.
+                                I understand that my account and data are deleted for good
+                                {bookings > 0 && `, and that my ${bookings} booked ${bookings === 1 ? 'date is' : 'dates are'} cancelled`}.
                             </span>
                         </label>
+
+                        {del.isError && (
+                            <p role="alert" className="mt-4 max-w-md text-[12.5px] break-words text-destructive">
+                                {del.error instanceof ApiError ? del.error.message : 'Your account could not be deleted. Please try again.'}
+                            </p>
+                        )}
 
                         <div className="mt-6 flex flex-wrap items-center gap-2">
                             <Button variant="destructive" disabled={!canSubmit} onClick={submit}>

@@ -58,7 +58,7 @@ export function BookingFlow({ start, end }: { start: string; end?: string }) {
             <div className="divide-y text-[13px]">
                 <Row icon={<CalendarDays />} label={end ? "Selected Dates" : "Selected Event Date"} value={dateLabel} />
                 <Row icon={<Layers />} label="Booking Type" value={bookingType} />
-                <Row icon={<CheckCircle2 />} label="Availability Status" value={<span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[12px] font-semibold text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" />Available</span>} />
+                <Row icon={<CheckCircle2 />} label="Availability Status" value={<span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 text-[12px] font-semibold text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-3.5 w-3.5" />Available</span>} />
             </div>
             {stage !== "plan" && (
                 <p className="mt-3 flex items-start gap-2 rounded-lg bg-primary/5 px-3 py-2.5 text-[12.5px] text-foreground">
@@ -207,9 +207,9 @@ function SelectPlan({ list, summary, onPick, bookingFree, freeUsed }: {
                                     <User className="h-4 w-4 text-primary" />{limitText(p.max_guests_per_event, "guests")}
                                 </p>
                                 <ul className="mt-3 flex flex-1 flex-col gap-1.5 text-[13px] text-foreground">
-                                    <li className="flex items-center gap-2"><Check className="h-4 w-4 shrink-0 text-emerald-600" />One event on the booked date</li>
-                                    <li className="flex items-center gap-2"><Check className="h-4 w-4 shrink-0 text-emerald-600" />Check event availability</li>
-                                    {features.map((f) => <li key={f.id} className="flex items-center gap-2"><Check className="h-4 w-4 shrink-0 text-emerald-600" />{f.label}</li>)}
+                                    <li className="flex items-center gap-2"><Check className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-300" />One event on the booked date</li>
+                                    <li className="flex items-center gap-2"><Check className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-300" />Check event availability</li>
+                                    {features.map((f) => <li key={f.id} className="flex items-center gap-2"><Check className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-300" />{f.label}</li>)}
                                     {p.features.length > features.length && <li className="pl-6 text-[12px] font-medium text-primary">+{p.features.length - features.length} more features</li>}
                                 </ul>
                                 <div className="mt-5">
@@ -264,9 +264,9 @@ function ReviewPlan({ plan, summary, onBack, onNext }: { plan: Plan; summary: Re
                             <p className="mt-4 text-[32px] font-bold leading-none text-foreground">{formatMoney(plan.price, cur)}<span className="ml-1 text-[15px] font-normal text-muted-foreground">{CYCLE_SUFFIX[plan.billing_cycle] ?? ""}</span></p>
                         </div>
                         <ul className="flex flex-col gap-1.5 text-[13px] md:border-l md:border-primary/15 md:pl-5">
-                            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" />One event on the booked date</li>
-                            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" />{limitText(plan.max_guests_per_event, "guests")}</li>
-                            {plan.features.slice(0, 3).map((f) => <li key={f.id} className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600" />{f.label}</li>)}
+                            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600 dark:text-emerald-300" />One event on the booked date</li>
+                            <li className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600 dark:text-emerald-300" />{limitText(plan.max_guests_per_event, "guests")}</li>
+                            {plan.features.slice(0, 3).map((f) => <li key={f.id} className="flex items-center gap-2"><Check className="h-4 w-4 text-emerald-600 dark:text-emerald-300" />{f.label}</li>)}
                         </ul>
                     </div>
 
@@ -516,14 +516,14 @@ function Booked({ result, dateLabel }: { result: BookingResult; dateLabel: strin
             </div>
             <div className="grid gap-4 xl:grid-cols-[1fr_420px] xl:items-start">
                 <Card className="gap-0 items-center rounded-xl border p-6 shadow-none">
-                    <span className="grid h-20 w-20 place-items-center rounded-full bg-emerald-100 text-emerald-600"><Check className="h-10 w-10" strokeWidth={3} /></span>
+                    <span className="grid h-20 w-20 place-items-center rounded-full bg-emerald-100 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"><Check className="h-10 w-10" strokeWidth={3} /></span>
                     <p className="mt-3 text-[24px] font-bold text-foreground">Event Date Booked</p>
                     {t ? (
-                        <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[13px] font-medium text-emerald-700">
+                        <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 px-3 py-1 text-[13px] font-medium text-emerald-700 dark:text-emerald-300">
                             <CheckCircle2 className="h-4 w-4" />Payment Successful — Slot Reserved
                         </span>
                     ) : (
-                        <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[13px] font-medium text-emerald-700">
+                        <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 px-3 py-1 text-[13px] font-medium text-emerald-700 dark:text-emerald-300">
                             <CheckCircle2 className="h-4 w-4" />Slot Reserved
                         </span>
                     )}
@@ -536,7 +536,7 @@ function Booked({ result, dateLabel }: { result: BookingResult; dateLabel: strin
                         {t && <Row icon={<CreditCard />} label="Payment Method" value={<span title={t.method_label}>{methodName}</span>} />}
                         <Row icon={<Clock />} label="Booked On" value={at} />
                     </div>
-                    <p className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-50 px-3 py-3 text-[13px] font-medium text-emerald-800">
+                    <p className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 px-3 py-3 text-[13px] font-medium text-emerald-800 dark:text-emerald-300">
                         <CheckCircle2 className="h-5 w-5 shrink-0" />Your booking slot is secured. The event stays pending setup until you create it.
                     </p>
                     <div className="mt-4 grid w-full gap-3 sm:grid-cols-2">

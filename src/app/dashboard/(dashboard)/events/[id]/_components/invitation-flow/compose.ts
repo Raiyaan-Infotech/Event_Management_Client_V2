@@ -66,7 +66,7 @@ export const renderLine = (text: string, event: ClientEvent, guestName: string, 
 export const cleanSpaces = (html: string) => html.replace(/&nbsp;/g, " ");
 export const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** renderInvite for the email HTML (same rules as the server), for the preview. */
+/** renderInvite for the email HTML (same rules as the server), for the preview. Show it with SafeHtml / cleanHtml only. */
 export const renderInviteHtml = (html: string, event: ClientEvent, guestName: string, link: string, code = "") => {
     const values = valuesFor(event, guestName, link, code);
     const hosts = values.get("{couple_names}");
@@ -75,10 +75,7 @@ export const renderInviteHtml = (html: string, event: ClientEvent, guestName: st
         const used = chunk.match(/\{[a-z_]+\}/g)?.filter((tok) => values.has(tok)) ?? [];
         if (used.length && used.every((tok) => !values.get(tok))) return "";
         return chunk.replace(/\{[a-z_]+\}/g, (tok) => (values.has(tok) ? escHtml(values.get(tok)!) : tok));
-    }).join("")
-        // Preview only: no scripts or handlers from a pasted HTML view.
-        .replace(/<(script|style|iframe|object|embed)\b[\s\S]*?<\/\1\s*>/gi, "")
-        .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+    }).join("");
 };
 
 /* ── The send's state ─────────────────────────────────────────────────── */
@@ -204,6 +201,32 @@ export const saveCompose = (eventId: number, c: Compose) => {
 };
 export const clearCompose = (eventId: number) => {
     try { window.sessionStorage.removeItem(storeKey(eventId)); } catch { /* ignore */ }
+};
+
+/* ── One key per send (no invitation goes out twice) ──────────────────── */
+
+const sendKeyStore = (eventId: number) => `${storeKey(eventId)}:send-key`;
+const newKey = () => (typeof crypto.randomUUID === "function"
+    ? crypto.randomUUID()
+    : Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join(""));
+
+/**
+ * The key sent with an invitation: the same one as long as the content is the
+ * same, so a double click, a retry after a lost connection or a reload cannot
+ * send twice. Anything changed = another content = another key.
+ */
+export const sendKeyFor = (eventId: number, content: string): string => {
+    try {
+        const kept = JSON.parse(window.sessionStorage.getItem(sendKeyStore(eventId)) ?? "null") as { key: string; content: string } | null;
+        if (kept?.content === content) return kept.key;
+    } catch { /* storage off: a new key */ }
+    const key = newKey();
+    try { window.sessionStorage.setItem(sendKeyStore(eventId), JSON.stringify({ key, content })); } catch { /* ignore */ }
+    return key;
+};
+/** After a finished or a failed send: the next press is a send of its own. */
+export const dropSendKey = (eventId: number) => {
+    try { window.sessionStorage.removeItem(sendKeyStore(eventId)); } catch { /* ignore */ }
 };
 
 /* ── Time zones (Review & Send → Schedule for Later) ──────────────────── */

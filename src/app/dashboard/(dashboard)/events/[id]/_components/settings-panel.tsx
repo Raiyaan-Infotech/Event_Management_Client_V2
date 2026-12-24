@@ -149,7 +149,7 @@ function RsvpForm({
             </div>
             <div className="flex flex-col gap-1.5 border-t py-3">
                 <Label className="text-[13px]">Response Deadline</Label>
-                <Input type="date" value={deadline} max={eventEnd ?? undefined} onChange={(e) => setDeadline(e.target.value)} className="max-w-[200px]" />
+                <Input type="date" aria-label="Response deadline" value={deadline} max={eventEnd ?? undefined} onChange={(e) => setDeadline(e.target.value)} className="max-w-[200px]" />
                 <p className="text-[11.5px] text-muted-foreground">
                     Leave empty to close on the day the event ends{settings.effective_deadline ? ` (${settings.effective_deadline})` : ""}.
                 </p>

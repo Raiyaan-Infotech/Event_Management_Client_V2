@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { WEBSITE_URL } from "@/lib/site";
+import { APP_NAME } from "@/lib/brand";
 
 /**
  * The template shipped this crediting "Raiyaan Infotech Admin" and linking to
@@ -37,10 +38,10 @@ export default function Footer() {
             rel="noopener noreferrer"
             className="inline-block py-2 -my-2 text-primary hover:underline font-extrabold"
           >
-            Event Invite
+            {APP_NAME}
           </a>
         ) : (
-          <span className="text-primary font-extrabold">Event Invite</span>
+          <span className="text-primary font-extrabold">{APP_NAME}</span>
         )}{" "}
         • All rights reserved.
       </div>

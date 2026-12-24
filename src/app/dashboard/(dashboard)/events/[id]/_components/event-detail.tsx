@@ -7,7 +7,6 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faPenToSquare, faDownload, faGlobe, faLock, faEyeSlash, faUsers, faSquareCheck, faComments, faQrcode, faCircleInfo, faTriangleExclamation, faArrowRight } from "@fortawesome/free-solid-svg-icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -20,10 +19,12 @@ import { downloadQrAsPng, fileSlug } from "@/lib/export-invitation";
 import { useClientEvent } from "@/hooks/use-client-events";
 import { ApiError } from "@/lib/api-client";
 import { SignInPrompt } from '@/components/common/sign-in-prompt';
+import { orSectionError } from "@/components/common/section-error";
+import { ShareEventDialog } from "@/components/common/share-event-dialog";
 import { useDateFormatter } from '@/hooks/use-client-settings';
 import dynamic from "next/dynamic";
 import { RsvpChannels, RsvpNotes, RsvpRecent, RsvpSummary } from "../../../rsvps/_components/rsvp-summary";
-import { EVENT_STATUS, settingsFrom, tabFrom, type EventTab } from "./event-tabs";
+import { EVENT_STATUS, HIDDEN_TABS, settingsFrom, tabFrom, type EventTab } from "./event-tabs";
 import { CalendarDays, Clock, Info, Link2, MapPin, Send, UsersRound, type LucideIcon } from "lucide-react";
 
 /**
@@ -36,7 +37,7 @@ import { CalendarDays, Clock, Info, Link2, MapPin, Send, UsersRound, type Lucide
  */
 const panelLoading = () => <Skeleton className="h-[320px] w-full rounded-lg" />;
 const lazyPanel = <P,>(load: () => Promise<React.ComponentType<P>>) =>
-    dynamic(() => load().then((C) => ({ default: C })), { ssr: false, loading: panelLoading });
+    dynamic(() => load().then((C) => ({ default: C })).catch(orSectionError), { ssr: false, loading: panelLoading });
 
 const AgendaPanel = lazyPanel(() => import("./agenda-panel").then((m) => m.AgendaPanel));
 const FamilyPanel = lazyPanel(() => import("./family-panel").then((m) => m.FamilyPanel));
@@ -73,7 +74,7 @@ const InvitationFlow = lazyPanel(() => import("./invitation-flow/invitation-flow
  * Family, RSVPs and Settings (Organizer Contact, Participants, RSVP) read and
  * write real data — the same endpoints the mobile app uses. Activity Log has no
  * table behind it and says so. Messages is ON HOLD by decision, not by
- * oversight — see the tab body.
+ * oversight: HIDDEN_TABS (event-tabs) hides it until it is built.
  */
 
 type TabValue = EventTab;
@@ -119,10 +120,13 @@ export function EventDetail({ eventId }: { eventId: number }) {
     // `?tab=` is the open section — the workspace sidebar, the Edit Event hub and
     // the in-page links all set it; a refresh or a shared link reopens it.
     const search = useSearchParams();
-    const tab = tabFrom(search.get("tab"));
+    const asked = tabFrom(search.get("tab"));
+    // A section that is not built yet opens the Dashboard, also from a typed address.
+    const tab: EventTab = HIDDEN_TABS.includes(asked) ? "overview" : asked;
     const settingsPage = settingsFrom(search.get("set"));
     const openTab = (v: TabValue) => router.replace(v === "overview" ? pathname : `${pathname}?tab=${v}`, { scroll: false });
     const [qrOpen, setQrOpen] = useState(false);
+    const [shareOpen, setShareOpen] = useState(false);
     // The QR inside the dialog, captured on demand by its Download button.
     const dialogQrRef = useRef<HTMLDivElement>(null);
     const [savingQr, setSavingQr] = useState(false);
@@ -167,17 +171,6 @@ export function EventDetail({ eventId }: { eventId: number }) {
     const event = query.data;
     const status = STATUS_META[event.derived_status];
     const code = eventCode(event.id, event.start_date);
-
-    const shareEvent = async () => {
-        const url = `${window.location.origin}/dashboard/events/${event.id}`;
-        try {
-            await navigator.clipboard.writeText(url);
-            toast.success("Event link copied");
-        } catch {
-            // Denied outside a secure context; a silent no-op reads as a bug.
-            toast.error("Your browser blocked clipboard access.");
-        }
-    };
 
     return (
         <div className="flex flex-col gap-3">
@@ -224,8 +217,8 @@ export function EventDetail({ eventId }: { eventId: number }) {
                             <div className="flex flex-col gap-2 pt-1">
                                 <QuickLink icon={faUsers} label="View Guests" onClick={() => openTab("guests")} />
                                 <QuickLink icon={faSquareCheck} label="View RSVPs" onClick={() => openTab("rsvps")} />
-                                {/* Held by decision — see the Messages tab. */}
-                                <QuickLink icon={faComments} label="Send Message" soon />
+                                {/* Comes back together with the Messages section. */}
+                                {!HIDDEN_TABS.includes("messages") && <QuickLink icon={faComments} label="Send Message" onClick={() => openTab("messages")} />}
                                 <QuickLink icon={faQrcode} label="Download QR Code" onClick={() => setQrOpen(true)} />
                             </div>
                         </Panel>
@@ -271,7 +264,7 @@ export function EventDetail({ eventId }: { eventId: number }) {
             {/* ── Event Information ───────────────────────────────────────── */}
             {/* Jamal's Event Information design (2026-11-17). */}
             {tab === "information" && (
-                <EventInfoPanel event={event} status={status} code={code} onShare={shareEvent} onQr={() => setQrOpen(true)} />
+                <EventInfoPanel event={event} status={status} code={code} onShare={() => setShareOpen(true)} onQr={() => setQrOpen(true)} />
             )}
 
             {/* ── Agenda ──────────────────────────────────────────────────── */}
@@ -314,20 +307,15 @@ export function EventDetail({ eventId }: { eventId: number }) {
             {/* ── Settings ────────────────────────────────────────────────── */}
             {tab === "settings" && <SettingsPanel event={event} only={settingsPage} />}
 
-            {/* ── Messages — ON HOLD ──────────────────────────────────────── */}
+            {/* ── Messages — not built; HIDDEN_TABS keeps it out of reach ──────────────────────────────────────── */}
             {tab === "messages" && (
                 <Panel title="Messages">
                     <div className="flex flex-col items-center gap-2 py-10 text-center">
                         <FontAwesomeIcon icon={faComments} className="!size-[24px] text-muted-foreground/40" />
-                        <p className="text-[13px] font-semibold text-foreground">Messaging is on hold</p>
+                        <p className="text-[13px] font-semibold text-foreground">Messages are not available yet</p>
                         <p className="max-w-[420px] text-[12px] leading-relaxed text-muted-foreground">
-                            Sending invitations by email or WhatsApp is paused by decision, not missing by
-                            accident. The tables are already in place, so this tab fills in once the module
-                            is picked back up.
+                            To invite your guests, open Invitation in the menu.
                         </p>
-                        <Badge variant="secondary" className="mt-1 rounded text-[10px] font-semibold uppercase">
-                            Paused
-                        </Badge>
                     </div>
                 </Panel>
             )}
@@ -347,14 +335,16 @@ export function EventDetail({ eventId }: { eventId: number }) {
                     </ul>
                     <Separator className="my-2" />
                     <p className="text-[11.5px] text-muted-foreground">
-                        A full audit trail (who changed what) is not recorded for events yet — these three
-                        come from the event record itself.
+                        Only the main dates of the event are listed here.
                     </p>
                 </Panel>
             )}
 
             </div>
             </ViewTransition>
+
+            {/* The same Share window as My Events: it has the public link a guest can open. */}
+            <ShareEventDialog event={shareOpen ? event : null} onClose={() => setShareOpen(false)} />
 
             {/* ── QR dialog ───────────────────────────────────────────────── */}
             <Dialog open={qrOpen} onOpenChange={setQrOpen}>
@@ -443,33 +433,20 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 function QuickLink({
-    icon, label, href, onClick, soon,
+    icon, label, href, onClick,
 }: {
-    icon: typeof faUsers; label: string; href?: string; onClick?: () => void; soon?: boolean;
+    icon: typeof faUsers; label: string; href?: string; onClick?: () => void;
 }) {
     const inner = (
         <>
             <FontAwesomeIcon icon={icon} className="!size-[12px] shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1 break-words">{label}</span>
-            {soon ? (
-                <Badge variant="secondary" className="shrink-0 rounded px-1.5 py-0 text-[9px] font-semibold uppercase">
-                    Paused
-                </Badge>
-            ) : (
-                <FontAwesomeIcon icon={faArrowRight} className="!size-[10px] shrink-0 text-muted-foreground" />
-            )}
+            <FontAwesomeIcon icon={faArrowRight} className="!size-[10px] shrink-0 text-muted-foreground" />
         </>
     );
 
     const base = "flex items-center gap-2.5 rounded-md border border-border px-3 py-2.5 text-[12.5px] font-medium transition-colors";
 
-    if (soon) {
-        return (
-            <div aria-disabled title="Paused" className={cn(base, "cursor-not-allowed text-muted-foreground/60")}>
-                {inner}
-            </div>
-        );
-    }
     if (href) {
         return <Link href={href} className={cn(base, "text-foreground hover:border-primary/40 hover:bg-primary/5")}>{inner}</Link>;
     }

@@ -1,3 +1,5 @@
+import { EventOwnerGate } from "@/components/common/event-owner-gate";
+
 /*
   Client-side shell: the page fetches its record in the browser, so the HTML
   is the same for every id. Cache it after the first visit instead of a server
@@ -10,5 +12,5 @@ export function generateStaticParams() {
 }
 
 export default function CachedShellLayout({ children }: { children: React.ReactNode }) {
-    return children;
+    return <EventOwnerGate>{children}</EventOwnerGate>;
 }

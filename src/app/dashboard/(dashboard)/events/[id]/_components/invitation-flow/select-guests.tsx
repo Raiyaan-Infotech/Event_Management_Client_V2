@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, BadgeCheck, CircleCheck, Eye, Filter, Info, Mail, MoreHorizontal, Pencil, Search, Trash2, Upload, UserCheck, Users, ArrowRightLeft, BarChart3 } from "lucide-react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -21,6 +21,7 @@ import { useInvitationAudience, type AudienceGuest, type InviteAudience } from "
 import { GuestActionSheet } from "../../../../guests/_components/guest-actions";
 import { GuestSheet } from "../../../../guests/_components/guest-sheet";
 import { CHANNEL_SHORT, type FlowChannel } from "./compose";
+import { APP_NAME } from "@/lib/brand";
 
 /**
  * Step 4 — Select Guests (designs 04_1, 04_2). Send To on top (Jamal,
@@ -33,8 +34,8 @@ import { CHANNEL_SHORT, type FlowChannel } from "./compose";
  */
 
 export const AUDIENCE_OPTIONS: { value: InviteAudience; label: string; hint: string }[] = [
-    { value: "guest", label: "Guests (Not registered)", hint: "New to the Event Invite app" },
-    { value: "participant", label: "Participants (Registered)", hint: "Have an Event Invite app account" },
+    { value: "guest", label: "Guests (Not registered)", hint: `New to the ${APP_NAME} app` },
+    { value: "participant", label: "Participants (Registered)", hint: `Have an ${APP_NAME} app account` },
     { value: "both", label: "Both", hint: "Guests and participants" },
 ];
 
@@ -43,6 +44,10 @@ export const inAudience = (g: AudienceGuest, who: InviteAudience | null) => !!wh
 /** Reachable on this channel? */
 export const eligible = (g: AudienceGuest, channel: FlowChannel) => (channel === "email" ? !!g.email : !!g.registered);
 export const missingLabel = (channel: FlowChannel) => (channel === "email" ? "Email Not Available" : "No App Account");
+
+type RowMenu = { action: "view" | "edit" | "group" | "remove"; guest: AudienceGuest };
+/** Rows drawn at first and added each time the end comes into view. */
+const ROWS_STEP = 60;
 
 const pct = (n: number, of: number) => (of ? Math.round((n / of) * 100) : 0);
 
@@ -56,11 +61,13 @@ export function SelectGuests({
     const audience = useInvitationAudience(eventId);
     const guests = useMemo(() => audience.data?.guests ?? [], [audience.data]);
     const [search, setSearch] = useState("");
+    // Typing stays fast: the list follows a moment later, and the rows on screen stay until then.
+    const query = useDeferredValue(search.trim().toLowerCase());
     const [group, setGroup] = useState("all");
     const [elig, setElig] = useState("all");
     const [status, setStatus] = useState("all");
     const [onlyEligible, setOnlyEligible] = useState(true);
-    const [menu, setMenu] = useState<{ action: "view" | "edit" | "group" | "remove"; guest: AudienceGuest } | null>(null);
+    const [menu, setMenu] = useState<RowMenu | null>(null);
     const [emptyWho, setEmptyWho] = useState<InviteAudience | null>(null);
 
     const appOnly = channel !== "email";
@@ -77,9 +84,9 @@ export function SelectGuests({
     const eligibleMembers = members.filter((g) => eligible(g, channel));
     const selectedEligible = eligibleMembers.filter((g) => pickedSet.has(g.id));
 
-    const rows = members.filter((g) => {
-        const q = search.trim().toLowerCase();
-        if (q && !`${g.name} ${g.email ?? ""} ${g.mobile ?? ""}`.toLowerCase().includes(q)) return false;
+    const rows = useMemo(() => guests.filter((g) => {
+        if (!inAudience(g, who)) return false;
+        if (query && !`${g.name} ${g.email ?? ""} ${g.mobile ?? ""}`.toLowerCase().includes(query)) return false;
         if (group !== "all" && (group === "none" ? !!g.group : String(g.group?.id) !== group)) return false;
         if (onlyEligible && !eligible(g, channel)) return false;
         if (elig === "email" && !g.email) return false;
@@ -89,8 +96,21 @@ export function SelectGuests({
         if (status === "missing" && eligible(g, channel)) return false;
         if (status === "invited" && !g.invited_at) return false;
         return true;
-    });
+    }), [guests, who, query, group, onlyEligible, channel, elig, status]);
+    // Drawn in parts; ticking all, the counts and the send always work on the whole list.
+    const listKey = [who, query, group, onlyEligible, channel, elig, status].join("|");
+    const [more, setMore] = useState({ key: listKey, count: ROWS_STEP });
+    const drawn = rows.slice(0, more.key === listKey ? more.count : ROWS_STEP);
+    const moreRef = useCallback((el: HTMLTableRowElement | null) => {
+        if (!el) return;
+        const seen = new IntersectionObserver((entries) => {
+            if (entries.some((e) => e.isIntersecting)) setMore((m) => ({ key: listKey, count: (m.key === listKey ? m.count : ROWS_STEP) + ROWS_STEP }));
+        });
+        seen.observe(el);
+        return () => seen.disconnect();
+    }, [listKey]);
     const tickable = rows.filter((g) => eligible(g, channel));
+    const tickableIds = new Set(tickable.map((g) => g.id));
 
     const chooseWho = (w: InviteAudience) => {
         const inIt = guests.filter((g) => inAudience(g, w));
@@ -106,7 +126,13 @@ export function SelectGuests({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [appOnly, who, audience.isLoading, audience.data]);
 
-    const toggle = (id: number, on: boolean) => onPicked(on ? [...new Set([...picked, id])] : picked.filter((x) => x !== id));
+    // One stable function for every row (see GuestRow); it reads the latest choices.
+    const latest = useRef({ picked, onPicked });
+    useEffect(() => { latest.current = { picked, onPicked }; });
+    const toggle = useCallback((id: number, on: boolean) => {
+        const now = latest.current;
+        now.onPicked(on ? [...new Set([...now.picked, id])] : now.picked.filter((x) => x !== id));
+    }, []);
 
     const channelWord = channel === "email" ? "Email" : "App account";
 
@@ -133,8 +159,8 @@ export function SelectGuests({
                         ))}
                     </SelectContent>
                 </Select>
-                {appOnly && <p className="mt-2 text-[12px] text-muted-foreground">{CHANNEL_SHORT[channel]} reaches only guests registered in the Event Invite app.</p>}
-                {!who && !appOnly && <p className="mt-2 text-[12px] text-muted-foreground">Choose who to send to. Everyone in it who can get an email is ticked for you.</p>}
+                {appOnly && <p className="mt-2 text-[12px] text-muted-foreground">{CHANNEL_SHORT[channel]} reaches only guests registered in the {APP_NAME} app.</p>}
+                {!who && !appOnly && <p className="mt-2 text-[12px] text-muted-foreground">Choose who to send to. Then tick the guests who should get the email, or use the box at the top of the list to tick all of them.</p>}
             </section>
 
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-guest-stats>
@@ -206,7 +232,7 @@ export function SelectGuests({
                                     <tr>
                                         <th className="w-12 px-4 py-3">
                                             <Checkbox aria-label="Select all guests" checked={tickable.length > 0 && tickable.every((g) => pickedSet.has(g.id))}
-                                                onCheckedChange={(v) => onPicked(v === true ? [...new Set([...picked, ...tickable.map((g) => g.id)])] : picked.filter((id) => !tickable.some((g) => g.id === id)))} />
+                                                onCheckedChange={(v) => onPicked(v === true ? [...new Set([...picked, ...tickable.map((g) => g.id)])] : picked.filter((id) => !tickableIds.has(id)))} />
                                         </th>
                                         <th className="w-10 px-2 py-3">#</th>
                                         <th className="px-2 py-3">Guest Name</th>
@@ -224,52 +250,16 @@ export function SelectGuests({
                                         <tr><td colSpan={10} className="px-4 py-10 text-center text-muted-foreground">
                                             {guests.length ? "No guests match." : "No guests on this event yet. Add or import guests, then come back."}
                                         </td></tr>
-                                    ) : rows.map((g, i) => {
-                                        const ok = eligible(g, channel);
-                                        return (
-                                            <tr key={g.id} className="border-t border-border" data-guest={g.name}>
-                                                <td className="px-4 py-2.5">
-                                                    <Checkbox aria-label={`Select ${g.name}`} disabled={!ok} checked={ok && pickedSet.has(g.id)} onCheckedChange={(v) => toggle(g.id, v === true)} />
-                                                </td>
-                                                <td className="px-2 py-2.5 text-muted-foreground">{i + 1}</td>
-                                                <td className="px-2 py-2.5 font-semibold text-foreground">{g.name}</td>
-                                                <td className="px-2 py-2.5">{g.email || "—"}</td>
-                                                <td className="px-2 py-2.5 whitespace-nowrap">{g.mobile ? [g.dial_code, g.mobile].filter(Boolean).join(" ") : "—"}</td>
-                                                <td className="px-2 py-2.5">
-                                                    <span className="flex flex-wrap gap-1">
-                                                        {g.email && <Chip className="bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300"><Mail className="size-3.5" />Email</Chip>}
-                                                        {(g.whatsapp || g.mobile) && <Chip className="bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"><FontAwesomeIcon icon={faWhatsapp} className="!size-3.5" />WhatsApp</Chip>}
-                                                        {!g.email && !(g.whatsapp || g.mobile) && <span className="text-muted-foreground">—</span>}
-                                                    </span>
-                                                </td>
-                                                <td className="px-2 py-2.5">
-                                                    {g.registered
-                                                        ? <Chip className="bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300"><BadgeCheck className="size-3.5" />Registered</Chip>
-                                                        : <Chip className="bg-muted text-muted-foreground">Not Registered</Chip>}
-                                                </td>
-                                                <td className="px-2 py-2.5">{g.group?.name ?? <span className="text-muted-foreground">—</span>}</td>
-                                                <td className="px-2 py-2.5">
-                                                    {ok
-                                                        ? <Chip className="bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"><CircleCheck className="size-3.5" />Invite Ready</Chip>
-                                                        : <Chip className="bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300" title={channel === "email" ? "Add an email address to this guest to invite them by email." : "This guest has no Event Invite app account on their mobile number."}><Info className="size-3.5" />{missingLabel(channel)}</Chip>}
-                                                </td>
-                                                <td className="px-4 py-2.5 text-right">
-                                                    <DropdownMenu>
-                                                        <DropdownMenuTrigger asChild>
-                                                            <Button variant="outline" size="icon" className="size-8" aria-label={`Actions for ${g.name}`}><MoreHorizontal className="size-4" /></Button>
-                                                        </DropdownMenuTrigger>
-                                                        <DropdownMenuContent align="end" className="w-52">
-                                                            <DropdownMenuItem onClick={() => setMenu({ action: "view", guest: g })}><Eye className="size-4" />View Guest Details</DropdownMenuItem>
-                                                            <DropdownMenuItem onClick={() => setMenu({ action: "edit", guest: g })}><Pencil className="size-4" />Edit Guest</DropdownMenuItem>
-                                                            <DropdownMenuItem onClick={() => setMenu({ action: "group", guest: g })}><ArrowRightLeft className="size-4" />Change Group / Category</DropdownMenuItem>
-                                                            <DropdownMenuSeparator />
-                                                            <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setMenu({ action: "remove", guest: g })}><Trash2 className="size-4" />Remove from List</DropdownMenuItem>
-                                                        </DropdownMenuContent>
-                                                    </DropdownMenu>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
+                                    ) : drawn.map((g, i) => (
+                                        <Fragment key={g.id}>
+                                            {/* Coming into view it draws the next rows, before the end is reached (the last line does the same after a jump). */}
+                                            {drawn.length < rows.length && i === drawn.length - 15 && <tr key={drawn.length} ref={moreRef} aria-hidden />}
+                                            <GuestRow guest={g} no={i + 1} channel={channel} checked={pickedSet.has(g.id)} onToggle={toggle} onMenu={setMenu} />
+                                        </Fragment>
+                                    ))}
+                                    {drawn.length < rows.length && (
+                                        <tr key={`end-${drawn.length}`} ref={moreRef}><td colSpan={10} className="px-4 py-4 text-center text-[12.5px] text-muted-foreground">Showing {drawn.length} of {rows.length} guests</td></tr>
+                                    )}
                                 </tbody>
                             </table>
                         )}
@@ -302,6 +292,57 @@ export function SelectGuests({
     );
 }
 
+/** One guest. Memoised: with 1,000 guests a tick or a letter in the search redraws only the rows that changed. */
+const GuestRow = memo(function GuestRow({ guest: g, no, channel, checked, onToggle, onMenu }: {
+    guest: AudienceGuest; no: number; channel: FlowChannel; checked: boolean;
+    onToggle: (id: number, on: boolean) => void; onMenu: (m: RowMenu) => void;
+}) {
+    const ok = eligible(g, channel);
+    return (
+        <tr className="border-t border-border" data-guest={g.name}>
+            <td className="px-4 py-2.5">
+                <Checkbox aria-label={`Select ${g.name}`} disabled={!ok} checked={ok && checked} onCheckedChange={(v) => onToggle(g.id, v === true)} />
+            </td>
+            <td className="px-2 py-2.5 text-muted-foreground">{no}</td>
+            <td className="px-2 py-2.5 font-semibold text-foreground">{g.name}</td>
+            <td className="px-2 py-2.5">{g.email || "—"}</td>
+            <td className="px-2 py-2.5 whitespace-nowrap">{g.mobile ? [g.dial_code, g.mobile].filter(Boolean).join(" ") : "—"}</td>
+            <td className="px-2 py-2.5">
+                <span className="flex flex-wrap gap-1">
+                    {g.email && <Chip className="bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300"><Mail className="size-3.5" />Email</Chip>}
+                    {(g.whatsapp || g.mobile) && <Chip className="bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"><FontAwesomeIcon icon={faWhatsapp} className="!size-3.5" />WhatsApp</Chip>}
+                    {!g.email && !(g.whatsapp || g.mobile) && <span className="text-muted-foreground">—</span>}
+                </span>
+            </td>
+            <td className="px-2 py-2.5">
+                {g.registered
+                    ? <Chip className="bg-violet-50 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300"><BadgeCheck className="size-3.5" />Registered</Chip>
+                    : <Chip className="bg-muted text-muted-foreground">Not Registered</Chip>}
+            </td>
+            <td className="px-2 py-2.5">{g.group?.name ?? <span className="text-muted-foreground">—</span>}</td>
+            <td className="px-2 py-2.5">
+                {ok
+                    ? <Chip className="bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"><CircleCheck className="size-3.5" />Invite Ready</Chip>
+                    : <Chip className="bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300" title={channel === "email" ? "Add an email address to this guest to invite them by email." : `This guest has no ${APP_NAME} app account on their mobile number.`}><Info className="size-3.5" />{missingLabel(channel)}</Chip>}
+            </td>
+            <td className="px-4 py-2.5 text-right">
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="icon" className="size-8" aria-label={`Actions for ${g.name}`}><MoreHorizontal className="size-4" /></Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-52">
+                        <DropdownMenuItem onClick={() => onMenu({ action: "view", guest: g })}><Eye className="size-4" />View Guest Details</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => onMenu({ action: "edit", guest: g })}><Pencil className="size-4" />Edit Guest</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => onMenu({ action: "group", guest: g })}><ArrowRightLeft className="size-4" />Change Group / Category</DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => onMenu({ action: "remove", guest: g })}><Trash2 className="size-4" />Remove from List</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </td>
+        </tr>
+    );
+});
+
 function Stat({ icon, label, value, pct, tint, pctTint }: { icon: React.ReactNode; label: string; value: number; pct?: number; tint: string; pctTint?: string }) {
     return (
         <div className={cn("flex items-center gap-4 rounded-xl px-4 py-3.5", tint)}>
@@ -321,7 +362,7 @@ function Chip({ children, className, title }: { children: React.ReactNode; class
 
 /** The row menu's actions. After each, the guest list here is fetched again. */
 function RowAction({ menu, eventId, onClose, onRemoved }: {
-    menu: { action: "view" | "edit" | "group" | "remove"; guest: AudienceGuest } | null; eventId: number; onClose: () => void; onRemoved: (id: number) => void;
+    menu: RowMenu | null; eventId: number; onClose: () => void; onRemoved: (id: number) => void;
 }) {
     const qc = useQueryClient();
     const refresh = () => qc.invalidateQueries({ queryKey: ["invitation-sends", "audience"], refetchType: "all" });

@@ -22,6 +22,7 @@ import {
 } from "@/components/module-kit";
 import { Empty, PanelLoading, Section, SettingsShell, SwitchRow } from "./module-ui";
 import { useSettingsParam } from "./event-tabs";
+import { downloadCsv } from "@/lib/csv";
 
 /**
  * Event Family — Jamal's web design (2026-11-04), built from the module kit:
@@ -217,13 +218,7 @@ export function FamilyPanel({ event }: { event: ClientEvent }) {
             m.mobile ? `${m.dial_code ?? ""} ${m.mobile}`.trim() : "", place.get(m.id) ?? "",
             m.is_visible ? "Show in App" : "Hidden", m.is_key ? "Yes" : "No", m.notes ?? "",
         ]);
-        const csv = [head, ...lines].map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
-        const a = document.createElement("a");
-        // BOM so Excel reads Tamil / other scripts correctly.
-        a.href = URL.createObjectURL(new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8" }));
-        a.download = `family-${(event.name || `event-${event.id}`).replace(/[^\w-]+/g, "-").toLowerCase()}.csv`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        downloadCsv(`family-${event.name || `event-${event.id}`}`.toLowerCase(), [head, ...lines]);
     };
 
     const aside = (

@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { Skeleton } from "@/components/ui/skeleton";
+import { orChartError } from "@/components/common/section-error";
 import type DonutRing from "./donut-ring";
 import type MonthBars from "./month-bars";
 import type TrendLines from "./trend-lines";
@@ -18,7 +19,7 @@ import type { ChartProps } from "./all";
  *
  * The parent box gives the size (the charts fill 100% x 100%).
  */
-const LazyChart = dynamic<ChartProps>(() => import("./all"), {
+const LazyChart = dynamic<ChartProps>(() => import("./all").catch(orChartError), {
     ssr: false,
     loading: () => <Skeleton className="h-full w-full rounded-md" />,
 });

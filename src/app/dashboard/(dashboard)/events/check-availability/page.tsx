@@ -116,8 +116,8 @@ export default function CheckAvailabilityPage() {
     const bookHref = start ? `/dashboard/events/book?start=${start}${mode === "multiple" && end ? `&end=${end}` : ""}` : "#";
     const unavailableItems = unavailable.map((d) => ({ date: d, label: `${pretty(d)} — ${STATUS_TEXT[byDate.get(d)?.status ?? "not_configured"] ?? "Not Available"}` }));
     const statusChip = (d?: CalendarDay) =>
-        isOpen(d) ? <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700"><CheckCircle2 className="h-3 w-3" />Available</span>
-            : <span className="inline-flex items-center gap-1 rounded bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold text-red-600"><XCircle className="h-3 w-3" />{STATUS_TEXT[d?.status ?? "not_configured"] ?? "Not Available"}</span>;
+        isOpen(d) ? <span className="inline-flex items-center gap-1 rounded bg-emerald-50 dark:bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-3 w-3" />Available</span>
+            : <span className="inline-flex items-center gap-1 rounded bg-red-50 dark:bg-red-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-red-600 dark:text-red-300"><XCircle className="h-3 w-3" />{STATUS_TEXT[d?.status ?? "not_configured"] ?? "Not Available"}</span>;
 
     return (
         <div className="flex flex-col gap-4">
@@ -168,9 +168,9 @@ export default function CheckAvailabilityPage() {
                             {month.isFetching && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
                         </div>
                         <div className="flex flex-wrap gap-1.5 text-[11px]">
-                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />C: Created</span>
-                            <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-sky-700"><span className="h-1.5 w-1.5 rounded-full bg-sky-500" />B: Balance</span>
-                            <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-red-600"><span className="h-1.5 w-1.5 rounded-full bg-red-500" />Fully Booked</span>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 px-2 py-0.5 text-emerald-700 dark:text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />C: Created</span>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 dark:bg-sky-500/10 px-2 py-0.5 text-sky-700 dark:text-sky-300"><span className="h-1.5 w-1.5 rounded-full bg-sky-500" />B: Balance</span>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-red-50 dark:bg-red-500/10 px-2 py-0.5 text-red-600 dark:text-red-300"><span className="h-1.5 w-1.5 rounded-full bg-red-500" />Fully Booked</span>
                         </div>
                     </div>
 
@@ -181,7 +181,7 @@ export default function CheckAvailabilityPage() {
                             if (!d || !dayInfo || dayInfo.status === "not_configured") {
                                 // Hidden (not configured) — but still marked when it falls inside a selected range.
                                 const inRange = !!d && selDays.includes(d);
-                                return <div key={i} className={cn("h-[74px] rounded-md", inRange && "border border-dashed border-red-300 bg-red-50/40")} />;
+                                return <div key={i} className={cn("h-[74px] rounded-md", inRange && "border border-dashed border-red-300 dark:border-red-500/30 bg-red-50/40 dark:bg-red-500/10")} />;
                             }
                             const isPast = d < today;
                             const selected = selDays.includes(d);
@@ -192,7 +192,7 @@ export default function CheckAvailabilityPage() {
                                 <button key={d} type="button" onClick={() => pick(d)}
                                     className={cn(
                                         "relative flex h-[74px] flex-col items-start gap-1 rounded-md border p-1.5 text-left transition-colors hover:border-primary/60",
-                                        full && "border-red-200 bg-red-50/70",
+                                        full && "border-red-200 dark:border-red-500/30 bg-red-50/70 dark:bg-red-500/10",
                                         disabled && "bg-muted/50",
                                         isPast && "opacity-50",
                                         selected && "border-primary bg-primary/5 ring-2 ring-primary/30",
@@ -203,11 +203,11 @@ export default function CheckAvailabilityPage() {
                                         <span className="text-[10.5px] font-medium text-muted-foreground">Disabled</span>
                                     ) : (
                                         <span className="flex flex-wrap gap-1">
-                                            <span className={cn("rounded px-1 text-[10.5px] font-semibold", full ? "bg-red-100 text-red-600" : "bg-emerald-50 text-emerald-700")}>C: {dayInfo.booked}</span>
-                                            <span className={cn("rounded px-1 text-[10.5px] font-semibold", full ? "bg-red-100 text-red-600" : dayInfo.status === "low" ? "bg-amber-50 text-amber-700" : "bg-sky-50 text-sky-700")}>B: {dayInfo.balance}</span>
+                                            <span className={cn("rounded px-1 text-[10.5px] font-semibold", full ? "bg-red-100 dark:bg-red-500/15 text-red-600 dark:text-red-300" : "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300")}>C: {dayInfo.booked}</span>
+                                            <span className={cn("rounded px-1 text-[10.5px] font-semibold", full ? "bg-red-100 dark:bg-red-500/15 text-red-600 dark:text-red-300" : dayInfo.status === "low" ? "bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300" : "bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300")}>B: {dayInfo.balance}</span>
                                         </span>
                                     )}
-                                    {full && <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-red-600"><XCircle className="h-3 w-3" />Full</span>}
+                                    {full && <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-red-600 dark:text-red-300"><XCircle className="h-3 w-3" />Full</span>}
                                 </button>
                             );
                         })}
@@ -264,7 +264,7 @@ export default function CheckAvailabilityPage() {
                                             : past ? <Chip ok={false}>Past Date</Chip>
                                                 : unavailable.length === 0 ? <Chip ok>Available</Chip>
                                                     : unavailable.length < selDays.length
-                                                        ? <span className="inline-flex items-center gap-1 rounded bg-amber-50 px-2 py-0.5 text-[12px] font-semibold text-amber-700"><AlertTriangle className="h-3.5 w-3.5" />Partially Available</span>
+                                                        ? <span className="inline-flex items-center gap-1 rounded bg-amber-50 dark:bg-amber-500/10 px-2 py-0.5 text-[12px] font-semibold text-amber-700 dark:text-amber-300"><AlertTriangle className="h-3.5 w-3.5" />Partially Available</span>
                                                         : <Chip ok={false}>Not Available</Chip>
                                     } />
                                 )}
@@ -274,12 +274,12 @@ export default function CheckAvailabilityPage() {
                                     <p className="mb-1.5 mt-3 text-[13px] font-semibold text-foreground">Date-wise Availability</p>
                                     <ul className="flex max-h-[220px] flex-col gap-1.5 overflow-y-auto">
                                         {selDays.map((d, i) => (
-                                            <li key={d} className={cn("flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-[12.5px]", !isOpen(info[i]) && "border-red-200 bg-red-50/50")}>
+                                            <li key={d} className={cn("flex items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-[12.5px]", !isOpen(info[i]) && "border-red-200 dark:border-red-500/30 bg-red-50/50 dark:bg-red-500/10")}>
                                                 <span className="flex items-center gap-1.5 font-medium"><CalendarDays className="h-3.5 w-3.5 text-primary" />{pretty(d)}</span>
                                                 <span className="flex items-center gap-1.5">
                                                     {info[i] && info[i]!.status !== "not_configured" && <>
-                                                        <span className="rounded bg-emerald-50 px-1 text-[11px] text-emerald-700">C: {info[i]!.booked}</span>
-                                                        <span className="rounded bg-sky-50 px-1 text-[11px] text-sky-700">B: {info[i]!.balance}</span>
+                                                        <span className="rounded bg-emerald-50 dark:bg-emerald-500/10 px-1 text-[11px] text-emerald-700 dark:text-emerald-300">C: {info[i]!.booked}</span>
+                                                        <span className="rounded bg-sky-50 dark:bg-sky-500/10 px-1 text-[11px] text-sky-700 dark:text-sky-300">B: {info[i]!.balance}</span>
                                                     </>}
                                                     {checking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : statusChip(info[i])}
                                                 </span>
@@ -308,13 +308,13 @@ export default function CheckAvailabilityPage() {
 
                     {/* Actions */}
                     {start && submitted ? (
-                        <div className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50/60 p-3">
-                            <p className="flex items-center gap-2 text-[14px] font-bold text-emerald-700"><CheckCircle2 className="h-5 w-5" />Support Request Submitted</p>
+                        <div className="mt-4 rounded-lg border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/60 dark:bg-emerald-500/10 p-3">
+                            <p className="flex items-center gap-2 text-[14px] font-bold text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-5 w-5" />Support Request Submitted</p>
                             <p className="mt-1 text-[12px] text-foreground">Our support team has been notified about the unavailable {submitted.unavailable_dates.length > 1 ? "dates" : "date"}. They will contact you shortly.</p>
                             <div className="mt-2 space-y-1 text-[12.5px]">
-                                <p className="rounded bg-white/70 px-2 py-1"><b>Ticket ID:</b> {submitted.ticket_no}</p>
+                                <p className="rounded bg-white/70 dark:bg-white/5 px-2 py-1"><b>Ticket ID:</b> {submitted.ticket_no}</p>
                                 {submitted.unavailable_dates.map((u) => (
-                                    <p key={u.date} className="rounded bg-white/70 px-2 py-1">{pretty(u.date)} — <span className="font-semibold text-red-600">{STATUS_TEXT[u.status] ?? "Not Available"}</span></p>
+                                    <p key={u.date} className="rounded bg-white/70 dark:bg-white/5 px-2 py-1">{pretty(u.date)} — <span className="font-semibold text-red-600 dark:text-red-300">{STATUS_TEXT[u.status] ?? "Not Available"}</span></p>
                                 ))}
                             </div>
                             <div className="mt-3 grid grid-cols-2 gap-2">
@@ -337,10 +337,10 @@ export default function CheckAvailabilityPage() {
                                                 : <><CalendarPlus className="mr-1.5 h-4 w-4" />Date Not Available</>}
                                 </Button>
                             )}
-                            {past && <p className="mt-2 flex items-start gap-1.5 rounded-md bg-red-50 px-2.5 py-2 text-[12px] text-red-600"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />This date has passed. Please select an upcoming date.</p>}
+                            {past && <p className="mt-2 flex items-start gap-1.5 rounded-md bg-red-50 dark:bg-red-500/10 px-2.5 py-2 text-[12px] text-red-600 dark:text-red-300"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />This date has passed. Please select an upcoming date.</p>}
                             {blockedForSupport && (
                                 <>
-                                    <p className="mt-2 flex items-start gap-1.5 rounded-md bg-red-50 px-2.5 py-2 text-[12px] font-medium text-red-600">
+                                    <p className="mt-2 flex items-start gap-1.5 rounded-md bg-red-50 dark:bg-red-500/10 px-2.5 py-2 text-[12px] font-medium text-red-600 dark:text-red-300">
                                         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                                         {mode === "single" ? "This date is not available." : "One or more selected dates are not available."} Please contact the Support Team for assistance.
                                     </p>
@@ -390,7 +390,7 @@ function DateBox({ label, value, min, max, onChange }: { label: string; value: s
 }
 
 function Chip({ ok, children }: { ok: boolean; children: React.ReactNode }) {
-    return <span className={cn("rounded px-2 py-0.5 text-[12px] font-semibold", ok ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600")}>{children}</span>;
+    return <span className={cn("rounded px-2 py-0.5 text-[12px] font-semibold", ok ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-300")}>{children}</span>;
 }
 
 function Row({ icon, label, value }: { icon: React.ReactNode; label: string; value: React.ReactNode }) {

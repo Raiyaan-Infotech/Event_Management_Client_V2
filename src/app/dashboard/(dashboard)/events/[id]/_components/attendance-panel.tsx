@@ -27,6 +27,7 @@ import {
     type AttendanceQuery, type AttendanceRow, type CheckInSource,
 } from "@/hooks/use-event-attendance";
 import { ParticipantSheet } from "../../../participants/_components/participant-actions";
+import { downloadCsv } from "@/lib/csv";
 
 /**
  * QR Code → Event Attendance (Jamal's design, 2026-11-16). The check-ins happen on the mobile side
@@ -98,18 +99,12 @@ export function AttendancePanel({ event }: { event: ClientEvent }) {
         try {
             const all = await fetchAllAttendance(eventId, { ...query, page: undefined, limit: undefined });
             const head = ["#", "Participant", "Mobile", "Email", "Role / Relationship", "Scan Source", "Verification", "Attendance", "Scan Time"];
-            const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
             const lines = all.map((r, i) => [
                 i + 1, r.name, r.mobile ? `${r.dial_code} ${r.mobile}` : "", r.email ?? "", r.relation ?? "",
                 r.check_in_source ? SOURCE[r.check_in_source].label : "", r.verification === "verified" ? "Verified" : "Pending",
                 r.attendance === "attended" ? "Attended" : "Not Attended", r.checked_in_at ? fmt(r.checked_in_at, true) : "",
-            ].map(esc).join(","));
-            const blob = new Blob(["﻿" + [head.map(esc).join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(blob);
-            a.download = `${event.name.replace(/[^\w-]+/g, "-")}-attendance.csv`;
-            a.click();
-            URL.revokeObjectURL(a.href);
+            ]);
+            downloadCsv(`${event.name}-attendance`, [head, ...lines]);
             toast.success(`Exported ${all.length} participant${all.length === 1 ? "" : "s"}`);
         } catch {
             toast.error("Could not export the list");

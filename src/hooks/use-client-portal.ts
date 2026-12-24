@@ -3,8 +3,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePathname } from 'next/navigation';
 import { toast } from 'sonner';
-import { api, ApiError } from '@/lib/api-client';
+import { api, ApiError, apiErrorCode } from '@/lib/api-client';
 import { WEBSITE_URL } from '@/lib/site';
+import { announceSignedOut } from '@/lib/session-events';
 
 /**
  * The signed-in client and what their plan allows.
@@ -74,6 +75,11 @@ export interface ClientProfile {
     /** Whether each contact route has been proven. Read-only to the client. */
     email_verified: number;
     mobile_verified: number;
+
+    /** The number was proved with a code. Undefined on an older backend. */
+    mobile_confirmed?: boolean;
+    /** It is the contact number of someone's event, which stays closed until it is confirmed. */
+    mobile_confirm_needed?: boolean;
 
     /** Drives "Member Since". */
     created_at: string;
@@ -269,10 +275,14 @@ export function useLogout() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: () => api.post<unknown>('/public/website-clients/logout'),
-        // onSettled, not onSuccess: if the call fails the session is already
-        // unusable from the user's point of view, and trapping them in a
-        // signed-in shell they cannot leave is the worse outcome.
-        onSettled: () => {
+        onSettled: (_data, error) => {
+            // No answer at all (no internet): the session is still open, so
+            // leaving would only look like signing out. onError says so.
+            if (error instanceof ApiError && error.status === 0) return;
+            // Any other failure still leaves: the session is unusable from the
+            // user's point of view, and trapping them in a signed-in shell they
+            // cannot leave is the worse outcome.
+            announceSignedOut();
             qc.clear();
             // Back to the WEBSITE, never to this portal — returning here just
             // hits the auth gate and bounces to sign-in, which reads as the
@@ -287,7 +297,9 @@ export function useLogout() {
         },
         onError: (e) => {
             if (!(e instanceof ApiError)) return;
-            toast.error('Signed out locally, but the server could not be reached.');
+            toast.error(e.status === 0
+                ? 'You are still signed in: the server could not be reached. Check your internet connection and sign out again.'
+                : 'Signed out here, but the server reported a problem.');
         },
     });
 }
@@ -341,13 +353,13 @@ export function useSetFavouriteTemplates() {
  * The endpoint takes no id — it acts on the session — so there is nothing here
  * that could be aimed at another account. The server whitelist is narrower than
  * this payload looks: plan, active state and verification flags are ignored if
- * sent.
+ * sent. The mobile number is not here: it changes only with a code, below.
  */
 export function useUpdateProfile() {
     const qc = useQueryClient();
     return useMutation({
         mutationFn: (patch: Partial<Pick<ClientProfile,
-            'name' | 'email' | 'mobile' | 'dial_code' | 'company_name' | 'bio' | 'avatar_url'>>) =>
+            'name' | 'email' | 'company_name' | 'bio' | 'avatar_url'>>) =>
             api.put<{ client: ClientProfile }>('/client/me', patch).then((r) => r.client),
         onSuccess: (client) => {
             // Written straight into the cache rather than invalidated: the
@@ -360,6 +372,48 @@ export function useUpdateProfile() {
             // The server's own wording — "That email address is already in use"
             // is the only message that tells them what to do next.
             toast.error(error instanceof ApiError ? error.message : 'Could not save your profile.');
+        },
+    });
+}
+
+export interface MobileCodeSent {
+    /** The number with its middle hidden, for the screen. */
+    sent_to: string;
+    /** Seconds until another code may be asked for. */
+    resend_in?: number;
+    expires_in?: number;
+}
+
+/**
+ * Change (or confirm) the account's mobile number, step 1: a code to that number.
+ * Nothing on the account changes until step 2. The caller shows `mobile_wait`
+ * itself, because the code sent a moment ago can still be entered.
+ */
+export function useRequestMobileCode() {
+    return useMutation({
+        mutationFn: (body: { dial_code: string; mobile: string }) =>
+            api.post<MobileCodeSent>('/client/me/mobile/request', body),
+        onError: (error) => {
+            if (apiErrorCode(error) === 'mobile_wait') return;
+            // 404 = a server from before this existed.
+            toast.error(error instanceof ApiError && error.status !== 404
+                ? error.message
+                : 'The mobile number cannot be changed at the moment. Please try again later.');
+        },
+    });
+}
+
+/** Step 2: the code. The answer is the fresh profile; the error is shown beside the code box. */
+export function useVerifyMobileCode() {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: (otp: string) =>
+            api.post<{ client: ClientProfile }>('/client/me/mobile/verify', { otp }).then((r) => r.client),
+        onSuccess: (client) => {
+            qc.setQueryData(['client', 'me'], client);
+            // Events this number is the contact person of open now.
+            void qc.invalidateQueries({ queryKey: ['client', 'events'] });
+            toast.success('Mobile number confirmed');
         },
     });
 }
@@ -403,23 +457,42 @@ export function useSetPassword() {
     });
 }
 
+/** How this account can confirm a deletion, and what has to be settled before it. */
+export interface DeletionSummary {
+    methods: { type: 'password' | 'mobile' | 'email'; to?: string }[];
+    /** Events that are not deleted: the account cannot go before them. */
+    events: { id: number; name: string }[];
+    /** Booked dates without an event; deleting the account cancels them. */
+    bookings: number;
+}
+
+export function useDeletionSummary() {
+    return useQuery({
+        queryKey: ['client', 'deletion'],
+        queryFn: () => api.get<DeletionSummary>('/client/me/deletion'),
+        // Events may just have been deleted on another page.
+        staleTime: 0,
+        retry: false,
+    });
+}
+
+/** A 6-digit code to the account's OWN mobile or email (the server knows the address). */
+export function useRequestDeletionCode() {
+    return useMutation({
+        mutationFn: (method: 'mobile' | 'email') => api.post<MobileCodeSent>('/client/me/deletion/code', { method }),
+    });
+}
+
 /**
- * Close the signed-in client's own account.
+ * Delete the signed-in client's own account and its data, for good.
  *
- * The server clears the session cookies, so there is nothing to sign out of
- * afterwards — the caller just needs to leave the portal.
- *
- * The body re-confirms identity: `password` for an account that has one, or
- * `confirm_email` (the account's own address, re-typed) for a social-only
- * client that has none. The server decides which it requires and rejects the
- * request without it, so this is not a check the UI can be talked out of.
+ * The server clears the session cookies; the caller just leaves the portal. The body proves who is
+ * asking: `password`, or the `code` sent by useRequestDeletionCode. Errors are shown on the page.
  */
 export function useDeleteAccount() {
     return useMutation({
-        mutationFn: (body: { password?: string; confirm_email?: string }) =>
-            api.del('/client/me', body),
-        onError: (error) =>
-            toast.error(error instanceof ApiError ? error.message : 'Could not close your account.'),
+        mutationFn: (body: { password?: string; code?: string; accept_booking_loss?: boolean }) =>
+            api.post('/client/me/deletion', body),
     });
 }
 

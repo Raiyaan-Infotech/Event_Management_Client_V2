@@ -19,6 +19,7 @@ import {
     CharCount, DatePickerField, DayCalendar, DeletePopup, FormField, FormPanel, ModuleHeader,
 } from "@/components/module-kit";
 import { Empty, PanelLoading, Section } from "./module-ui";
+import { downloadCsv } from "@/lib/csv";
 
 /**
  * Event Agenda — Jamal's web design (2026-11-04), exactly as drawn:
@@ -151,11 +152,7 @@ export function AgendaPanel({ event }: { event: ClientEvent }) {
                 for (const i of g.items) rows.push([dayLabel(d), timeLabel(i.start_time), timeLabel(i.end_time), i.title, i.description ?? ""]);
             }
         }
-        const csv = rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-        a.download = `${event.name.replace(/[^\w]+/g, "-")}-agenda.csv`;
-        a.click();
+        downloadCsv(`${event.name}-agenda`, rows);
     };
 
     const bad = (v: string) => tried && !v.trim();

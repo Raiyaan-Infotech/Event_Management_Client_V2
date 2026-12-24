@@ -4,6 +4,7 @@ import * as React from "react"
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react"
 import { Select as SelectPrimitive } from "radix-ui"
 
+import { useFieldName } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 
 function Select({
@@ -32,6 +33,7 @@ function SelectTrigger({
 }: React.ComponentProps<typeof SelectPrimitive.Trigger> & {
   size?: "sm" | "default"
 }) {
+  const name = useFieldName(props)
   return (
     <SelectPrimitive.Trigger
       data-slot="select-trigger"
@@ -41,6 +43,7 @@ function SelectTrigger({
         className
       )}
       {...props}
+      aria-label={name}
     >
       {children}
       <SelectPrimitive.Icon asChild>

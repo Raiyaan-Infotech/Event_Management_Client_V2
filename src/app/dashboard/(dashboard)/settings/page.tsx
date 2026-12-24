@@ -12,7 +12,7 @@ import {
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { FieldNameContext, Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -23,7 +23,10 @@ import { useBillingOverview, usePaymentMethods } from '@/hooks/use-billing';
 import { PreferencesTab } from './_components/preferences-tab';
 import { NotificationsTab } from './_components/notifications-tab';
 import { SecurityTab } from './_components/security-tab';
-import { useClientProfile, useUpdateProfile } from '@/hooks/use-client-portal';
+import { useClientProfile, useRequestMobileCode, useUpdateProfile } from '@/hooks/use-client-portal';
+import { apiErrorCode } from '@/lib/api-client';
+import { WEBSITE_URL } from '@/lib/site';
+import { MobileCodeDialog, type MobileCodeRequest } from './_components/mobile-code-dialog';
 import { toast } from 'sonner';
 import { PhoneInput } from '@/components/common/phone-input';
 import { countryForDial, dialOf, mobileNumberError, nationalMobile } from '@/lib/phone';
@@ -190,8 +193,54 @@ function ProfileTab({ onSelectTab }: { onSelectTab?: (tab: string) => void }) {
     const set = (key: keyof typeof form) => (value: string) =>
         setForm((prev) => ({ ...prev, [key]: value }));
 
+    /* ── The mobile number changes only with a code sent to it ── */
+    const askCode = useRequestMobileCode();
+    const [lastCode, setLastCode] = useState<MobileCodeRequest | null>(null);
+    const [codeOpen, setCodeOpen] = useState(false);
+
+    const sendCode = (dial_code: string, mobile: string) =>
+        askCode.mutate({ dial_code, mobile }, {
+            onSuccess: (sent) => { setLastCode({ ...sent, dial_code, mobile, sentAt: Date.now() }); setCodeOpen(true); },
+            onError: (error) => {
+                if (apiErrorCode(error) !== 'mobile_wait') return;
+                // Asked again too soon: the code just sent to this number can still be entered.
+                if (lastCode && lastCode.dial_code === dial_code && lastCode.mobile === mobile) setCodeOpen(true);
+                else toast.error(error.message);
+            },
+        });
+
+    const savedDial = client?.dial_code || '+91';
+    const savedMobile = nationalMobile(countryForDial(savedDial), client?.mobile ?? '');
+
+    const saveProfile = () => {
+        const iso = countryForDial(form.dial_code);
+        const mobile = nationalMobile(iso, form.mobile);
+        const changed = mobile !== savedMobile || (!!mobile && form.dial_code !== savedDial);
+        // Same per-country mobile check as the app.
+        const phoneError = !changed ? null
+            : !mobile ? 'Please enter your mobile number. It can be changed but not removed.'
+                : mobileNumberError(iso, form.mobile);
+        if (phoneError) {
+            toast.error(phoneError);
+            return;
+        }
+        save.mutate(
+            { name: form.name, email: form.email, company_name: form.company_name, bio: form.bio },
+            { onSuccess: () => { if (changed) sendCode(form.dial_code, mobile); } },
+        );
+    };
+
     return (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+            {codeOpen && lastCode && (
+                <MobileCodeDialog
+                    request={lastCode}
+                    sending={askCode.isPending}
+                    onResend={() => sendCode(lastCode.dial_code, lastCode.mobile)}
+                    onClose={() => setCodeOpen(false)}
+                    onDone={() => { setCodeOpen(false); setLastCode(null); }}
+                />
+            )}
             <div className="flex flex-col gap-4">
                 <Card className="py-0">
                     <CardContent className="p-6">
@@ -220,6 +269,22 @@ function ProfileTab({ onSelectTab }: { onSelectTab?: (tab: string) => void }) {
                                         number={form.mobile}
                                         onChange={(iso, num) => setForm((prev) => ({ ...prev, dial_code: dialOf(iso), mobile: num }))}
                                     />
+                                    {/* `=== false`: an older backend does not say. */}
+                                    {savedMobile && client?.mobile_confirmed === false && (
+                                        <p className="text-[11.5px] text-muted-foreground">
+                                            {client.mobile_confirm_needed
+                                                ? 'Confirm your mobile number to open the events you manage.'
+                                                : 'This number is not confirmed yet.'}{' '}
+                                            <button
+                                                type="button"
+                                                className="font-medium text-primary hover:underline disabled:opacity-60"
+                                                disabled={askCode.isPending}
+                                                onClick={() => sendCode(savedDial, savedMobile)}
+                                            >
+                                                Confirm number
+                                            </button>
+                                        </p>
+                                    )}
                                 </Field>
                                 <Field label="Company Name">
                                     <Input
@@ -239,19 +304,10 @@ function ProfileTab({ onSelectTab }: { onSelectTab?: (tab: string) => void }) {
 
                                 <div className="sm:col-span-2">
                                     <Button
-                                        disabled={save.isPending}
-                                        onClick={() => {
-                                            // Same per-country mobile check as the app.
-                                            const iso = countryForDial(form.dial_code);
-                                            const phoneError = mobileNumberError(iso, form.mobile);
-                                            if (phoneError) {
-                                                toast.error(phoneError);
-                                                return;
-                                            }
-                                            save.mutate({ ...form, mobile: nationalMobile(iso, form.mobile) });
-                                        }}
+                                        disabled={save.isPending || askCode.isPending}
+                                        onClick={saveProfile}
                                     >
-                                        {save.isPending && <Loader2 className="size-4 animate-spin" />}
+                                        {(save.isPending || askCode.isPending) && <Loader2 className="size-4 animate-spin" />}
                                         Save Changes
                                     </Button>
                                 </div>
@@ -303,7 +359,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
     return (
         <div className="flex min-w-0 flex-col gap-1.5">
             <Label className="text-xs font-medium text-muted-foreground">{label}</Label>
-            {children}
+            <FieldNameContext.Provider value={label}>{children}</FieldNameContext.Provider>
         </div>
     );
 }
@@ -370,14 +426,14 @@ function AccountOverview() {
 }
 
 function QuickLinks() {
-    // ⚠ None of these has an endpoint. Rendered disabled rather than as links
-    // to nowhere — a shortcut that lands on a dead route reads as broken, one
-    // that says it is not ready reads as honest.
-    const links = [
+    // `href`: the website's contact page. The others have no page yet and say
+    // so — a shortcut that lands on a dead route reads as broken.
+    const contact = WEBSITE_URL ? `${WEBSITE_URL}/contact` : undefined;
+    const links: { icon: React.ReactNode; title: string; body: string; href?: string }[] = [
         { icon: <Download className="size-4" />, title: 'Download My Data', body: 'Get a copy of your account data' },
         { icon: <Users className="size-4" />, title: 'Invite Team Members', body: 'Collaborate with your team' },
-        { icon: <HelpCircle className="size-4" />, title: 'Help Center', body: 'Browse guides and FAQs' },
-        { icon: <MessageSquare className="size-4" />, title: 'Contact Support', body: 'Get in touch with our team' },
+        { icon: <HelpCircle className="size-4" />, title: 'Help Center', body: 'Ask us how something works', href: contact },
+        { icon: <MessageSquare className="size-4" />, title: 'Contact Support', body: 'Get in touch with our team', href: contact },
     ];
 
     return (
@@ -385,18 +441,29 @@ function QuickLinks() {
             <CardContent className="p-5">
                 <h3 className="text-sm font-semibold">Quick Links</h3>
                 <div className="mt-4 flex flex-col gap-3">
-                    {links.map((l) => (
-                        <div key={l.title} className="flex items-center gap-3 opacity-60">
-                            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
-                                {l.icon}
-                            </span>
-                            <span className="min-w-0 flex-1">
-                                <span className="block text-sm font-medium">{l.title}</span>
-                                <span className="block text-xs text-muted-foreground">{l.body}</span>
-                            </span>
-                            <Badge variant="secondary" className="shrink-0 text-[10px]">Soon</Badge>
-                        </div>
-                    ))}
+                    {links.map((l) => {
+                        const inner = (
+                            <>
+                                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+                                    {l.icon}
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                    <span className="block text-sm font-medium">{l.title}</span>
+                                    <span className="block text-xs text-muted-foreground">{l.body}</span>
+                                </span>
+                                {l.href
+                                    ? <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                                    : <Badge variant="secondary" className="shrink-0 text-[10px]">Soon</Badge>}
+                            </>
+                        );
+                        return l.href ? (
+                            <a key={l.title} href={l.href} target="_blank" rel="noopener noreferrer" className="-m-1.5 flex items-center gap-3 rounded-md p-1.5 hover:bg-muted/50">
+                                {inner}
+                            </a>
+                        ) : (
+                            <div key={l.title} className="flex items-center gap-3 opacity-60">{inner}</div>
+                        );
+                    })}
                 </div>
             </CardContent>
         </Card>
@@ -418,7 +485,7 @@ function AccountStatus() {
                         no="Your email address is not verified yet."
                     />
                     <StatusRow
-                        ok={!!Number(client?.mobile_verified)}
+                        ok={client?.mobile_confirmed ?? !!Number(client?.mobile_verified)}
                         title="Phone Verified"
                         yes="Your phone number is verified."
                         // Worth stating plainly: with OTP_ACCEPT_ANY on, the login

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { APP_NAME } from "@/lib/brand";
 
 /**
  * The browser tab's title for pages whose name is only known in the browser
@@ -12,7 +13,7 @@ import { useEffect } from "react";
  * `metadata` never inherits this one's.
  */
 export function usePageTitle(page: string | null | undefined) {
-    const title = page ? `${page} · Event Invite` : "";
+    const title = page ? `${page} · ${APP_NAME}` : "";
     useEffect(() => {
         if (!title) return;
         let underneath = document.title;

@@ -1,13 +1,16 @@
 'use client';
 
+import { useEffect } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faLock } from '@fortawesome/free-solid-svg-icons';
 
 import { Button } from '@/components/ui/button';
 import { useEventOptions } from '@/hooks/use-client-portal';
 import { grantedSections, sectionForPath } from '@/lib/navigation';
+import { toWorkspaceHref } from '@/lib/event-workspace';
+import { PageLoader } from '@/components/common/page-loader';
 
 /**
  * Blocks a portal SECTION the client's plan does not include.
@@ -20,6 +23,10 @@ import { grantedSections, sectionForPath } from '@/lib/navigation';
  * the plan server-side. What this guarantees is that the portal never presents
  * a section the plan does not include.
  *
+ * Guests, RSVPs and Participants moved inside the event and plans are PER EVENT,
+ * so an old address (`/dashboard/guests`, `/dashboard/guests/add`, …) has no plan
+ * to be refused by. It opens the same page in its event (`?event=`), else My Events.
+ *
  * Paths outside every gated section (Dashboard, My Events, Billing, …) pass
  * straight through and never wait on the plan lookup.
  */
@@ -28,6 +35,15 @@ export function PlanSectionGate({ children, path }: { children: React.ReactNode;
     // `path` = the dashboard page this one stands for (the event workspace's copies).
     const section = sectionForPath(path ?? pathname);
     const { data, isLoading } = useEventOptions();
+    const refused = !!section && !!data && !grantedSections(data).has(section.slug);
+    const oldAddress = !path && !/^\/dashboard\/events\/\d+(\/|$)/.test(pathname);
+
+    const router = useRouter();
+    useEffect(() => {
+        if (!refused || !oldAddress) return;
+        const eventId = Number(new URLSearchParams(window.location.search).get('event'));
+        router.replace(eventId > 0 ? toWorkspaceHref(`${pathname}${window.location.search}`, eventId) : '/dashboard/events');
+    }, [refused, oldAddress, pathname, router]);
 
     if (!section) return <>{children}</>;
 
@@ -39,7 +55,8 @@ export function PlanSectionGate({ children, path }: { children: React.ReactNode;
     // locking the client out of something their plan may well include.
     if (!data) return <>{children}</>;
 
-    if (grantedSections(data).has(section.slug)) return <>{children}</>;
+    if (!refused) return <>{children}</>;
+    if (oldAddress) return <PageLoader />;
 
     return (
         <div className="grid flex-1 place-items-center py-16">

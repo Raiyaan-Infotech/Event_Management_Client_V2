@@ -44,7 +44,9 @@ export function GlobalLoader() {
     // The session check (`['client','me']`) is skipped: ClientAuthGate shows its own
     // loader for it, and both at once drew a loader over a loader (Jamal, 2026-11-06).
     const fetching = useIsFetching({
-        predicate: (q) => q.state.data === undefined && !(q.queryKey[0] === "client" && q.queryKey[1] === "me"),
+        predicate: (q) => q.state.data === undefined && !(q.queryKey[0] === "client" && q.queryKey[1] === "me")
+            // A search that keeps the last rows on screen is not a first load either.
+            && !q.observers.some((o) => o.getCurrentResult().isPlaceholderData),
     });
     const mutating = useIsMutating();
     const busy = fetching + mutating > 0;

@@ -33,6 +33,7 @@ import type { ClientEvent } from "@/hooks/use-client-events";
 import { ChatAvatar, DayPill, Presence, dayStart, listTime, timeOf, useFitHeight } from "./wishes-chat";
 import { Empty, PanelLoading, Section } from "./module-ui";
 import { ContactCard } from "./settings-panel";
+import { APP_NAME } from "@/lib/brand";
 
 /**
  * Contact Messages (Jamal's 8 screens, 2026-11-11: EventInvite_Contact_Person_All_8_Screens).
@@ -594,7 +595,7 @@ function ReplySheet({ open, onClose, eventId, chat }: { open: boolean; onClose: 
             </div>
             <div className="rounded-lg border border-primary/15 bg-primary/5 p-3">
                 <p className="flex items-center gap-1.5 text-[12.5px] font-semibold"><Eye className="size-4" /> Message Preview</p>
-                <p className="mt-1 text-[11.5px] text-muted-foreground">Your reply will appear in {first}&apos;s Contact conversation inside the Event Invite app.</p>
+                <p className="mt-1 text-[11.5px] text-muted-foreground">Your reply will appear in {first}&apos;s Contact conversation inside the {APP_NAME} app.</p>
             </div>
             <Note>Replies are sent as in-app messages by the event&apos;s designated Contact Person.</Note>
         </ActionSheet>

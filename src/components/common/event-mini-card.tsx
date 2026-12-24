@@ -16,9 +16,9 @@ import { useDateFormatter } from "@/hooks/use-client-settings";
  */
 const STATUS: Record<DerivedStatus, { label: string; dot: string; className: string }> = {
     live: { label: "Live", dot: "bg-destructive", className: "bg-destructive/10 text-destructive" },
-    upcoming: { label: "Upcoming", dot: "bg-success", className: "bg-success/12 text-success" },
+    upcoming: { label: "Upcoming", dot: "bg-success", className: "bg-success/12 text-success-ink" },
     past: { label: "Completed", dot: "bg-muted-foreground", className: "bg-muted text-muted-foreground" },
-    draft: { label: "Draft", dot: "bg-warning", className: "bg-warning/15 text-warning" },
+    draft: { label: "Draft", dot: "bg-warning", className: "bg-warning/15 text-warning-ink" },
     cancelled: { label: "Cancelled", dot: "bg-foreground/50", className: "bg-foreground/10 text-foreground/70" },
 } as Record<DerivedStatus, { label: string; dot: string; className: string }>;
 

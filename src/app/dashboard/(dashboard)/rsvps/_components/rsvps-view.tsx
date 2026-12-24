@@ -28,6 +28,7 @@ import { GuestActionSheet, sideLabel, type GuestAction } from "../../guests/_com
 import {
     RsvpActionSheet, SOURCE_LABEL, STATE_META, StatePill, reminderText, responseType, rsvpMenu, type RsvpAction,
 } from "./rsvp-actions";
+import { downloadCsv } from "@/lib/csv";
 
 /**
  * RSVP Responses — Jamal's web design (2026-11-04), from the module kit:
@@ -92,11 +93,7 @@ export function RsvpsView({ eventId }: { eventId: number }) {
             const lines = all.rows.map((r) => [r.name, r.relationship ?? "", sideLabel(r.side), r.invite_count ?? 1, STATE_META[r.rsvp.state].label, responseType(r),
                 r.rsvp.attending_count ?? "", r.rsvp.meal_preference ?? "", r.rsvp.responded_at ? fmt(r.rsvp.responded_at, true) : "",
                 r.rsvp.source ? SOURCE_LABEL[r.rsvp.source] ?? r.rsvp.source : "", `${r.dial_code ?? ""} ${r.mobile ?? ""}`.trim(), r.email ?? ""]);
-            const csv = [head, ...lines].map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-            a.download = `rsvp-responses-${eventId}.csv`;
-            a.click();
+            downloadCsv(`rsvp-responses-${eventId}`, [head, ...lines]);
         } catch {
             toast.error("Could not export the responses.");
         }
@@ -141,11 +138,11 @@ export function RsvpsView({ eventId }: { eventId: number }) {
 
                 <Toolbar>
                     <SearchBox value={search} onChange={setSearch} placeholder="Search by guest name, phone, or email..." className="min-w-[180px]" />
-                    <SortSelect<RsvpState | "all"> value={status || "all"} onChange={reset((v) => setStatus(v === "all" ? "" : v))} className="w-[140px]"
+                    <SortSelect<RsvpState | "all"> label="Status" value={status || "all"} onChange={reset((v) => setStatus(v === "all" ? "" : v))} className="w-[140px]"
                         options={[{ value: "all", label: "Status: All" }, ...(["confirmed", "pending", "declined", "maybe", "not_invited"] as RsvpState[]).map((v) => ({ value: v, label: STATE_META[v].label }))]} />
-                    <SortSelect<"all" | "bride" | "groom"> value={side || "all"} onChange={reset((v) => setSide(v === "all" ? "" : v))} className="w-[130px]"
+                    <SortSelect<"all" | "bride" | "groom"> label="Side" value={side || "all"} onChange={reset((v) => setSide(v === "all" ? "" : v))} className="w-[130px]"
                         options={[{ value: "all", label: "Side: All" }, { value: "bride", label: "Bride Side" }, { value: "groom", label: "Groom Side" }]} />
-                    <SortSelect value={source || "all"} onChange={reset((v: string) => setSource(v === "all" ? "" : v))} className="w-[140px]"
+                    <SortSelect label="Source" value={source || "all"} onChange={reset((v: string) => setSource(v === "all" ? "" : v))} className="w-[140px]"
                         options={[{ value: "all", label: "Source: All" }, { value: "whatsapp", label: "WhatsApp" }, { value: "email", label: "Email" }, { value: "in_app", label: "In-App" }, { value: "qr", label: "QR Scan" }]} />
                     <SortSelect value={sort} onChange={reset(setSort)} options={SORTS} className="w-[190px]" />
                     <Popover>

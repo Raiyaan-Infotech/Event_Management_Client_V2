@@ -5,7 +5,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome"
 import { faChevronDown } from "@fortawesome/free-solid-svg-icons"
-import { BrandMark } from "@/components/layout/brand-mark"
+import { BrandMark, BrandName } from "@/components/layout/brand-mark"
 
 import {
     Collapsible,
@@ -130,12 +130,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                     className={cn("flex items-center gap-2.5 no-underline", isCollapsed && "justify-center")}
                 >
                     <BrandMark />
-                    {!isCollapsed && (
-                        <span className="text-[17px] font-bold tracking-tight leading-none whitespace-nowrap">
-                            <span className="text-foreground">Event</span>{" "}
-                            <span className="text-primary">Invite</span>
-                        </span>
-                    )}
+                    {!isCollapsed && <BrandName />}
                 </Link>
             </SidebarHeader>
 

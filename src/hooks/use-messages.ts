@@ -551,6 +551,9 @@ export const OFFERED_CHANNELS: MessageChannel[] = ['whatsapp', 'email'];
  */
 export const PUSH_CHANNEL: MessageChannel = 'push';
 
+const escapeHtml = (value: unknown) => String(value ?? '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
 /**
  * Substitute merge fields for the live preview.
  *
@@ -566,11 +569,15 @@ export const PUSH_CHANNEL: MessageChannel = 'push';
 export function renderPreview(
     text: string,
     values: Record<string, string>,
+    /** `text` is HTML: the values (a guest's own name) are put in as text, never as markup. */
+    html = false,
 ) {
     if (!text) return '';
     return text.replace(/\{\{?\s*([a-z_]+)\s*\}?\}/gi, (whole, token: string) => {
         const key = token.toLowerCase();
-        return Object.prototype.hasOwnProperty.call(values, key) ? values[key] : whole;
+        return Object.prototype.hasOwnProperty.call(values, key)
+            ? (html ? escapeHtml(values[key]) : values[key])
+            : whole;
     });
 }
 

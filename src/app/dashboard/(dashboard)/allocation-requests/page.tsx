@@ -52,7 +52,7 @@ export default function AllocationRequestsPage() {
                                     <td className="px-2.5 py-2">{prettyRange(r.start_date, r.end_date)}<span className="ml-1.5 text-[11px] text-muted-foreground">{r.booking_type === "multiple" ? "Multi Date" : "Single Date"}</span></td>
                                     <td className="px-2.5 py-2">
                                         <span className="flex gap-1">
-                                            {r.unavailable_dates.slice(0, 2).map((u) => <span key={u.date} className="rounded bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold text-red-600">{prettyDate(u.date)}</span>)}
+                                            {r.unavailable_dates.slice(0, 2).map((u) => <span key={u.date} className="rounded bg-red-50 dark:bg-red-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-red-600 dark:text-red-300">{prettyDate(u.date)}</span>)}
                                             {r.unavailable_dates.length > 2 && <span className="text-[11px] text-muted-foreground">+{r.unavailable_dates.length - 2}</span>}
                                         </span>
                                     </td>

@@ -6,6 +6,7 @@ import { Bell, History, CalendarClock, Flame } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PushComposer } from './_components/push-composer';
 import { PushStatsRow, RecentNotifications } from './_components/push-stats';
+import { APP_NAME } from '@/lib/brand';
 
 /**
  * Messages → Notifications. The push notification composer.
@@ -31,7 +32,7 @@ export default function PushNotificationsPage() {
                         </span>
                     </div>
                     <p className="mt-0.5 text-[12.5px] text-muted-foreground">
-                        Send push notifications to guests who have the Event Invit app installed.
+                        Send push notifications to guests who have the {APP_NAME} app installed.
                     </p>
                 </div>
 

@@ -1,14 +1,17 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faArrowRightToBracket, faTriangleExclamation } from '@fortawesome/free-solid-svg-icons';
 
 import { Button } from '@/components/ui/button';
 import { PageLoader } from '@/components/common/page-loader';
-import { ApiError } from '@/lib/api-client';
+import { api, ApiError } from '@/lib/api-client';
 import { loginUrl, currentUrl, isSiteConfigured, SITE_URL_ENV } from '@/lib/site';
-import { useClientProfile } from '@/hooks/use-client-portal';
+import { useClientProfile, type ClientProfile } from '@/hooks/use-client-portal';
+import { onSignedOut } from '@/lib/session-events';
 
 /**
  * Nothing signed-in renders until the backend confirms a session.
@@ -32,6 +35,7 @@ import { useClientProfile } from '@/hooks/use-client-portal';
  */
 export function ClientAuthGate({ children }: { children: React.ReactNode }) {
     const { data: client, isLoading, isError, error } = useClientProfile();
+    const ended = useSessionEnd(client?.id);
 
     // 401/403 is "not signed in". Anything else — the backend being down, CORS,
     // a network drop — must NOT bounce the visitor to a login page, because
@@ -50,6 +54,20 @@ export function ClientAuthGate({ children }: { children: React.ReactNode }) {
         // for the back button to return to after signing in.
         window.location.replace(target);
     }, [notSignedIn]);
+
+    // Signed out, here or in another tab: nothing of the client's stays on screen,
+    // or in the picture the browser keeps for its Back button.
+    if (ended) {
+        return (
+            <Centered>
+                <h1 className="text-[17px] font-bold text-foreground">You are signed out</h1>
+                <Button className="mt-5 w-full" onClick={goToSignIn}>
+                    <FontAwesomeIcon icon={faArrowRightToBracket} className="!size-[13px]" />
+                    Go to sign in
+                </Button>
+            </Centered>
+        );
+    }
 
     // The app's one loader (GlobalLoader leaves this request to us, so only one shows).
     if (isLoading) return <PageLoader fullScreen text="Loading..." />;
@@ -91,13 +109,7 @@ export function ClientAuthGate({ children }: { children: React.ReactNode }) {
                 <p className="mt-1.5 text-[13px] text-muted-foreground">
                     Taking you to the website to sign in…
                 </p>
-                <Button
-                    className="mt-5 w-full"
-                    onClick={() => {
-                        const target = loginUrl(currentUrl());
-                        if (target) window.location.replace(target);
-                    }}
-                >
+                <Button className="mt-5 w-full" onClick={goToSignIn}>
                     <FontAwesomeIcon icon={faArrowRightToBracket} className="!size-[13px]" />
                     Go to sign in
                 </Button>
@@ -125,6 +137,87 @@ export function ClientAuthGate({ children }: { children: React.ReactNode }) {
     if (!client) return null;
 
     return <>{children}</>;
+}
+
+/** The website's sign-in page, or a reload (the gate then explains) when no website is set. */
+function goToSignIn() {
+    const target = loginUrl(currentUrl());
+    if (target) window.location.replace(target);
+    else window.location.reload();
+}
+
+/**
+ * True once this tab's session is over. Three ways to find out:
+ *   - Sign out was pressed, in this tab or another one (session-events);
+ *   - the tab is shown again and the server no longer knows the session, or
+ *     knows somebody ELSE: the page is loaded afresh for them;
+ *   - Back brings the page out of the browser's memory: it stays hidden until
+ *     the server has confirmed the same person.
+ * The check asks the server directly, not through the profile query: a failed
+ * refetch there would replace the page, and a half-typed form with it.
+ */
+function useSessionEnd(clientId: number | undefined): boolean {
+    const [ended, setEnded] = useState(false);
+    const over = useRef(false);
+    const qc = useQueryClient();
+
+    useEffect(() => {
+        const here = () => { over.current = true; setEnded(true); };
+        return onSignedOut(here, () => {
+            if (over.current) return;
+            // Drawn first: an open form is gone before the page is left, so its
+            // "Leave site?" question cannot keep the old data on screen.
+            flushSync(here);
+            qc.clear();
+            goToSignIn();
+        });
+    }, [qc]);
+
+    useEffect(() => {
+        if (!clientId) return;
+        const root = document.documentElement;
+        let checking = false;
+        const startAfresh = () => {
+            over.current = true;
+            flushSync(() => setEnded(true));
+            window.location.reload();
+        };
+        const check = async (fromMemory: boolean) => {
+            if (checking || over.current) return;
+            checking = true;
+            try {
+                const { client } = await api.get<{ client: ClientProfile }>('/client/me');
+                if (client?.id === clientId) root.style.visibility = '';
+                else startAfresh();
+            } catch (e) {
+                // Signed out, or a page from memory that could not be checked: load it afresh.
+                // On an open page a dropped connection changes nothing.
+                if (fromMemory || (e instanceof ApiError && e.status === 401)) startAfresh();
+            } finally {
+                checking = false;
+            }
+        };
+        const onShown = () => { if (document.visibilityState === 'visible') void check(false); };
+        // Hidden before it goes into memory, so Back cannot show it even for a moment.
+        const onHide = (e: PageTransitionEvent) => { if (e.persisted) root.style.visibility = 'hidden'; };
+        const onShow = (e: PageTransitionEvent) => {
+            if (!e.persisted) return;
+            if (over.current) { window.location.reload(); return; }
+            void check(true);
+        };
+        document.addEventListener('visibilitychange', onShown);
+        window.addEventListener('focus', onShown);
+        window.addEventListener('pagehide', onHide);
+        window.addEventListener('pageshow', onShow);
+        return () => {
+            document.removeEventListener('visibilitychange', onShown);
+            window.removeEventListener('focus', onShown);
+            window.removeEventListener('pagehide', onHide);
+            window.removeEventListener('pageshow', onShow);
+        };
+    }, [clientId]);
+
+    return ended;
 }
 
 function Centered({ children }: { children: React.ReactNode }) {

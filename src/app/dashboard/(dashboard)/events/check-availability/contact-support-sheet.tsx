@@ -5,6 +5,7 @@ import { CalendarDays, Headphones, Info, Mail, Paperclip, Phone, PhoneCall, User
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FieldNameContext } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PageLoader } from "@/components/common/page-loader";
 import { cn } from "@/lib/utils";
@@ -148,7 +149,7 @@ export function ContactSupportSheet({
                         <p className="mb-1.5 text-[12.5px] font-semibold">Unavailable {unavailable.length > 1 ? "Dates" : "Date"}</p>
                         <div className="flex flex-wrap gap-1.5">
                             {unavailable.map((u) => (
-                                <span key={u.date} className="rounded bg-red-50 px-2 py-0.5 text-[12px] font-medium text-red-600">{u.label}</span>
+                                <span key={u.date} className="rounded bg-red-50 dark:bg-red-500/10 px-2 py-0.5 text-[12px] font-medium text-red-600 dark:text-red-300">{u.label}</span>
                             ))}
                         </div>
                     </div>
@@ -220,7 +221,7 @@ export function ContactSupportSheet({
                         </div>
                     )}
 
-                    {error && <p className="rounded-md bg-red-50 px-3 py-2 text-[12.5px] text-red-600">{error}</p>}
+                    {error && <p className="rounded-md bg-red-50 dark:bg-red-500/10 px-3 py-2 text-[12.5px] text-red-600 dark:text-red-300">{error}</p>}
                 </div>
 
                 <div className="flex justify-end gap-2 border-t p-4">
@@ -238,7 +239,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
     return (
         <div>
             <p className="mb-1 text-[12.5px] font-medium text-foreground">{label} <span className="text-destructive">*</span></p>
-            {children}
+            <FieldNameContext.Provider value={label}>{children}</FieldNameContext.Provider>
         </div>
     );
 }

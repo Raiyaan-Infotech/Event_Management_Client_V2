@@ -19,8 +19,16 @@ import { cn } from '@/lib/utils';
  * so nothing around it moves.
  */
 const DynamicIconImpl = lazy(() =>
-    import('./dynamic-icon-impl').then((m) => ({ default: m.DynamicIcon })),
+    import('./dynamic-icon-impl')
+        .then((m) => ({ default: m.DynamicIcon }))
+        // The file did not arrive (weak connection): a plain box, never a broken page.
+        .catch(() => ({ default: PlainBox })),
 );
+
+/** Holds the icon's place, so nothing around it moves. */
+function PlainBox({ className }: DynamicIconProps) {
+    return <span aria-hidden="true" className={cn('inline-block', className ?? 'size-4')} />;
+}
 
 interface DynamicIconProps {
     name?: string | null;
@@ -30,7 +38,7 @@ interface DynamicIconProps {
 
 export function DynamicIcon(props: DynamicIconProps) {
     return (
-        <Suspense fallback={<span aria-hidden="true" className={cn('inline-block', props.className ?? 'size-4')} />}>
+        <Suspense fallback={<PlainBox {...props} />}>
             <DynamicIconImpl {...props} />
         </Suspense>
     );

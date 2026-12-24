@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ShareEventDialog } from "@/components/common/share-event-dialog";
+import { HIDDEN_TABS } from "./events/[id]/_components/event-tabs";
 import { DeleteEventDialog } from "@/components/common/delete-event-dialog";
 import {
     useClientEvents, useDashboardStats, useDeleteEvent, useUpdateEvent,
@@ -159,7 +160,7 @@ export default function DashboardPage() {
                     <div className="mb-2 flex items-center justify-between gap-3">
                         <h2 className="text-[14px] font-semibold text-foreground">Events by Month <span className="text-[11.5px] font-normal text-muted-foreground">({chartYear})</span></h2>
                         <Select value={chartMode} onValueChange={(v) => setChartMode(v as "events" | "guests")}>
-                            <SelectTrigger className="h-8 w-[130px] text-[12px]"><SelectValue /></SelectTrigger>
+                            <SelectTrigger aria-label="Chart shows" className="h-8 w-[130px] text-[12px]"><SelectValue /></SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="events">Events Count</SelectItem>
                                 <SelectItem value="guests">Guests Count</SelectItem>
@@ -183,7 +184,7 @@ export default function DashboardPage() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                         <Select value={range} onValueChange={(v) => { setRange(v); setPage(1); }}>
-                            <SelectTrigger className="h-9 w-[230px] text-[12px]">
+                            <SelectTrigger aria-label="Date range" className="h-9 w-[230px] text-[12px]">
                                 <CalendarDays className="mr-1 h-4 w-4 text-muted-foreground" />
                                 <SelectValue />
                             </SelectTrigger>
@@ -197,7 +198,7 @@ export default function DashboardPage() {
                             <Input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search event by name..." className="h-9 w-[220px] pl-9 text-[12px]" />
                         </div>
                         <Select value={filter} onValueChange={(v) => { setFilter(v as "all" | DerivedStatus); setPage(1); }}>
-                            <SelectTrigger className="h-9 w-[130px] text-[12px]"><SelectValue placeholder="Filter" /></SelectTrigger>
+                            <SelectTrigger aria-label="Event status" className="h-9 w-[130px] text-[12px]"><SelectValue placeholder="Filter" /></SelectTrigger>
                             <SelectContent>{FILTERS.map((f) => <SelectItem key={f.value} value={f.value}>{f.label}</SelectItem>)}</SelectContent>
                         </Select>
                     </div>
@@ -273,7 +274,7 @@ export default function DashboardPage() {
                                                     <DropdownMenuItem asChild><Link href={`/dashboard/events/${e.id}/edit`}><Pencil />Edit Event</Link></DropdownMenuItem>
                                                     <DropdownMenuItem asChild><Link href={`/event/${e.id}?tab=guests`} target="_blank" rel="noopener"><UserCog />Manage Guests</Link></DropdownMenuItem>
                                                     <DropdownMenuItem asChild><Link href={`/event/${e.id}?tab=rsvps`} target="_blank" rel="noopener"><ListChecks />View RSVPs</Link></DropdownMenuItem>
-                                                    <DropdownMenuItem asChild><Link href={`/event/${e.id}?tab=messages`} target="_blank" rel="noopener"><Mail />Send Message</Link></DropdownMenuItem>
+                                                    {!HIDDEN_TABS.includes("messages") && <DropdownMenuItem asChild><Link href={`/event/${e.id}?tab=messages`} target="_blank" rel="noopener"><Mail />Send Message</Link></DropdownMenuItem>}
                                                     <DropdownMenuItem asChild><Link href="/dashboard/events/check-availability"><CalendarCheck />Event Availability</Link></DropdownMenuItem>
                                                     <DropdownMenuItem onClick={() => router.push(`/dashboard/events/${e.id}/analytics`)}><BarChart3 />Analytics</DropdownMenuItem>
                                                     <DropdownMenuItem onClick={() => setShareFor(e)}><QrCode />Download QR</DropdownMenuItem>

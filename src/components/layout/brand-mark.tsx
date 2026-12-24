@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { APP_NAME, APP_NAME_PARTS } from "@/lib/brand";
 
 /**
  * The app icon in the sidebar header (main dashboard + event workspace).
@@ -11,10 +12,19 @@ export function BrandMark({ className }: { className?: string }) {
         // eslint-disable-next-line @next/next/no-img-element -- a fixed 36px local icon; next/image adds nothing here
         <img
             src="/icon.png"
-            alt="Event Invite"
+            alt={APP_NAME}
             width={36}
             height={36}
             className={cn("h-9 w-9 shrink-0 rounded-md object-cover shadow-sm", className)}
         />
+    );
+}
+
+/** The name beside the icon, in its two colours. */
+export function BrandName() {
+    return (
+        <span className="text-[17px] leading-none font-bold tracking-tight whitespace-nowrap">
+            <span className="text-foreground">{APP_NAME_PARTS[0]}</span><span className="text-primary">{APP_NAME_PARTS[1]}</span>
+        </span>
     );
 }

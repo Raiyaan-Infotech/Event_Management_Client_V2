@@ -26,8 +26,8 @@ export const SETTINGS_BTN = "border-primary/40 text-primary hover:bg-primary/5 h
 export const TONE_PILL: Record<Tone, string> = {
     primary: "bg-primary/10 text-primary",
     violet: "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300",
-    success: "bg-success/10 text-success",
-    warning: "bg-warning/10 text-warning",
+    success: "bg-success/10 text-success-ink",
+    warning: "bg-warning/10 text-warning-ink",
     danger: "bg-destructive/10 text-destructive",
     info: "bg-info/10 text-info",
     amber: "bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300",

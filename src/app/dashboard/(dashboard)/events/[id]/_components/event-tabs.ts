@@ -68,6 +68,9 @@ export const REPORT_TABS: EventTab[] = ["activity"];
 
 export type EventTab = (typeof EVENT_TABS)[number]["value"];
 
+/** Sections that are not built yet: not in the menu, and their address opens the Dashboard. Empty this to bring them back. */
+export const HIDDEN_TABS: EventTab[] = ["messages"];
+
 export const EVENT_TAB_ICONS: Record<EventTab, LucideIcon> = {
     overview: LayoutDashboard, information: FileText, invitation: MailOpen, splash: Smartphone, contact: MessagesSquare, agenda: ListChecks, venue: MapPin, gallery: Images, family: Users,
     wishes: Heart, live: Radio, nearby: MapPinned, social: Share2, downloads: Download, guests: UserRound, rsvps: SquareCheck, participants: UsersRound,
@@ -76,9 +79,9 @@ export const EVENT_TAB_ICONS: Record<EventTab, LucideIcon> = {
 
 export const EVENT_STATUS: Record<DerivedStatus, { label: string; dot: string; className: string }> = {
     live: { label: "Live", dot: "bg-destructive", className: "bg-destructive/10 text-destructive" },
-    upcoming: { label: "Upcoming", dot: "bg-success", className: "bg-success/12 text-success" },
+    upcoming: { label: "Upcoming", dot: "bg-success", className: "bg-success/12 text-success-ink" },
     past: { label: "Completed", dot: "bg-muted-foreground", className: "bg-muted text-muted-foreground" },
-    draft: { label: "Draft", dot: "bg-warning", className: "bg-warning/15 text-warning" },
+    draft: { label: "Draft", dot: "bg-warning", className: "bg-warning/15 text-warning-ink" },
     cancelled: { label: "Cancelled", dot: "bg-foreground/50", className: "bg-foreground/10 text-foreground/70" },
 };
 
@@ -93,6 +96,7 @@ export function useVisibleEventTabs() {
     const planOptions = useEventOptions();
     const granted = grantedSections(planOptions.data);
     return EVENT_TABS.filter((t) => {
+        if (HIDDEN_TABS.includes(t.value)) return false;
         const gate = EVENT_SECTIONS.find((e) => e.tab === t.value);
         return !gate || (!!planOptions.data && granted.has(gate.section));
     });

@@ -64,8 +64,8 @@ export default function AllocationRequestPage({ params }: { params: Promise<{ id
             </div>
 
             {r.status === "approved" && (
-                <div className="flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50/70 px-4 py-3">
-                    <CheckCircle2 className="h-8 w-8 shrink-0 text-emerald-600" />
+                <div className="flex items-center gap-3 rounded-lg border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/10 px-4 py-3">
+                    <CheckCircle2 className="h-8 w-8 shrink-0 text-emerald-600 dark:text-emerald-300" />
                     <div><p className="text-[16px] font-bold text-foreground">Your Request Has Been Approved!</p>
                         <p>An exception allocation has been granted for the unavailable date(s) in your request.</p></div>
                 </div>
@@ -113,8 +113,8 @@ function Section({ icon, title, children, className }: { icon: React.ReactNode; 
 
 function StatusPill({ d }: { d: Day }) {
     return open(d.status)
-        ? <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Available</span>
-        : <span className="inline-flex items-center gap-1 rounded bg-red-50 px-1.5 py-0.5 text-[11px] font-semibold text-red-600"><XCircle className="h-3 w-3" />{DAY_TEXT[d.status] ?? "Not Available"}</span>;
+        ? <span className="inline-flex items-center gap-1 rounded bg-emerald-50 dark:bg-emerald-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Available</span>
+        : <span className="inline-flex items-center gap-1 rounded bg-red-50 dark:bg-red-500/10 px-1.5 py-0.5 text-[11px] font-semibold text-red-600 dark:text-red-300"><XCircle className="h-3 w-3" />{DAY_TEXT[d.status] ?? "Not Available"}</span>;
 }
 
 /* ───────────────────────────── pending: tracking ───────────────────────────── */
@@ -138,12 +138,12 @@ function Pending({ r, days }: { r: AllocationRequest; days: Day[] }) {
                             </thead>
                             <tbody>
                                 {days.map((d) => (
-                                    <tr key={d.date} className={cn("border-t", !open(d.status) && "bg-red-50/50")}>
+                                    <tr key={d.date} className={cn("border-t", !open(d.status) && "bg-red-50/50 dark:bg-red-500/10")}>
                                         <td className="px-2.5 py-2 font-semibold">{prettyDate(d.date)}</td>
                                         <td className="px-2.5 py-2">{weekday(d.date).slice(0, 3)}</td>
                                         <td className="px-2.5 py-2">{d.status === "not_configured" ? "—" : d.daily_max}</td>
                                         <td className="px-2.5 py-2">{d.booked}</td>
-                                        <td className="px-2.5 py-2"><span className={cn("rounded px-2 py-0.5 font-semibold", open(d.status) ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-600")}>{d.balance}</span></td>
+                                        <td className="px-2.5 py-2"><span className={cn("rounded px-2 py-0.5 font-semibold", open(d.status) ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-300")}>{d.balance}</span></td>
                                         <td className="px-2.5 py-2"><StatusPill d={d} /></td>
                                     </tr>
                                 ))}
@@ -167,7 +167,7 @@ function Pending({ r, days }: { r: AllocationRequest; days: Day[] }) {
                         <Line icon={<MessageSquare />} label="Request Reason" value={r.message} />
                     </dl>
                 </Section>
-                <Section icon={<Clock />} title="Expected Response" className="bg-sky-50/40">
+                <Section icon={<Clock />} title="Expected Response" className="bg-sky-50/40 dark:bg-sky-500/10">
                     <p>You will receive a decision (Approval or Rejection) within <span className="rounded bg-primary/10 px-1.5 py-0.5 font-bold text-primary">24 – 48 hours</span> from the time of submission.</p>
                 </Section>
             </div>
@@ -220,7 +220,7 @@ function Approved({ r, days, exDates, slots, expired, used, createHref }: { r: A
                     <b className="flex items-center gap-1.5"><Layers className="h-4 w-4 text-primary" />Exception Allocation Details</b>
                     <span>Approved for: <b>{exDates.map(prettyDate).join(", ")}</b></span>
                     <span>Additional Slots: <b>{slots}</b></span>
-                    <span>Valid Till: <b className={expired && !used ? "text-red-600" : ""}>{prettyDateTime(r.decision?.expires_at)}</b></span>
+                    <span>Valid Till: <b className={expired && !used ? "text-red-600 dark:text-red-300" : ""}>{prettyDateTime(r.decision?.expires_at)}</b></span>
                 </p>
             </Section>
 
@@ -237,9 +237,9 @@ function Approved({ r, days, exDates, slots, expired, used, createHref }: { r: A
                 <Section icon={<Clock />} title="Request Timeline"><Stepper steps={steps} green /></Section>
                 <div className="flex flex-col gap-2">
                     {used ? (
-                        <p className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50/70 px-3 py-2.5 font-semibold text-emerald-700"><CheckCircle2 className="h-4 w-4" />Your event has been created with this allocation.</p>
+                        <p className="flex items-center gap-2 rounded-md border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/10 px-3 py-2.5 font-semibold text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-4 w-4" />Your event has been created with this allocation.</p>
                     ) : expired ? (
-                        <p className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50/70 px-3 py-2.5 text-red-600"><Info className="mt-0.5 h-4 w-4 shrink-0" />This reservation expired on {prettyDateTime(r.decision?.expires_at)}. Please send a new request from Check Event Availability.</p>
+                        <p className="flex items-start gap-2 rounded-md border border-red-200 dark:border-red-500/30 bg-red-50/70 dark:bg-red-500/10 px-3 py-2.5 text-red-600 dark:text-red-300"><Info className="mt-0.5 h-4 w-4 shrink-0" />This reservation expired on {prettyDateTime(r.decision?.expires_at)}. Please send a new request from Check Event Availability.</p>
                     ) : (
                         <Button asChild className="h-10 text-[13.5px] font-semibold"><Link href={createHref}><CalendarPlus className="mr-1.5 h-4 w-4" />Continue Event Creation</Link></Button>
                     )}
@@ -261,10 +261,10 @@ function Rejected({ r, days, total }: { r: AllocationRequest; days: Day[]; total
                 <Section icon={<CalendarDays />} title="Requested Dates & Availability">
                     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                         {days.map((d) => (
-                            <div key={d.date} className={cn("rounded-lg border p-2.5 text-center", open(d.status) ? "border-emerald-200" : "border-red-200 bg-red-50/60")}>
-                                <p className={cn("font-bold", !open(d.status) && "text-red-600")}>{prettyDate(d.date)}</p>
+                            <div key={d.date} className={cn("rounded-lg border p-2.5 text-center", open(d.status) ? "border-emerald-200 dark:border-emerald-500/30" : "border-red-200 dark:border-red-500/30 bg-red-50/60 dark:bg-red-500/10")}>
+                                <p className={cn("font-bold", !open(d.status) && "text-red-600 dark:text-red-300")}>{prettyDate(d.date)}</p>
                                 <p className="text-[12px] text-muted-foreground">({weekday(d.date).slice(0, 3)})</p>
-                                <p className={cn("mt-1.5 rounded px-2 py-1 text-[12px] font-semibold", open(d.status) ? "bg-emerald-50 text-emerald-700" : "text-red-600")}>
+                                <p className={cn("mt-1.5 rounded px-2 py-1 text-[12px] font-semibold", open(d.status) ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300" : "text-red-600 dark:text-red-300")}>
                                     {open(d.status) ? "Available" : <>Not Available<br /><span className="text-[11px] font-normal">({DAY_TEXT[d.status] ?? "Not Available"})</span></>}
                                 </p>
                             </div>
@@ -275,12 +275,12 @@ function Rejected({ r, days, total }: { r: AllocationRequest; days: Day[]; total
                     <dl className="divide-y">
                         <Line label="Total Days" value={total} />
                         <Line label="Available Days" value={total - unavailable} />
-                        <Line label={<span className="font-semibold text-red-600">Unavailable Days</span>} value={<span className="text-red-600">{unavailable}</span>} />
+                        <Line label={<span className="font-semibold text-red-600 dark:text-red-300">Unavailable Days</span>} value={<span className="text-red-600 dark:text-red-300">{unavailable}</span>} />
                     </dl>
                 </Section>
             </div>
 
-            <div className="flex items-start gap-3 rounded-lg border border-red-200 bg-red-50/60 px-4 py-3">
+            <div className="flex items-start gap-3 rounded-lg border border-red-200 dark:border-red-500/30 bg-red-50/60 dark:bg-red-500/10 px-4 py-3">
                 <XCircle className="mt-0.5 h-6 w-6 shrink-0 text-red-500" />
                 <div><p className="text-[14.5px] font-bold text-foreground">Rejection Reason</p>
                     <p>{r.decision_reason || "The request could not be approved."}</p>

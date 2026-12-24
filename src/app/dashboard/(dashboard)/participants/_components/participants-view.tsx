@@ -23,6 +23,7 @@ import { useEventParticipants, useSaveParticipant, type ParticipantRow } from "@
 import {
     AccessPill, InvitePill, LinkedPill, ParticipantSheet, RsvpPill, accessOf, participantMenu, type PAction,
 } from "./participant-actions";
+import { downloadCsv } from "@/lib/csv";
 
 /**
  * Event Participants — Jamal's web design (2026-11-04), from the module kit:
@@ -82,7 +83,7 @@ export function ParticipantsView({ eventId }: { eventId: number }) {
     const selected = act ? rows.find((p) => p.id === act.id) ?? null : null;
 
     /** Export = CSV (Jamal, 2026-11-06; renamed from "Download CSV" 2026-11-07): the list as shown — current tab, search and sort, every page. */
-    const downloadCsv = () => {
+    const exportCsv = () => {
         const side = (s?: string | null) => (s === "bride" ? "Bride Side" : s === "groom" ? "Groom Side" : "");
         const access = (p: ParticipantRow) => ({ active: "Active", pending: "Pending", blocked: "Blocked" }[accessOf(p)] ?? "");
         const head = ["Name", "Mobile", "Email", "Relationship", "Side", "Members", "RSVP Status", "Access", "Linked Guest", "Joined On"];
@@ -90,13 +91,7 @@ export function ParticipantsView({ eventId }: { eventId: number }) {
             p.name, `${p.dial_code ?? ""} ${p.mobile ?? ""}`.trim(), p.email ?? "", p.relationship ?? "", side(p.rsvp_side ?? p.side),
             p.party_size ?? 1, p.rsvp_status ?? "", access(p), p.guest?.name ?? "", p.created_at ? fmt(p.created_at, true) : "",
         ]);
-        const csv = [head, ...lines].map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
-        const a = document.createElement("a");
-        // BOM so Excel reads Tamil / other scripts correctly.
-        a.href = URL.createObjectURL(new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8" }));
-        a.download = `participants-${(eventName ?? `event-${eventId}`).replace(/[^\w-]+/g, "-").toLowerCase()}.csv`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        downloadCsv(`participants-${eventName ?? `event-${eventId}`}`.toLowerCase(), [head, ...lines]);
     };
 
     return (
@@ -106,7 +101,7 @@ export function ParticipantsView({ eventId }: { eventId: number }) {
                 subtitle="Manage participant access, invitation status, and event engagement."
                 actions={(
                     <>
-                        <Button variant="outline" size="sm" className="h-8" onClick={downloadCsv} disabled={!shown.length}><Download className="size-3.5" /> Export</Button>
+                        <Button variant="outline" size="sm" className="h-8" onClick={exportCsv} disabled={!shown.length}><Download className="size-3.5" /> Export</Button>
                         {/* Participant Settings — a labelled button, same as Family (Jamal, 2026-11-12). */}
                         <Button variant="outline" size="sm" className={cn("h-8", SETTINGS_BTN)} onClick={() => setSettingsOpen(true)}><Settings className="size-3.5" /> Participant Settings</Button>
                         <Button size="sm" className="h-8" onClick={() => setAddSheet({ guestId: null })} disabled={full}><Plus className="size-3.5" /> Add Participant</Button>

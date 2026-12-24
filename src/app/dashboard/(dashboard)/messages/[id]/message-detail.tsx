@@ -18,6 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 
 import { useCampaign, type MessageChannel } from '@/hooks/use-messages';
 import { useDateFormatter } from '@/hooks/use-client-settings';
+import { SafeHtml } from '@/components/common/safe-html';
 
 /**
  * One message campaign, and everyone it reached.
@@ -206,10 +207,7 @@ export default function MessageDetail({ campaignId }: { campaignId: number }) {
                                     c.channel === 'whatsapp' ? 'bg-emerald-500/5' : 'bg-muted/40'
                                 }`}>
                                     {isHtml ? (
-                                        <div
-                                            className="rich-html break-words"
-                                            dangerouslySetInnerHTML={{ __html: data.preview || c.body || '' }}
-                                        />
+                                        <SafeHtml className="rich-html break-words" html={data.preview || c.body} />
                                     ) : (
                                         <p className="break-words whitespace-pre-wrap">
                                             {data.preview || c.body}

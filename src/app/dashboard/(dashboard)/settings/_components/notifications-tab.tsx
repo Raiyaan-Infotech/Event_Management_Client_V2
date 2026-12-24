@@ -2,8 +2,8 @@
 
 import { useState } from 'react';
 import {
-    Bell, Mail, Info, Loader2, Volume2, VolumeX, MoonStar, TriangleAlert,
-    Calendar, Users, Wallet, Rocket, ClipboardList, Send,
+    Bell, Mail, Loader2, Volume2, VolumeX, MoonStar, TriangleAlert,
+    Calendar, Users, Wallet, Rocket,
 } from 'lucide-react';
 
 import { Card, CardContent } from '@/components/ui/card';
@@ -20,6 +20,7 @@ import {
     useClientSettings, useUpdateNotifications, useUpdatePreferences,
     type NotificationGroup, type NotificationType, type DeliveryChannel,
 } from '@/hooks/use-client-settings';
+import { APP_NAME } from '@/lib/brand';
 
 /**
  * Notification settings — email and in-app.
@@ -29,8 +30,7 @@ import {
  * portal has no notification feed. These switches record what the client has
  * AGREED to, so that consent is already right on the day sending is wired.
  *
- * The banner is NOT hardcoded here — `settings.delivery` carries the state and
- * the reason per channel, so the wording is the server's and the banner
+ * The banner follows `settings.delivery`, the server's state per channel, so it
  * disappears by itself the moment a provider is configured. Hiding it instead
  * would be the §321 mistake with worse consequences: somebody switches on
  * "Account Security" alerts, believes they will be warned about a break-in, and
@@ -100,7 +100,7 @@ function EmailPanel() {
     return (
         <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
             <div className="flex min-w-0 flex-col gap-4">
-                <DeliveryNotice channel={data.delivery.email} />
+                <DeliveryNotice channel={data.delivery.email} what="These emails" />
 
                 <Card className="py-0">
                     <CardContent className="p-6">
@@ -114,6 +114,7 @@ function EmailPanel() {
                             <div className="flex shrink-0 items-center gap-2">
                                 <span className="text-[12.5px] font-medium text-primary">Select All</span>
                                 <Switch
+                                    aria-label="Select all emails"
                                     checked={allEnabled}
                                     disabled={muted || save.isPending}
                                     onCheckedChange={toggleAll}
@@ -148,6 +149,7 @@ function EmailPanel() {
                                                 </div>
                                                 <div className="flex shrink-0 items-center gap-3">
                                                     <Switch
+                                                        aria-label={t.label}
                                                         checked={t.enabled && !muted}
                                                         disabled={muted || save.isPending}
                                                         onCheckedChange={(enabled) =>
@@ -168,7 +170,7 @@ function EmailPanel() {
                                                             save.mutate([{ channel: 'email', type: t.type, enabled: t.enabled, frequency }])
                                                         }
                                                     >
-                                                        <SelectTrigger className="w-[170px]">
+                                                        <SelectTrigger aria-label={`How often: ${t.label}`} className="w-[170px]">
                                                             <SelectValue />
                                                         </SelectTrigger>
                                                         <SelectContent>
@@ -195,7 +197,7 @@ function EmailPanel() {
                     onToggle={(v) => savePrefs.mutate({ emails_disabled: v })}
                 />
                 <EmailPreferencesCard group={fromUs} muted={muted} save={save} />
-                <EmailPreviewCard delivery={data.delivery.email} />
+                <EmailPreviewCard />
             </div>
         </div>
     );
@@ -220,7 +222,7 @@ function DisableAllEmailsCard({
                     </p>
                     <div className="mt-3 flex items-center justify-between gap-3">
                         <span className="text-[12.5px] font-medium">Disable All Emails</span>
-                        <Switch checked={muted} disabled={pending} onCheckedChange={onToggle} />
+                        <Switch aria-label="Disable all emails" checked={muted} disabled={pending} onCheckedChange={onToggle} />
                     </div>
                 </div>
             </CardContent>
@@ -230,9 +232,8 @@ function DisableAllEmailsCard({
 
 /**
  * Email Preferences — the two real consent flags from the "From us" catalog
- * group (Marketing & Tips, Product Updates), plus Surveys & Feedback shown
- * disabled with a note: the design asked for it, but there is no survey
- * feature anywhere in this system for the switch to mean anything.
+ * group (Marketing & Tips, Product Updates). The design's third one, Surveys &
+ * Feedback, comes when there is a survey feature.
  */
 function EmailPreferencesCard({
     group, muted, save,
@@ -279,15 +280,6 @@ function EmailPreferencesCard({
                             }
                         />
                     )}
-                    <PreferenceRow
-                        icon={<ClipboardList className="size-4 text-muted-foreground" />}
-                        iconClassName="bg-muted"
-                        title="Surveys & Feedback"
-                        body="Not built yet — there is no survey feature in this system."
-                        checked={false}
-                        disabled
-                        onCheckedChange={() => {}}
-                    />
                 </div>
             </CardContent>
         </Card>
@@ -314,7 +306,7 @@ function PreferenceRow({
                 <p className="text-[12.5px] font-medium">{title}</p>
                 <p className="mt-0.5 text-[11px] break-words text-muted-foreground">{body}</p>
             </div>
-            <Switch checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} />
+            <Switch aria-label={title} checked={checked} disabled={disabled} onCheckedChange={onCheckedChange} />
         </div>
     );
 }
@@ -322,19 +314,14 @@ function PreferenceRow({
 /**
  * A static preview — illustrative only, not rendered from a real template
  * (there is no template wired to these notification types yet).
- *
- * ⚠ "Send Test Email" is disabled with the server's own delivery reason
- * rather than wired to a real send: no email provider is configured, and per
- * §this-session that stays out until one is — a button that mostly does
- * nothing yet is worse than a disabled one that says why.
  */
-function EmailPreviewCard({ delivery }: { delivery: DeliveryChannel }) {
+function EmailPreviewCard() {
     return (
         <Card className="py-0">
             <CardContent className="p-5">
                 <h3 className="text-[13.5px] font-semibold">Email Preview</h3>
                 <p className="mt-1 text-[12px] break-words text-muted-foreground">
-                    This is how emails from Event Invit would appear in your inbox.
+                    This is how emails from {APP_NAME} would appear in your inbox.
                 </p>
 
                 <div className="mt-4 rounded-lg border p-3.5">
@@ -343,34 +330,25 @@ function EmailPreviewCard({ delivery }: { delivery: DeliveryChannel }) {
                             EI
                         </span>
                         <div className="min-w-0">
-                            <p className="text-[12.5px] font-semibold">Event Invit</p>
-                            <p className="text-[11px] text-muted-foreground">hello@eventinvit.com</p>
+                            <p className="text-[12.5px] font-semibold">{APP_NAME}</p>
+                            <p className="text-[11px] text-muted-foreground">no-reply@eventinvit.in</p>
                         </div>
                     </div>
                     <p className="mt-3 text-[11.5px] break-words text-muted-foreground">
                         Subject:{' '}
                         <span className="text-foreground">
-                            Your event &quot;Annual Meetup 2025&quot; is coming up!
+                            Your event &quot;Anniversary Dinner&quot; is coming up!
                         </span>
                     </p>
                     <p className="mt-2 text-[12px] break-words leading-relaxed text-muted-foreground">
                         Hi there,
                         <br />
-                        Just a quick reminder that your event &quot;Annual Meetup 2025&quot; is
+                        Just a quick reminder that your event &quot;Anniversary Dinner&quot; is
                         happening soon. We look forward to celebrating with you!
                         <br />
-                        — Team Event Invit
+                        — Team {APP_NAME}
                     </p>
                 </div>
-
-                <Button variant="outline" className="mt-4 w-full" disabled>
-                    <Send className="size-4" /> Send Test Email
-                </Button>
-                <p className="mt-2 text-[11px] break-words text-muted-foreground">
-                    {delivery.enabled
-                        ? 'A provider is connected, but sending a test email from this screen isn’t wired up yet.'
-                        : delivery.reason}
-                </p>
             </CardContent>
         </Card>
     );
@@ -389,7 +367,7 @@ function InAppPanel() {
     return (
         <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
             <div className="flex min-w-0 flex-col gap-4">
-                <DeliveryNotice channel={data.delivery.in_app} />
+                <DeliveryNotice channel={data.delivery.in_app} what="In-app alerts" />
 
                 {data.notifications.in_app.map((group) => (
                     <Card key={group.group} className="py-0">
@@ -413,6 +391,7 @@ function InAppPanel() {
                                             </div>
                                             <div className="flex shrink-0 items-center gap-8">
                                                 <Switch
+                                                    aria-label={t.label}
                                                     checked={t.enabled && !muted}
                                                     disabled={muted || save.isPending}
                                                     onCheckedChange={(enabled) =>
@@ -457,6 +436,7 @@ function InAppPanel() {
                         <div className="mt-4 flex items-center justify-between gap-3">
                             <span className="text-[12.5px] font-medium">Disable all</span>
                             <Switch
+                                aria-label="Disable all in-app alerts"
                                 checked={muted}
                                 disabled={savePrefs.isPending}
                                 onCheckedChange={(v) => savePrefs.mutate({ in_app_disabled: v })}
@@ -466,13 +446,6 @@ function InAppPanel() {
                 </Card>
 
                 <DoNotDisturbCard />
-
-                <WhatIsMissing
-                    lines={[
-                        'Guest check-in — nothing in this system records a check-in.',
-                        'Messages — messaging is paused and not built.',
-                    ]}
-                />
             </div>
         </div>
     );
@@ -541,7 +514,7 @@ function DoNotDisturbCard() {
                     <>
                         <div className="mt-3">
                             <Select value={minutes} onValueChange={setMinutes}>
-                                <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                                <SelectTrigger aria-label="Do Not Disturb for" className="w-full"><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                     {MUTE_CHOICES.map((m) => (
                                         <SelectItem key={m.value} value={m.value}>Mute for {m.label}</SelectItem>
@@ -580,42 +553,22 @@ function DoNotDisturbCard() {
 /* ── Shared ──────────────────────────────────────────────────────────────── */
 
 /**
- * The channel's real delivery state, printed from the API's own reason string.
- * When the backend stops reporting a problem this disappears on its own — no
- * component has to be found and edited.
+ * Shown while the server reports that a channel cannot send; it disappears on
+ * its own when that changes. Worded here for the client: the server's own
+ * reason is written for developers.
  */
-function DeliveryNotice({ channel }: { channel: DeliveryChannel }) {
+function DeliveryNotice({ channel, what }: { channel: DeliveryChannel; what: string }) {
     if (channel.enabled) return null;
     return (
         <div className="flex min-w-0 items-start gap-3 rounded-lg border border-warning/40 bg-warning/10 p-4">
             <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" />
             <div className="min-w-0">
-                <p className="text-[13px] font-semibold text-warning">Not being delivered yet</p>
-                <p className="mt-1 text-[12.5px] break-words text-muted-foreground">{channel.reason}</p>
+                <p className="text-[13px] font-semibold text-warning">Not active yet</p>
+                <p className="mt-1 text-[12.5px] break-words text-muted-foreground">
+                    {what} are not sent yet. You can already make your choices: they are saved and will be used as soon as sending starts.
+                </p>
             </div>
         </div>
-    );
-}
-
-/** Names what the design asked for and this system cannot raise. */
-function WhatIsMissing({ lines }: { lines: string[] }) {
-    return (
-        <Card className="py-0">
-            <CardContent className="p-6">
-                <p className="flex items-center gap-2 text-[13px] font-semibold">
-                    <Info className="size-3.5 shrink-0 text-muted-foreground" />
-                    Not listed here
-                </p>
-                <ul className="mt-2.5 flex flex-col gap-1.5">
-                    {lines.map((l) => (
-                        <li key={l} className="text-[11.5px] break-words text-muted-foreground">{l}</li>
-                    ))}
-                </ul>
-                <p className="mt-2.5 text-[11.5px] break-words text-muted-foreground">
-                    A switch for something that can never happen is a switch wired to nothing.
-                </p>
-            </CardContent>
-        </Card>
     );
 }
 

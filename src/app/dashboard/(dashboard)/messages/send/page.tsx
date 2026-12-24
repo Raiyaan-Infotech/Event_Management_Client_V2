@@ -15,7 +15,7 @@ import {
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { FieldNameContext, Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Separator } from '@/components/ui/separator';
@@ -39,6 +39,7 @@ import {
 } from '@/components/common/rich-text-editor';
 import { useEventHref } from "@/lib/event-workspace";
 import { layoutYmd, useDateLayout } from '@/hooks/use-client-settings';
+import { SafeHtml } from '@/components/common/safe-html';
 
 /**
  * Send Message.
@@ -1067,14 +1068,11 @@ function SendMessageComposer() {
                                     {/*
                                       Html, so it is INJECTED rather than printed —
                                       escaping it would show the client their own
-                                      markup. It is their own editor's output, going
-                                      back to their own screen.
+                                      markup. SafeHtml cleans it: the merged values
+                                      (a guest's name) are not the client's own.
                                     */}
                                     {!bodyEmpty ? (
-                                        <div
-                                            className="rich-html break-words"
-                                            dangerouslySetInnerHTML={{ __html: renderPreview(body, mergeValues) }}
-                                        />
+                                        <SafeHtml className="rich-html break-words" html={renderPreview(body, mergeValues, true)} />
                                     ) : (
                                         <p className="text-muted-foreground">
                                             Your message will appear here as you type it.
@@ -1189,7 +1187,7 @@ function Field({ label, required, error, hint, children }: {
             <Label className="text-[12px]">
                 {label}{required ? <span className="text-destructive"> *</span> : null}
             </Label>
-            {children}
+            <FieldNameContext.Provider value={label}>{children}</FieldNameContext.Provider>
             {error ? (
                 <span className="text-[11px] text-destructive">This is required.</span>
             ) : hint ? (

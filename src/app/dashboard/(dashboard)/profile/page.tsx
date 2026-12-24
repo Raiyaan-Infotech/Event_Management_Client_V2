@@ -16,7 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ProfileAvatar } from '@/components/common/profile-avatar';
 import { useClientProfile } from '@/hooks/use-client-portal';
 import { useBillingOverview } from '@/hooks/use-billing';
-import { useDateFormatter } from '@/hooks/use-client-settings';
+import { useClientSettings, useDateFormatter } from '@/hooks/use-client-settings';
 import { useDashboardStats } from '@/hooks/use-client-events';
 import { useGuestStats } from '@/hooks/use-guests';
 import { useTwoFactor, useSessions } from '@/hooks/use-client-security';
@@ -157,19 +157,17 @@ function Fact({ icon, label, value }: { icon: React.ReactNode; label: string; va
 function AccountInformation() {
     const { data: client } = useClientProfile();
 
-    const rows: { label: string; value: string; editable: boolean; note?: string }[] = [
-        { label: 'Full Name', value: client?.name || '—', editable: true },
-        { label: 'Email Address', value: client?.email || '—', editable: true },
+    const preferences = useClientSettings().data?.preferences;
+
+    const rows: { label: string; value: string; tab?: string }[] = [
+        { label: 'Full Name', value: client?.name || '—' },
+        { label: 'Email Address', value: client?.email || '—' },
         {
             label: 'Phone Number',
             value: client?.mobile ? `${client.dial_code ?? ''} ${client.mobile}`.trim() : '—',
-            editable: true,
         },
-        // ⚠ NEITHER HAS A COLUMN. Shown so the screen matches the design and the
-        // gap is visible, but not made editable — an Edit button leading to a
-        // field that cannot save is worse than no button.
-        { label: 'Time Zone', value: '—', editable: false, note: 'Not stored yet' },
-        { label: 'Language', value: '—', editable: false, note: 'Not stored yet' },
+        { label: 'Time Zone', value: preferences?.time_zone || '—', tab: 'preferences' },
+        { label: 'Language', value: preferences?.language_code ? new Intl.DisplayNames(['en'], { type: 'language' }).of(preferences.language_code) ?? '—' : '—', tab: 'preferences' },
     ];
 
     return (
@@ -188,13 +186,9 @@ function AccountInformation() {
                                         {row.value}
                                     </span>
                                 </span>
-                                {row.editable ? (
-                                    <Button variant="outline" size="sm" asChild>
-                                        <Link href="/dashboard/settings">Edit</Link>
-                                    </Button>
-                                ) : (
-                                    <Badge variant="secondary" className="text-[10px]">{row.note}</Badge>
-                                )}
+                                <Button variant="outline" size="sm" asChild>
+                                    <Link href={`/dashboard/settings${row.tab ? `?tab=${row.tab}` : ''}`} aria-label={`Edit ${row.label}`}>Edit</Link>
+                                </Button>
                             </div>
                         </div>
                     ))}
@@ -304,11 +298,12 @@ function Usage({
             </div>
             <p className="text-xs text-muted-foreground">{label}</p>
             {unavailable ? (
-                <p className="mt-1 text-[11px] text-muted-foreground">Messaging is paused</p>
+                <p className="mt-1 text-[11px] text-muted-foreground">Not available yet</p>
             ) : note ? (
                 <p className="mt-1 text-[11px] text-muted-foreground">{note}</p>
             ) : (
                 <Progress
+                    aria-label={label}
                     value={pct ?? 100}
                     className={`mt-2 h-1 ${over ? '[&>div]:bg-rose-500' : `[&>div]:${tint}`}`}
                 />
@@ -380,17 +375,11 @@ function PreferencesCard() {
             <CardContent className="p-5">
                 <SectionTitle icon={<Palette className="size-4" />} title="Preferences" />
                 <div className="mt-4 flex flex-col">
-                    {/* ⚠ ALL FOUR need a client-preferences table that does not
-                        exist. Reporting "Enabled" would be a claim about
-                        behaviour nothing implements. */}
-                    <RailRow icon={<Palette className="size-4" />} label="Theme" trailing="Not stored" />
-                    <RailRow icon={<Mail className="size-4" />} label="Email Notifications" trailing="Not stored" />
-                    <RailRow icon={<Megaphone className="size-4" />} label="Marketing Emails" trailing="Not stored" />
-                    <RailRow icon={<BellRing className="size-4" />} label="Event Reminders" trailing="Not stored" />
+                    <RailRow icon={<Palette className="size-4" />} label="Theme" href="/dashboard/settings?tab=preferences" />
+                    <RailRow icon={<Mail className="size-4" />} label="Email Notifications" href="/dashboard/settings?tab=notifications" />
+                    <RailRow icon={<Megaphone className="size-4" />} label="Marketing Emails" href="/dashboard/settings?tab=notifications" />
+                    <RailRow icon={<BellRing className="size-4" />} label="Event Reminders" href="/dashboard/settings?tab=notifications" />
                 </div>
-                <p className="mt-3 text-xs text-muted-foreground">
-                    Preferences need a table to save into — none exists yet.
-                </p>
             </CardContent>
         </Card>
     );

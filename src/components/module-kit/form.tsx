@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { CloudUpload, Info, Minus, Plus, type LucideIcon } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
+import { FieldNameContext, Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { ImageCropDialog } from "@/components/common/image-crop-dialog";
 import { useUploadPhoto } from "@/hooks/use-event-modules";
@@ -21,7 +21,7 @@ export function FormField({
                 {label}{required && <span className="text-destructive">*</span>}
                 {hint && <span className="font-normal text-muted-foreground">{hint}</span>}
             </Label>
-            {children}
+            <FieldNameContext.Provider value={label}>{children}</FieldNameContext.Provider>
             {note && <FieldNote>{note}</FieldNote>}
         </div>
     );

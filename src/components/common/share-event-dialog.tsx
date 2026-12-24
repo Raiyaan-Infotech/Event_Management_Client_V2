@@ -20,6 +20,7 @@ import { EventThumbnail } from "@/components/common/event-thumbnail";
 import { StyledQrSvg, toQrStyle } from "@/components/common/styled-qr";
 import type { ClientEvent } from "@/hooks/use-client-events";
 import { GUEST_STATUS_LABELS, useBulkGuests, useGuests, type Guest } from "@/hooks/use-guests";
+import { APP_NAME } from "@/lib/brand";
 
 /**
  * Share Event (Jamal's design, 2026-11-17) — one modal for the dashboard and My Events.
@@ -158,7 +159,7 @@ function ShareBody({ event, onClose }: { event: ClientEvent; onClose: () => void
                                 </div>
                                 <div className="min-w-0 flex-1">
                                     <p className="text-[13px] font-semibold text-foreground">Event QR Code</p>
-                                    <p className="mt-0.5 text-[11.5px] text-muted-foreground">Guests scan it in the Event Invite app to open the event and RSVP.</p>
+                                    <p className="mt-0.5 text-[11.5px] text-muted-foreground">Guests scan it in the {APP_NAME} app to open the event and RSVP.</p>
                                 </div>
                                 <Button variant="outline" className="h-9 shrink-0 border-primary/40 text-[12.5px] text-primary hover:text-primary" disabled={!event.qr_token} onClick={downloadQr}>
                                     <Download className="size-4" />Download QR
@@ -215,7 +216,8 @@ const waNumber = (g: Guest) => `${g.dial_code || "+91"}${g.mobile ?? ""}`.replac
 function GuestPicker({ event, link }: { event: ClientEvent; link: string }) {
     const [search, setSearch] = useState("");
     const [debounced, setDebounced] = useState("");
-    const [picked, setPicked] = useState<Set<number>>(new Set());
+    /** The guests themselves, so the ones ticked under another search stay chosen. */
+    const [picked, setPicked] = useState<Map<number, Guest>>(new Map());
     /** Sent from this modal just now — ticked green before the list refetches. */
     const [sent, setSent] = useState<Set<number>>(new Set());
     useEffect(() => { const t = setTimeout(() => setDebounced(search.trim()), 300); return () => clearTimeout(t); }, [search]);
@@ -225,13 +227,13 @@ function GuestPicker({ event, link }: { event: ClientEvent; link: string }) {
     const rows = useMemo(() => guests.data?.data ?? [], [guests.data]);
     const total = guests.data?.pagination?.totalItems ?? rows.length;
     const allPicked = rows.length > 0 && rows.every((g) => picked.has(g.id));
-    const chosen = rows.filter((g) => picked.has(g.id));
+    const chosen = [...picked.values()];
     const withEmail = chosen.filter((g) => !!g.email);
 
-    const toggle = (id: number) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+    const toggle = (g: Guest) => setPicked((s) => { const n = new Map(s); if (!n.delete(g.id)) n.set(g.id, g); return n; });
     const toggleAll = () => setPicked((s) => {
-        const n = new Set(s);
-        rows.forEach((g) => { if (allPicked) n.delete(g.id); else n.add(g.id); });
+        const n = new Map(s);
+        rows.forEach((g) => { if (allPicked) n.delete(g.id); else n.set(g.id, g); });
         return n;
     });
     const markSent = (ids: number[], channel: "whatsapp" | "email", message: string) => {
@@ -284,7 +286,7 @@ function GuestPicker({ event, link }: { event: ClientEvent; link: string }) {
                             const done = sent.has(g.id);
                             return (
                                 <li key={g.id} className="flex items-center gap-3 px-3 py-2 hover:bg-muted/30">
-                                    <Checkbox checked={picked.has(g.id)} onCheckedChange={() => toggle(g.id)} aria-label={`Select ${g.name}`} />
+                                    <Checkbox checked={picked.has(g.id)} onCheckedChange={() => toggle(g)} aria-label={`Select ${g.name}`} />
                                     <div className="min-w-0 flex-1">
                                         <p className="truncate text-[12.5px] font-semibold text-foreground" title={g.name}>{g.name}</p>
                                         <p className="truncate text-[11px] text-muted-foreground">

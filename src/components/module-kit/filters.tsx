@@ -44,11 +44,11 @@ export function SearchBox({
 
 /** "Sort by Name (A – Z)" and the other dropdown filters ("Status: All"). */
 export function SortSelect<T extends string>({
-    value, onChange, options, className,
-}: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; className?: string }) {
+    value, onChange, options, className, label = "Sort by",
+}: { /** Name for screen readers. */ label?: string; value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; className?: string }) {
     return (
         <Select value={value} onValueChange={(v) => onChange(v as T)}>
-            <SelectTrigger className={cn("!h-8 w-[200px] text-[12.5px]", className)}><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label={label} className={cn("!h-8 w-[200px] text-[12.5px]", className)}><SelectValue /></SelectTrigger>
             <SelectContent>
                 {options.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
             </SelectContent>

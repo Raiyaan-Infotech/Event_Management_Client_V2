@@ -16,6 +16,7 @@ import { useBookings, useBookingSummary, type Booking } from "@/hooks/use-bookin
 import { BookingCreateButton, BookingStartOver } from "@/components/common/booking-create-button";
 import { CREATE_STEP_COUNT, CREATE_STEP_LABELS, useBookingProgress } from "@/lib/booking-progress";
 import { layoutYmd, useDateLayout } from "@/hooks/use-client-settings";
+import { APP_NAME } from "@/lib/brand";
 
 /**
  * The dashboard's top half (Jamal's "Create Event updated v4" designs, 2026-11-19):
@@ -69,7 +70,7 @@ export function DashboardBookingState({ counts, loading }: { counts: DashboardCo
     const banner = step && picked && (state === "initial" || state === "returning")
         ? { title: "Event setup in progress — continue where you left off ⏳", text: `You started creating the event for ${dayText(picked.start_date)} but haven't finished. Continue from Step ${step} of ${CREATE_STEP_COUNT} – ${CREATE_STEP_LABELS[step]} any time before the event date; your answers are saved.` }
         : {
-            zero: { title: "Welcome to Event Invite! 👋", text: "You're all set to start managing your events. First, check date availability and book an event date, then create your event and share it with your guests." },
+            zero: { title: `Welcome to ${APP_NAME}! 👋`, text: "You're all set to start managing your events. First, check date availability and book an event date, then create your event and share it with your guests." },
             initial: { title: "Your event date is reserved! 🎉", text: "You have successfully booked an event date. Complete your event setup any time before the event date." },
             returning: { title: "New event date booked — event setup pending ✨", text: "Your new event date has been allotted. Create the event any time before the booked date to start invitations and RSVP." },
             after: { title: "Your event is ready to manage! 🎉", text: "You've successfully booked a date and created your event. Now you can send invitations, track RSVPs, and follow your event activity all in one place." },

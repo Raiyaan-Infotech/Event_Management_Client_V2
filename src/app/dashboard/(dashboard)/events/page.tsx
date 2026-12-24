@@ -46,7 +46,7 @@ import { EventThumbnail } from "@/components/common/event-thumbnail";
 import { eventCustomImage } from "@/lib/event-templates";
 import { ShareEventDialog } from "@/components/common/share-event-dialog";
 import { DeleteEventDialog } from "@/components/common/delete-event-dialog";
-import { useEventOptions } from "@/hooks/use-client-portal";
+import { useClientProfile, useEventOptions } from "@/hooks/use-client-portal";
 import { useBookings, type Booking } from "@/hooks/use-bookings";
 import { progressEventName, useBookingProgress } from "@/lib/booking-progress";
 import { BookingCreateButton } from "@/components/common/booking-create-button";
@@ -89,9 +89,9 @@ type TabValue = (typeof TABS)[number]["value"];
 
 const STATUS_BADGE: Record<DerivedStatus, string> = {
     live: "bg-info/15 text-info",
-    upcoming: "bg-success/15 text-success",
+    upcoming: "bg-success/15 text-success-ink",
     past: "bg-muted text-muted-foreground",
-    draft: "bg-warning/15 text-warning",
+    draft: "bg-warning/15 text-warning-ink",
     cancelled: "bg-destructive/10 text-destructive",
 };
 
@@ -256,6 +256,7 @@ function MyEventsContent() {
 
     const stats = useDashboardStats();
     const options = useEventOptions();
+    const { data: client } = useClientProfile();
     const events = useClientEvents({
         status: tab,
         category_id: category === "all" ? null : Number(category),
@@ -320,7 +321,7 @@ function MyEventsContent() {
                     </div>
                     {/* "All Events" — the client's own plan-scoped categories. */}
                     <Select value={category} onValueChange={setCategory}>
-                        <SelectTrigger className="h-10 w-full rounded-md text-[13px] sm:w-[150px]">
+                        <SelectTrigger aria-label="Event category" className="h-10 w-full rounded-md text-[13px] sm:w-[150px]">
                             <SelectValue placeholder="All Events" />
                         </SelectTrigger>
                         <SelectContent>
@@ -399,7 +400,7 @@ function MyEventsContent() {
                 <div className="flex shrink-0 items-center gap-2 pb-2">
                     <span className="text-[12px] text-muted-foreground">Sort by</span>
                     <Select value={sort} onValueChange={setSort}>
-                        <SelectTrigger className="h-9 w-[170px] rounded-md text-[12.5px]">
+                        <SelectTrigger aria-label="Sort by" className="h-9 w-[170px] rounded-md text-[12.5px]">
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -410,6 +411,14 @@ function MyEventsContent() {
                     </Select>
                 </div>
             </div>
+
+            {/* A contact person's events stay closed until their number is proved with a code. */}
+            {client?.mobile_confirm_needed && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3">
+                    <p className="text-[13px] font-medium text-foreground">Confirm your mobile number to open the events you manage.</p>
+                    <Button asChild size="sm" className="h-8 text-[12px]"><Link href="/dashboard/settings">Confirm number</Link></Button>
+                </div>
+            )}
 
             {/* ── Event cards ─────────────────────────────────────────────── */}
             {events.isLoading ? (

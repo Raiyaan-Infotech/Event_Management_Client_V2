@@ -299,6 +299,9 @@ export function useGuests(params: GuestListParams = {}) {
                 visibility: params.visibility,
                 sort: params.sort,
             }),
+        // Searching or changing page keeps the rows on screen until the new ones are in (same event only).
+        placeholderData: (previous, query) =>
+            (query?.queryKey.at(-1) as GuestListParams | undefined)?.event_id === params.event_id ? previous : undefined,
         retry: false,
     });
 }

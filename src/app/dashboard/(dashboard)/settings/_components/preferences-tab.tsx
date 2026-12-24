@@ -3,11 +3,11 @@
 import { useMemo } from 'react';
 import Link from 'next/link';
 import { useTheme } from 'next-themes';
+import { FieldNameContext } from '@/components/ui/label';
 import {
     Info, RotateCcw, Loader2, Monitor, Globe, SlidersHorizontal, Mail, HelpCircle,
 } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -21,6 +21,7 @@ import {
     useClientSettings, useUpdatePreferences, type ClientPreferences,
 } from '@/hooks/use-client-settings';
 import { browserTimeZone, supportedTimeZones } from '@/lib/format';
+import { WEBSITE_URL } from '@/lib/site';
 
 /**
  * Preferences.
@@ -93,7 +94,7 @@ export function PreferencesTab() {
                                 help={
                                     data.options.language_code.length > 1
                                         ? 'Choose your preferred language.'
-                                        : 'Only English is available — no other language has been added to this system yet.'
+                                        : 'Only English is available for now.'
                                 }
                                 notApplied={notApplied('language_code')}
                             >
@@ -242,9 +243,8 @@ export function PreferencesTab() {
                             count comes from the data. */}
                         {Object.values(data.applied).some((v) => v === false) && (
                             <p className="mt-3 rounded-md border bg-muted/40 p-3 text-[11.5px] break-words text-muted-foreground">
-                                A few preferences are marked <em>saved, not applied yet</em>. Those are
-                                stored against your account but nothing reads them so far — they will
-                                start working without you having to set them again.
+                                A few preferences are marked <em>coming soon</em>. You can already
+                                choose them: they start working later without setting them again.
                             </p>
                         )}
                     </CardContent>
@@ -266,37 +266,20 @@ export function PreferencesTab() {
                     </CardContent>
                 </Card>
 
-                {/*
-                  ⚠ Design-only, per this session — the mock's four links
-                  (Managing Preferences, Email Settings Guide, Account Settings
-                  Guide, Help Center) have no real page behind any of them yet,
-                  so these are plain text, not `<Link>`s. A link to a route that
-                  does not exist reads as a broken portal; unclickable text that
-                  looks the same does not promise a destination it can't reach.
-                */}
-                <Card className="py-0">
-                    <CardContent className="p-6">
-                        <span className="grid size-9 place-items-center rounded-full bg-primary/10">
-                            <HelpCircle className="size-[17px] text-primary" />
-                        </span>
-                        {/* No guide pages yet: plain rows (no arrow), one "Soon" like Settings' Quick Links. */}
-                        <h2 className="mt-3 flex items-center gap-2 text-[13.5px] font-semibold">
-                            Need Help? <Badge variant="secondary" className="text-[10px]">Soon</Badge>
-                        </h2>
-                        <div className="mt-3 flex flex-col gap-2.5">
-                            {[
-                                'Managing Preferences',
-                                'Email Settings Guide',
-                                'Account Settings Guide',
-                                'Help Center',
-                            ].map((label) => (
-                                <span key={label} className="text-[12.5px] font-medium text-muted-foreground">
-                                    {label}
-                                </span>
-                            ))}
-                        </div>
-                    </CardContent>
-                </Card>
+                {WEBSITE_URL && (
+                    <Card className="py-0">
+                        <CardContent className="p-6">
+                            <span className="grid size-9 place-items-center rounded-full bg-primary/10">
+                                <HelpCircle className="size-[17px] text-primary" />
+                            </span>
+                            <h2 className="mt-3 text-[13.5px] font-semibold">Need Help?</h2>
+                            <p className="mt-1.5 text-[12.5px] break-words text-muted-foreground">Ask our team about any of these settings.</p>
+                            <Button asChild variant="outline" size="sm" className="mt-4 w-full">
+                                <a href={`${WEBSITE_URL}/contact`} target="_blank" rel="noopener noreferrer">Contact Support</a>
+                            </Button>
+                        </CardContent>
+                    </Card>
+                )}
 
                 <Card className="py-0">
                     <CardContent className="p-6">
@@ -364,16 +347,16 @@ function Row({
                     <p className="text-[13px] font-medium">{label}</p>
                     {notApplied && (
                         <span
-                            title="Your choice is stored against your account, but nothing reads it yet."
-                            className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[10.5px] font-medium text-warning"
+                            title="Your choice is saved and will be used later."
+                            className="rounded-full border border-warning/40 bg-warning/10 px-2 py-0.5 text-[10.5px] font-medium text-warning-ink"
                         >
-                            saved, not applied yet
+                            coming soon
                         </span>
                     )}
                 </div>
                 <p className="mt-0.5 text-[11.5px] break-words text-muted-foreground">{help}</p>
             </div>
-            <div className="shrink-0">{children}</div>
+            <div className="shrink-0"><FieldNameContext.Provider value={label}>{children}</FieldNameContext.Provider></div>
         </div>
     );
 }

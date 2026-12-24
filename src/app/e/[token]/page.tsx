@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { mediaUrl } from "@/lib/media-url";
 import { InvitationView } from "./_components/invitation-view";
+import { APP_NAME } from "@/lib/brand";
 
 /**
  * The public invitation (see InvitationView). This server part only writes the
@@ -61,7 +62,9 @@ const dateText = (value?: string | null) => {
 const card = (title: string, description: string, image?: string): Metadata => ({
     title,
     description,
-    openGraph: { type: "website", siteName: "Event Invite", title, description, ...(image && { images: [image] }) },
+    // An invitation is for the people who got the link, never for a search engine.
+    robots: { index: false, follow: false },
+    openGraph: { type: "website", siteName: APP_NAME, title, description, ...(image && { images: [image] }) },
     twitter: { card: image ? "summary_large_image" : "summary", title, description, ...(image && { images: [image] }) },
 });
 

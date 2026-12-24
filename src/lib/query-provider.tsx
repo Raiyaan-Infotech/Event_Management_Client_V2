@@ -17,6 +17,13 @@ export function QueryProvider({ children }: { children: React.ReactNode }) {
         () =>
             new QueryClient({
                 defaultOptions: {
+                    mutations: {
+                        // The default waits in silence for the internet to come back:
+                        // the form said "Saving..." for ever. Now a save without internet
+                        // fails at once with a message (lib/api-client.ts), the form keeps
+                        // what was typed, and its button works again.
+                        networkMode: 'always',
+                    },
                     queries: {
                         // Long enough that moving between pages does not refetch
                         // everything, short enough that data is not visibly stale.

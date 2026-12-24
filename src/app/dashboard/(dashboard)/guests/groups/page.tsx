@@ -318,7 +318,7 @@ export default function ManageGroupsPage() {
                                                             "rounded px-2 py-0.5 text-[10.5px] font-semibold",
                                                             group.visibility === "private"
                                                                 ? "bg-[#7C5AED]/10 text-[#7C5AED]"
-                                                                : "bg-success/15 text-success"
+                                                                : "bg-success/15 text-success-ink"
                                                         )}
                                                     >
                                                         <FontAwesomeIcon

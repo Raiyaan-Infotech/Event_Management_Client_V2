@@ -29,7 +29,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { DeletePopup, ModuleHeader, ReorderButtons } from "@/components/module-kit";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { FieldNameContext, Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
@@ -2906,7 +2906,7 @@ export function EventWizard({
                                                 <ShareTile
                                                     icon={faWhatsappBrand}
                                                     label="WhatsApp"
-                                                    className="bg-success/15 text-success"
+                                                    className="bg-success/15 text-success-ink"
                                                     soon
                                                 />
                                                 <ShareTile
@@ -2930,7 +2930,7 @@ export function EventWizard({
                                                 <ShareTile
                                                     icon={faQrcode}
                                                     label="QR Code"
-                                                    className="bg-warning/15 text-warning"
+                                                    className="bg-warning/15 text-warning-ink"
                                                     onClick={() => {
                                                         document
                                                             .getElementById("event-qr")
@@ -3154,7 +3154,7 @@ function Field({
             <Label className="text-[12.5px] font-medium">
                 {label} {required && <span className="text-destructive">*</span>}
             </Label>
-            {children}
+            <FieldNameContext.Provider value={label}>{children}</FieldNameContext.Provider>
             {hint && !error && <p className="text-[11.5px] text-muted-foreground">{hint}</p>}
             {error && <p className="text-[11.5px] text-destructive">This field is required.</p>}
         </div>

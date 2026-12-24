@@ -546,7 +546,7 @@ function DeleteAccountCard() {
                     <h3 className="text-[13.5px] font-semibold">Delete Account</h3>
                 </div>
                 <p className="mt-1.5 text-[12px] break-words text-muted-foreground">
-                    Permanently close your account. There is no going back.
+                    Permanently delete your account and data. There is no going back.
                 </p>
                 <Button asChild variant="outline" size="sm"
                     className="mt-4 w-full border-destructive/50 text-destructive">

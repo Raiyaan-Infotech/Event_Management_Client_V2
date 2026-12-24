@@ -44,6 +44,7 @@ import {
 } from "@/hooks/use-client-events";
 import { ApiError } from "@/lib/api-client";
 import { SignInPrompt } from '@/components/common/sign-in-prompt';
+import { downloadCsv } from "@/lib/csv";
 
 /**
  * Analytics — built to the supplied design, backed by real tables.
@@ -176,17 +177,7 @@ export default function AnalyticsPage() {
                 `guests ${e.guests}, rsvp ${pct(e.rsvp_rate)}, response ${pct(e.response_rate)}`,
             ]),
         ];
-        // Quote every field and double inner quotes — an event named
-        // `Ravi's "Big Day", Delhi` would otherwise shift every later column.
-        const csv = rows
-            .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
-            .join("\n");
-        const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `analytics-${data.period.from}-to-${data.period.to}.csv`;
-        link.click();
-        URL.revokeObjectURL(url);
+        downloadCsv(`analytics-${data.period.from}-to-${data.period.to}`, rows);
         toast.success("Report exported");
     };
 
@@ -252,7 +243,7 @@ export default function AnalyticsPage() {
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                     <Select value={days} onValueChange={setDays}>
-                        <SelectTrigger className="h-10 w-full rounded-md text-[13px] sm:w-[210px]">
+                        <SelectTrigger aria-label="Date range" className="h-10 w-full rounded-md text-[13px] sm:w-[210px]">
                             <FontAwesomeIcon icon={faCalendarDays} className="mr-2 !size-[12px] text-muted-foreground" />
                             {/* The trigger shows the resolved dates, as the design
                                 does — "Last 31 days" is the option, the range is
@@ -627,6 +618,7 @@ export default function AnalyticsPage() {
                                                 shared Progress for this — a Tailwind class
                                                 cannot carry a runtime hex. */}
                                             <Progress
+                                                aria-label={metaOf(SOURCE_META, row.key).label}
                                                 value={row.percent}
                                                 className="h-2 flex-1 bg-muted"
                                                 indicatorColor={metaOf(SOURCE_META, row.key).color}

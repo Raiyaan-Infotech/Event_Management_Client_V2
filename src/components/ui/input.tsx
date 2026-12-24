@@ -1,8 +1,12 @@
+"use client"
+
 import * as React from "react"
 
+import { useFieldName } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 
 function Input({ className, type, ...props }: React.ComponentProps<"input">) {
+  const name = useFieldName(props)
   return (
     <input
       type={type}
@@ -14,6 +18,7 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
         className
       )}
       {...props}
+      aria-label={name}
     />
   )
 }

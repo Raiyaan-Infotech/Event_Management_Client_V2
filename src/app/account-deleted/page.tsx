@@ -8,7 +8,7 @@ import { Separator } from '@/components/ui/separator';
 import { WEBSITE_URL, isSiteConfigured, signupUrl } from '@/lib/site';
 
 /**
- * "Your account has been closed."
+ * "Your account has been deleted."
  *
  * ── WHY THIS IS NOT UNDER /dashboard ────────────────────────────────────────
  * By the time anyone reads this, the session cookies are gone. Every route in
@@ -21,10 +21,8 @@ import { WEBSITE_URL, isSiteConfigured, signupUrl } from '@/lib/site';
  * the React Query cache that would otherwise still hold the deleted profile.
  *
  * ── WHAT IT DOES NOT CLAIM ──────────────────────────────────────────────────
- * The supplied design said "all associated data have been deleted". That is not
- * what happened: `deleteMyAccount` soft-deletes the client row and frees the
- * email, and nothing cascades — events, guests, invoices and uploads all
- * remain. The wording here matches the deletion that actually ran.
+ * The lists match services/accountErasure.service.js (2026-12-24): the data is deleted; invoices of paid
+ * plans and what other hosts typed themselves are kept.
  *
  * Its "Contact Support" button is also absent, and deliberately: there is no
  * support mailbox anywhere in this system, and inventing one sends people into
@@ -42,29 +40,18 @@ export default function AccountDeletedPage() {
                         <CheckCircle2 className="size-7 text-emerald-500" />
                     </span>
 
-                    <h1 className="mt-4 text-xl font-semibold">Your account has been closed</h1>
+                    <h1 className="mt-4 text-xl font-semibold">Your account has been deleted</h1>
                     <p className="mt-2 max-w-sm text-[12.5px] break-words text-muted-foreground">
-                        You have been signed out and you will not be able to sign in with this
-                        account again.
+                        You have been signed out on every device. This cannot be undone.
                     </p>
 
                     <div className="mt-6 w-full rounded-lg border bg-muted/40 p-4 text-left">
                         <p className="text-[13px] font-semibold">What happened</p>
                         <ul className="mt-3 flex flex-col gap-2">
-                            <Done>Your account was closed and your session ended.</Done>
-                            <Done>You no longer have access to the client portal.</Done>
-                            {/*
-                              Stated plainly rather than buried. Somebody who closed
-                              their account to have their data removed has to learn
-                              this here, not weeks later.
-                            */}
-                            <Done>
-                                Your events, guests and billing records were kept — closing an
-                                account does not erase them.
-                            </Done>
-                            <Done>
-                                Your email address was released, so you can sign up again with it.
-                            </Done>
+                            <Done>Your account, profile and uploads were deleted.</Done>
+                            <Done>Your answers, wishes and chats at other events were deleted.</Done>
+                            <Done>Invoices of paid plans were kept, as the law requires, without your email.</Done>
+                            <Done>You can use the same email and mobile number for a new account.</Done>
                         </ul>
                     </div>
 
@@ -74,8 +61,7 @@ export default function AccountDeletedPage() {
                             <p className="text-[13px] font-semibold">Changed your mind?</p>
                             <p className="mt-1.5 max-w-sm text-[12.5px] break-words text-muted-foreground">
                                 You can create a new account at any time, and the website carries the
-                                contact details if you need to reach somebody about the records that
-                                were kept.
+                                contact details if you need to reach somebody.
                             </p>
                             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                                 <Button asChild size="sm">
