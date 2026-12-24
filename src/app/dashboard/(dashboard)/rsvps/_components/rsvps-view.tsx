@@ -36,7 +36,8 @@ import { downloadCsv } from "@/lib/csv";
  * Export / Send Reminder / "show not-invited", search + Status / Side / Source /
  * Sort / Date, tabs, the Response List and, on the right, RSVP Summary (donut),
  * Invitation Channel Breakdown, Recent Activity and Guest Response Notes.
- * One row per event guest (clientRsvpBoard.service).
+ * One row per event guest, plus one per person who joined by QR without being
+ * on the guest list (clientRsvpBoard.service).
  */
 
 const PAGE = 10;
@@ -90,7 +91,7 @@ export function RsvpsView({ eventId }: { eventId: number }) {
         try {
             const all = await fetchRsvpBoardAll(eventId, params);
             const head = ["Guest Name", "Relationship", "Side", "Invite Count", "RSVP Status", "Response Type", "Attending Count", "Meal Preference", "Response Date", "Source", "Mobile", "Email"];
-            const lines = all.rows.map((r) => [r.name, r.relationship ?? "", sideLabel(r.side), r.invite_count ?? 1, STATE_META[r.rsvp.state].label, responseType(r),
+            const lines = all.rows.map((r) => [r.name, r.relationship ?? "", sideLabel(r.side), r.is_direct ? "" : r.invite_count ?? 1, STATE_META[r.rsvp.state].label, responseType(r),
                 r.rsvp.attending_count ?? "", r.rsvp.meal_preference ?? "", r.rsvp.responded_at ? fmt(r.rsvp.responded_at, true) : "",
                 r.rsvp.source ? SOURCE_LABEL[r.rsvp.source] ?? r.rsvp.source : "", `${r.dial_code ?? ""} ${r.mobile ?? ""}`.trim(), r.email ?? ""]);
             downloadCsv(`rsvp-responses-${eventId}`, [head, ...lines]);
@@ -124,7 +125,7 @@ export function RsvpsView({ eventId }: { eventId: number }) {
                     )} />
 
                 <OverviewCard columns={6}>
-                    <StatTile icon={Mail} value={s?.invited ?? 0} label="Total Invited" tone="violet" />
+                    <StatTile icon={Mail} value={s?.invited ?? 0} label="Total Invited" tone="violet" caption={s?.direct ? `${s.direct} not on guest list` : undefined} />
                     <StatTile icon={Users} value={s?.responded ?? 0} label="Responded" caption={`${s?.responded_pct ?? 0}% response rate`} tone="primary" />
                     <StatTile icon={CheckCircle2} value={s?.confirmed ?? 0} label="Confirmed" caption={`${s?.confirmed_pct ?? 0}% of invited`} tone="success" />
                     <StatTile icon={Clock} value={s?.pending ?? 0} label="Pending" caption={`${s?.pending_pct ?? 0}% of invited`} tone="warning" />
@@ -202,7 +203,7 @@ export function RsvpsView({ eventId }: { eventId: number }) {
                                             </td>
                                             <td className="py-1.5">{r.relationship || "—"}</td>
                                             <td className="py-1.5">{r.side ? <StatusPill tone={r.side === "bride" ? "primary" : "violet"}>{sideLabel(r.side)}</StatusPill> : "—"}</td>
-                                            <td className="py-1.5"><span className="inline-flex items-center gap-1"><Users className="size-3 text-muted-foreground" /> {r.invite_count ?? 1}</span></td>
+                                            <td className="py-1.5"><span className="inline-flex items-center gap-1"><Users className="size-3 text-muted-foreground" /> {r.is_direct ? "—" : r.invite_count ?? 1}</span></td>
                                             <td className="py-1.5"><StatePill state={r.rsvp.state} /></td>
                                             <td className="py-1.5"><StatusPill tone="plain">{responseType(r)}</StatusPill></td>
                                             <td className="py-1.5 text-center">{r.rsvp.attending_count ?? "—"}</td>
@@ -268,7 +269,7 @@ function BulkReminder({ eventId, onClose, onOne }: { eventId: number; onClose: (
                 const phone = `${r.dial_code || "+91"}${r.mobile ?? ""}`.replace(/\D/g, "");
                 return (
                     <div key={r.id} className="flex items-center gap-3 rounded-lg border border-border p-2.5">
-                        <PersonCell name={r.name} photo={r.photo} sub={[r.relationship, sideLabel(r.side)].filter((x) => x && x !== "—").join(" · ")} />
+                        <PersonCell name={r.name} photo={r.photo} sub={[r.is_direct ? "Not on guest list" : null, r.relationship, sideLabel(r.side)].filter((x) => x && x !== "—").join(" · ")} />
                         <span className="ml-auto flex shrink-0 gap-1.5">
                             <Button size="sm" variant="outline" className="h-7 px-2 text-[11.5px]" onClick={() => onOne(r)}>Customise</Button>
                             <Button size="sm" className="h-7 bg-success px-2 text-[11.5px] text-white hover:bg-success/90" disabled={!r.mobile}

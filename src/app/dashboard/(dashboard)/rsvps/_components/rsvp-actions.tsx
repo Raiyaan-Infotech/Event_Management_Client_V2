@@ -60,7 +60,7 @@ function Summary({ r }: { r: RsvpRow }) {
     return (
         <PersonSummary
             name={r.name} photo={r.photo}
-            sub={[r.relationship, r.side ? sideLabel(r.side) : null, r.invite_count && r.invite_count > 1 ? `${r.invite_count} Invitees` : null].filter(Boolean).join(" · ")}
+            sub={[r.relationship, r.side ? sideLabel(r.side) : null, r.invite_count && r.invite_count > 1 ? `${r.invite_count} Invitees` : null, r.is_direct ? "Not on guest list" : null].filter(Boolean).join(" · ")}
             pills={(
                 <>
                     {r.is_vip && <StatusPill tone="primary">{r.vip_label && r.vip_label.length <= 12 ? r.vip_label : "VIP"}</StatusPill>}
@@ -111,11 +111,11 @@ function Tabs<T extends string>({ value, onChange, tabs }: { value: T; onChange:
 function ViewResponse({ r, onClose, onEditGuest }: P & { onEditGuest: () => void }) {
     const fmt = useDateFormatter();
     const [tab, setTab] = useState<"rsvp" | "guest" | "activity">("rsvp");
-    const profile = useGuestProfile(tab === "activity" ? r.id : null);
+    const profile = useGuestProfile(tab === "activity" && !r.is_direct ? r.id : null);
     const at = r.rsvp.responded_at;
     return (
         <ActionSheet open onClose={onClose} icon={Info} title="View RSVP Response" subtitle="Guest response and attendance details"
-            footer={<><Button variant="outline" onClick={onClose}>Close</Button><Button onClick={onEditGuest}>Edit Guest Details</Button></>}>
+            footer={<><Button variant="outline" onClick={onClose}>Close</Button>{!r.is_direct && <Button onClick={onEditGuest}>Edit Guest Details</Button>}</>}>
             <Summary r={r} />
             <Tabs value={tab} onChange={setTab} tabs={[{ value: "rsvp", label: "RSVP Details" }, { value: "guest", label: "Guest Information" }, { value: "activity", label: "Activity" }]} />
             {tab === "rsvp" && (
@@ -123,7 +123,7 @@ function ViewResponse({ r, onClose, onEditGuest }: P & { onEditGuest: () => void
                     <p className="text-[13.5px] font-bold">Attendance Summary</p>
                     <InfoGrid items={[
                         { label: "RSVP Status", value: <span className={TONE_TEXT[STATE_META[r.rsvp.state].tone]}>{STATE_META[r.rsvp.state].label}</span> },
-                        { label: "Invitation Count", value: `${r.invite_count ?? 1} ${(r.invite_count ?? 1) === 1 ? "Guest" : "Guests"}` },
+                        { label: "Invitation Count", value: r.is_direct ? "Not on guest list" : `${r.invite_count ?? 1} ${(r.invite_count ?? 1) === 1 ? "Guest" : "Guests"}` },
                         { label: "Attending Count", value: r.rsvp.attending_count === null ? "—" : `${r.rsvp.attending_count} ${r.rsvp.attending_count === 1 ? "Guest" : "Guests"}` },
                         { label: "Response Type", value: responseType(r) },
                     ]} />
@@ -141,22 +141,25 @@ function ViewResponse({ r, onClose, onEditGuest }: P & { onEditGuest: () => void
             )}
             {tab === "guest" && (
                 <InfoGrid items={[
-                    { label: "Guest Type", value: guestTypeLabel(r.guest_type) },
+                    { label: "Guest Type", value: r.is_direct ? "Not on guest list" : guestTypeLabel(r.guest_type) },
                     { label: "Relationship", value: r.relationship || "—" },
                     { label: "Family Side", value: sideLabel(r.side) },
-                    { label: "Mobile Number", value: r.mobile ? `${r.dial_code || ""} ${r.mobile}`.trim() : "—" },
+                    { label: "Mobile Number", value: r.mobile ? `${r.dial_code || ""} ${r.mobile}${r.mobile_unverified ? " (not verified)" : ""}`.trim() : "—" },
                     { label: "Email Address", value: r.email || "—" },
+                    // The rest are guest list settings.
+                    ...(r.is_direct ? [] : [
                     { label: "Address", value: r.address_line1 || "—" },
                     { label: "Invite Count", value: `${r.invite_count ?? 1}` },
                     { label: "RSVP Required", value: r.rsvp_required === false ? "No" : "Yes" },
                     { label: "Invitation Channels", value: (r.invite_channels ?? []).map((c) => SOURCE_LABEL[c] ?? c).join(", ") || "—" },
                     { label: "Visibility Status", value: r.is_visible === false ? "Hidden" : "Visible" },
+                    ]),
                 ]} />
             )}
             {tab === "activity" && (
                 <div className="flex flex-col gap-2">
-                    <Timeline icon={Mail} title="Invitation Sent" sub={r.invited_at ? `via ${(r.invite_channels ?? []).map((c) => SOURCE_LABEL[c] ?? c).join(", ") || "share"}` : "Not sent yet"} at={r.invited_at ? fmt(r.invited_at, true) : null} />
-                    {r.rsvp.joined && <Timeline icon={UserRound} title="Joined the event" sub="Scanned the invitation QR" at={null} />}
+                    {!r.is_direct && <Timeline icon={Mail} title="Invitation Sent" sub={r.invited_at ? `via ${(r.invite_channels ?? []).map((c) => SOURCE_LABEL[c] ?? c).join(", ") || "share"}` : "Not sent yet"} at={r.invited_at ? fmt(r.invited_at, true) : null} />}
+                    {r.rsvp.joined && <Timeline icon={UserRound} title="Joined the event" sub={r.is_direct && r.rsvp.source !== "qr" ? "Added as a participant" : "Scanned the invitation QR"} at={r.is_direct ? fmt(r.created_at, true) : null} />}
                     {r.rsvp.answer && <Timeline icon={STATE_META[r.rsvp.state].icon} title={`Responded: ${STATE_META[r.rsvp.state].label}`} sub={responseType(r)} at={at ? fmt(at, true) : null} />}
                     {(profile.data?.notes ?? []).map((n) => <Timeline key={n.id} icon={FileText} title={n.title} sub={n.body?.replace(/<[^>]+>/g, "") ?? ""} at={fmt(n.created_at, true)} />)}
                 </div>
@@ -212,6 +215,8 @@ function SendReminder({ r, eventId, onClose }: P) {
         if (channels.includes("email") && !r.email) return toast.error("This guest has no email address.");
         if (channels.includes("whatsapp") && r.mobile) window.open(`https://wa.me/${phone}?text=${encodeURIComponent(text)}`, "_blank");
         if (channels.includes("email") && r.email) window.location.href = `mailto:${r.email}?subject=${encodeURIComponent(`RSVP reminder — ${info.name ?? ""}`)}&body=${encodeURIComponent(text)}`;
+        // Not on the guest list: there is no invitation to record it on.
+        if (r.is_direct) return onClose();
         // Recorded like an invitation (the time and channels), so the board shows it was sent.
         bulk.mutate({ guest_ids: [r.id], action: "invite", value: { channels, message: text } }, { onSuccess: onClose });
     };
@@ -221,7 +226,7 @@ function SendReminder({ r, eventId, onClose }: P) {
             footer={<><Button variant="outline" onClick={onClose}>Cancel</Button><Button disabled={bulk.isPending} onClick={send}><Send className="size-3.5" /> Send Reminder</Button></>}>
             <Summary r={r} />
             <FormField label="Reminder Channels" note="Choose how to send the reminder">
-                <CheckChoices boxed value={channels} onChange={setChannels} options={CHANNELS} />
+                <CheckChoices boxed value={channels} onChange={setChannels} options={r.is_direct ? CHANNELS.filter((c) => c.value !== "in_app") : CHANNELS} />
             </FormField>
             <FormField label="Reminder Template" note="Select a pre-written message template">
                 <Select value={kind} onValueChange={(v) => { setKind(v); setMessage(""); }}>
@@ -240,7 +245,7 @@ function SendReminder({ r, eventId, onClose }: P) {
             <FormField label="Message Preview">
                 <p className="whitespace-pre-line rounded-lg border border-primary/15 bg-primary/5 p-3 text-[12.5px]">{text}</p>
             </FormField>
-            <p className="text-[11.5px] text-muted-foreground">WhatsApp and Email open with the message ready to send. In-App reaches guests who joined the event.</p>
+            <p className="text-[11.5px] text-muted-foreground">WhatsApp and Email open with the message ready to send.{!r.is_direct && " In-App reaches guests who joined the event."}</p>
         </ActionSheet>
     );
 }
@@ -302,7 +307,7 @@ function UpdateStatus({ r, onClose, target: initial }: P & { target: RsvpAnswer 
                 {stateOf(target) === r.rsvp.state ? `The guest will remain marked as ${next.label}.` : `The guest will be marked as ${next.label}.`}
                 {" "}{r.rsvp.joined ? "This updates the response they gave in the app." : "They have not joined yet, so this is recorded as your answer for them."}
             </Notice>
-            {target === "no" && (
+            {target === "no" && !r.is_direct && (
                 <FormField label="Decline Reason" required>
                     <div className="flex flex-col gap-1.5">
                         {DECLINE.map((d) => (
@@ -333,10 +338,10 @@ function UpdateStatus({ r, onClose, target: initial }: P & { target: RsvpAnswer 
                 <Textarea value={note} maxLength={500} rows={2} placeholder="The guest's message, e.g. Looking forward to it!" onChange={(e) => setNote(e.target.value)} />
                 <CharCount value={note} max={500} />
             </FormField>
-            <FormField label="Admin Note" hint=" (Optional)">
+            {!r.is_direct && <FormField label="Admin Note" hint=" (Optional)">
                 <Textarea value={admin} maxLength={300} rows={2} placeholder="Add an internal note (visible only to event admins)." onChange={(e) => setAdmin(e.target.value)} />
                 <CharCount value={admin} max={300} />
-            </FormField>
+            </FormField>}
         </ActionSheet>
     );
 }
@@ -462,20 +467,20 @@ function DeleteResponse({ r, onClose }: P) {
     );
 }
 
-/** The ⋯ menu, in the design's order. */
+/** The ⋯ menu, in the design's order. Somebody not on the guest list has no guest to open, note or hide. */
 export function rsvpMenu(r: RsvpRow, open: (a: RsvpAction, target?: RsvpAnswer | "pending") => void, guest: (a: "view" | "edit") => void, show: () => void) {
     return [
         { label: "View Response", icon: Eye, onClick: () => open("response") },
-        { label: "View Guest", icon: UserRound, onClick: () => guest("view") },
-        { label: "Edit Guest", icon: Pencil, onClick: () => guest("edit") },
+        { label: "View Guest", icon: UserRound, onClick: () => guest("view"), hidden: r.is_direct },
+        { label: "Edit Guest", icon: Pencil, onClick: () => guest("edit"), hidden: r.is_direct },
         { label: "Send Reminder", icon: Send, onClick: () => open("reminder") },
         { label: "Mark as Confirmed", icon: CheckCircle2, onClick: () => open("status", "yes"), divider: true, hidden: r.rsvp.state === "confirmed" },
         { label: "Mark as Pending", icon: Clock, onClick: () => open("status", "pending"), hidden: r.rsvp.state === "pending" },
         { label: "Mark as Declined", icon: XCircle, onClick: () => open("status", "no"), hidden: r.rsvp.state === "declined" },
-        { label: "Add Note", icon: MessageSquare, onClick: () => open("note"), divider: true },
+        { label: "Add Note", icon: MessageSquare, onClick: () => open("note"), divider: true, hidden: r.is_direct },
         r.rsvp.hidden
             ? { label: "Show Response", icon: Bell, onClick: show }
-            : { label: "Hide Response", icon: Eye, onClick: () => open("hide") },
+            : { label: "Hide Response", icon: Eye, onClick: () => open("hide"), hidden: r.is_direct },
         { label: "Delete", icon: Trash2, onClick: () => open("delete"), danger: true, divider: true },
     ];
 }

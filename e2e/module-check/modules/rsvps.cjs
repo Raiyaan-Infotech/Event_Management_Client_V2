@@ -29,7 +29,7 @@ module.exports = async (k) => {
             madeGroup = c.body?.data?.group?.id ?? c.body?.data?.id ?? null;
             groups = [{ id: madeGroup }];
         }
-        const g = await api('/client/guests', { method: 'POST', body: JSON.stringify({ event_id: EVENT, first_name: NAME, last_name: null, mobile: MOBILE, dial_code: '+91', group_id: Number(groups[0].id) }) });
+        const g = await api('/client/guests', { method: 'POST', body: JSON.stringify({ event_id: EVENT, first_name: NAME, last_name: null, mobile: MOBILE, email: `qa-${MOBILE}@example.test`, dial_code: '+91', group_id: Number(groups[0].id) }) });
         guestId = g.body?.data?.guest?.id ?? g.body?.data?.id ?? null;
         expect(g.status < 300 && guestId, `could not add the test guest (${g.status} ${JSON.stringify(g.body?.message)})`);
         // An organizer answer makes the guest "invited", so it is in the normal list.

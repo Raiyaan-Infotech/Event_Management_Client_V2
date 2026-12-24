@@ -63,7 +63,7 @@ export function RsvpRecent({ eventId, onOpen }: { eventId: number; onOpen: () =>
                 const verb = x.state === "confirmed" ? (x.attending_count && x.attending_count > 1 ? `confirmed for ${x.attending_count} invitees.` : "confirmed their attendance.")
                     : x.state === "declined" ? "declined the invitation." : x.state === "maybe" ? "marked Maybe." : "is pending a response.";
                 return (
-                    <button key={`${x.guest_id}-${x.at}`} type="button" onClick={onOpen} className="flex items-start gap-2 text-left text-[12.5px] hover:text-primary">
+                    <button key={`${x.guest_id ?? `p${x.participant_id}`}-${x.at}`} type="button" onClick={onOpen} className="flex items-start gap-2 text-left text-[12.5px] hover:text-primary">
                         <m.icon className={cn("mt-0.5 size-3.5 shrink-0", TONE_TEXT[m.tone])} />
                         <span className="min-w-0 flex-1"><b>{x.name}</b> {verb}</span>
                         <span className="shrink-0 text-[11px] text-muted-foreground">{ago(x.at)}</span>

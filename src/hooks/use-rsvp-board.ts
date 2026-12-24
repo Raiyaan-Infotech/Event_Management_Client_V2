@@ -8,7 +8,8 @@ import type { Guest } from '@/hooks/use-guests';
 /**
  * RSVP board — the portal's "RSVP Responses" (web design 2026-11-04).
  * `GET /client/events/:id/rsvp-board`: one row per event guest with their
- * answer (from their participant row when they joined, else the organizer's).
+ * answer (from their participant row when they joined, else the organizer's),
+ * plus one row per person who joined by QR without being on the guest list.
  */
 
 export type RsvpState = 'confirmed' | 'pending' | 'declined' | 'maybe' | 'not_invited';
@@ -31,7 +32,13 @@ export interface RsvpInfo {
     hidden_reason: string | null;
 }
 
-export type RsvpRow = Guest & { rsvp: RsvpInfo };
+export type RsvpRow = Guest & {
+    rsvp: RsvpInfo;
+    /** Joined without being on the guest list: `id` is then minus the participant id, never a guest's. */
+    is_direct?: boolean;
+    guest_id?: number | null;
+    mobile_unverified?: boolean;
+};
 
 export interface RsvpBoard {
     rows: RsvpRow[];
@@ -39,11 +46,11 @@ export interface RsvpBoard {
     stats: {
         invited: number; responded: number; confirmed: number; pending: number; declined: number; maybe: number;
         responded_pct: number; confirmed_pct: number; pending_pct: number; declined_pct: number; maybe_pct: number;
-        not_invited: number; total_guests: number;
+        not_invited: number; total_guests: number; direct?: number;
     };
     tabs: Record<RsvpTab, number>;
     channels: { whatsapp: number; email: number; in_app: number };
-    recent: { guest_id: number; name: string; state: RsvpState; attending_count: number | null; at: string }[];
+    recent: { guest_id: number | null; participant_id?: number | null; name: string; state: RsvpState; attending_count: number | null; at: string }[];
 }
 
 export interface RsvpBoardParams {
