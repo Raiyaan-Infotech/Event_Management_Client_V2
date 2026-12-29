@@ -3041,7 +3041,6 @@ export function EventWizard({
                         data={{ ...invitationData, qrToken: exportEvent.qr_token }}
                         componentsOverride={compOverride ? Object.fromEntries(COMPONENT_KEYS.map((k) => [k, compOverride[k] ? 1 : 0])) : null}
                         orderOverride={orderOverride}
-                        className="w-[360px]"
                     />
                 </div>
             )}

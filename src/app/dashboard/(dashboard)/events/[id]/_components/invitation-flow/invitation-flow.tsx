@@ -310,7 +310,7 @@ export function InvitationFlow({ event, code }: { event: ClientEvent; code: stri
             {/* Off-screen copy of the card, captured as the invitation image after a save. */}
             {template && (
                 <div ref={exportRef} aria-hidden className="pointer-events-none fixed top-0" style={{ left: -10000 }} data-saving-image={savingImage || undefined}>
-                    <InvitationCard template={template} data={data} componentsOverride={design.components} orderOverride={design.component_order} className="w-[360px]" />
+                    <InvitationCard template={template} data={data} componentsOverride={design.components} orderOverride={design.component_order} />
                 </div>
             )}
         </div>

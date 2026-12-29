@@ -209,11 +209,11 @@ export async function downloadNodeAsImage(
 
 /**
  * Captures `node` as a PNG Blob — no download. For uploading the finished
- * invitation after a save (`useUploadInvitationImage`). 3x rather than the
- * download's 5x: this is shown on a phone screen, and 5x makes a file several
- * times larger for no visible gain there.
+ * invitation after a save (`useUploadInvitationImage`). Draw the card at its own
+ * width (248px): its text has fixed sizes, so a wider card comes out with small
+ * words and an empty middle. 5x, as the download: sharp on a 1080px phone.
  */
-export async function nodeToPngBlob(node: HTMLElement, pixelRatio = 3): Promise<Blob> {
+export async function nodeToPngBlob(node: HTMLElement, pixelRatio = 5): Promise<Blob> {
     return withInlinedImages(node, async () => {
         const blob = await toBlob(node, { pixelRatio, cacheBust: true });
         if (!blob) throw new Error('The invitation could not be rendered.');
