@@ -505,10 +505,8 @@ export function useUploadEventCover() {
 /**
  * Store the finished invitation (the card rendered to PNG) on a SAVED event.
  *
- * Silent by design: the wizard fires it after the save succeeds, with no toast
- * either way. The app's View Invitation shows this image; if the upload fails
- * the event is still saved and the app falls back to its drawn card, so an
- * error here is logged, never shown.
+ * No toast in here: the caller waits for it before moving on, and says so when
+ * it fails (the event itself is saved by then).
  */
 export function useUploadInvitationImage() {
     const qc = useQueryClient();

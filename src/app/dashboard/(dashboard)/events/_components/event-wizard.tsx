@@ -74,6 +74,7 @@ import { ImageCropDialog } from '@/components/common/image-crop-dialog';
 import { formatDate } from '@/lib/format';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { useEventHref } from "@/lib/event-workspace";
+import { designFromEvent, invitationDataFor } from "../[id]/_components/invitation-flow/shared";
 import { layoutYmd, useDateLayout } from "@/hooks/use-client-settings";
 
 /**
@@ -217,6 +218,17 @@ const TEMPLATE_TYPES = [
 
 const templateTypeLabel = (type: string | null | undefined) =>
     TEMPLATE_TYPES.find((t) => t.value === type)?.label ?? null;
+
+/** What the invitation card prints of an event. Another value here = its stored picture is out of date. */
+const CARD_FIELDS = [
+    "name", "host_one", "host_two", "tagline", "description",
+    "start_date", "end_date", "start_time", "end_time", "venue_name", "venue_address",
+    "organizer", "contact_phone", "footer_note",
+    "theme_id", "primary_color", "secondary_color", "qr_style", "qr_token",
+    "custom_image", "cover_image", "logo_image", "components", "component_order",
+] as const satisfies readonly (keyof ClientEvent)[];
+const cardChanged = (before: ClientEvent, after: ClientEvent) =>
+    CARD_FIELDS.some((k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(after[k] ?? null));
 
 /** Fallback only — the real list comes from `/client/event-options` (`timezones`). */
 const DEFAULT_TIME_ZONE = "(GMT +05:30) India Standard Time (Mumbai, Kolkata, New Delhi, Colombo)";
@@ -485,81 +497,112 @@ export function EventWizard({
         }
     };
 
+    // One request. Everything here is already narrowed to the client's plan by
+    // the backend, so the wizard cannot offer an option they have not paid for.
+    const options = useEventOptions(booking?.id ?? null);
+    const opts = options.data;
+
+    /*
+      ── THE FINISHED INVITATION, STORED BEFORE LEAVING ───────────────────
+      The card is drawn off-screen from the SAVED event, with its real QR, and
+      stored as `invitation_image`: the picture the emails, the app and the push
+      show. The page used to move on as soon as the event was saved, which
+      unmounted the card before it was captured, so the old picture stayed. Now
+      the save is only finished once the picture is stored; when that fails the
+      event stays saved and the client is asked to try again.
+    */
+    const uploadInvitation = useUploadInvitationImage();
+    /** The saved event whose card is being drawn and stored. */
+    const [exportEvent, setExportEvent] = useState<ClientEvent | null>(null);
+    /** Saved, but its picture could not be stored: asks to try again. */
+    const [pictureFailedFor, setPictureFailedFor] = useState<ClientEvent | null>(null);
+    /** The event as it was before the save, to see if its card changed. */
+    const beforeSave = useRef<ClientEvent | null>(null);
+    /** From pressing Save until the page has moved on (or the save failed): one save at a time. */
+    const saveRunning = useRef(false);
+    /** The event is saved; its splash and picture are still being stored. */
+    const [finishing, setFinishing] = useState(false);
+    const mounted = useRef(false);
+    useEffect(() => {
+        mounted.current = true;
+        return () => { mounted.current = false; };
+    }, []);
+
+    const needsPicture = (event: ClientEvent) => {
+        // Always, so saving the card again also repairs a missing picture.
+        if (section === "invitation") return true;
+        // A draft is not sent to anyone; it gets its picture when it is published.
+        if (event.status === "draft" && !event.invitation_image) return false;
+        const before = beforeSave.current;
+        return !before || before.status === "draft" || cardChanged(before, event);
+    };
+    /** False = not stored; the client has been told. */
+    const storePicture = async (event: ClientEvent) => {
+        setFinishing(true);
+        try {
+            const catalogue = opts ?? (await options.refetch({ throwOnError: true })).data;
+            // An old built-in design has no card to capture; the app draws its own.
+            if (!catalogue?.templates?.some((t) => t.code === event.theme_id)) return true;
+            setExportEvent(event);
+            // A beat for the card's QR and artwork to mount before capturing.
+            await new Promise((resolve) => window.setTimeout(resolve, 800));
+            await document.fonts.ready;
+            const card = exportCardRef.current?.querySelector<HTMLElement>("[data-invitation-card]");
+            if (!card) throw new Error("The invitation card is not on the page.");
+            await uploadInvitation.mutateAsync({ eventId: event.id, image: await nodeToPngBlob(card, { strict: true }) });
+            return true;
+        } catch (error) {
+            console.error("[event-wizard] invitation image not stored", error);
+            setFinishing(false);
+            // Left the page meanwhile: the question below cannot be shown any more.
+            if (mounted.current) setPictureFailedFor(event);
+            else toast.error("Your event is saved, but its invitation picture was not updated. Open Edit Event → Invitation Card and press Save.");
+            return false;
+        } finally {
+            setExportEvent(null);
+        }
+    };
+
     const afterSave = async (event: ClientEvent) => {
+        setFinishing(true);
         await storeSplash(event);
-        // Edit Event → Invitation Card saves the invitation image the same way the
-        // Invitations flow does (Jamal, 2026-11-18): the card with the event's real
-        // QR, rendered off-screen, stored as `invitation_image`.
-        if (section === "invitation") setExportEvent(event);
+        if (needsPicture(event) && !(await storePicture(event))) return;
+        finishSave(event);
+    };
+    /** Everything is stored (or the client goes on without the picture): move on. */
+    const finishSave = (event: ClientEvent) => {
+        // The client went to another page while the picture was stored: leave them there.
+        if (!mounted.current) return;
         // Saved from the Exit question: leave, not on to "Event Created".
         if (exitAfterSave.current) {
             exitAfterSave.current = false;
             // The draft on the server now holds the answers (My Events → Drafts → Continue setup).
             if (!isEdit && booking) clearBookingProgress(booking.id);
+            setFinishing(true); // busy until the next page is shown
             router.push(wsHref(isEdit ? hubHref : "/dashboard/events"));
             return;
         }
-        if (section) {
-            if (embedded) return; // saved in place — the page shows the new values
+        if (section && !embedded) {
+            setFinishing(true);
             router.push(wsHref(`/dashboard/events/${event.id}/edit`));
             return;
         }
+        saveRunning.current = false;
+        setFinishing(false);
+        if (section) return; // embedded: saved in place — the page shows the new values
         if (!isEdit && booking) clearBookingProgress(booking.id);
         setCreated(event);
         setStep(S_CREATED);
     };
+    const retryPicture = async (event: ClientEvent) => {
+        if (!(await storePicture(event))) return;
+        setPictureFailedFor(null);
+        toast.success("Invitation picture updated.");
+        finishSave(event);
+    };
     const createEvent = useCreateEvent((event) => void afterSave(event));
     const updateEvent = useUpdateEvent((event) => void afterSave(event));
-    const saving = createEvent.isPending || updateEvent.isPending;
-
-    /*
-      ── THE FINISHED INVITATION, STORED SILENTLY ─────────────────────────
-      Once the save lands, step 6 shows the real card (with its live QR). It is
-      rendered to PNG here and stored on the event (`invitation_image`), which
-      is what the mobile app's View Invitation shows. No toast, no spinner: the
-      event is already saved, and a failed upload only means the app falls back
-      to its drawn card until the next save. Once per saved version, keyed on
-      id + updated_at, so a re-render does not upload twice.
-    */
-    const uploadInvitation = useUploadInvitationImage();
-    const uploadedFor = useRef<string | null>(null);
-    /** The saved event whose card is being captured (Edit Event → Invitation Card). */
-    const [exportEvent, setExportEvent] = useState<ClientEvent | null>(null);
-    useEffect(() => {
-        if (!exportEvent) return;
-        const timer = window.setTimeout(async () => {
-            const card = exportCardRef.current?.querySelector<HTMLElement>("[data-invitation-card]");
-            try {
-                if (card) await uploadInvitation.mutateAsync({ eventId: exportEvent.id, image: await nodeToPngBlob(card) });
-            } catch (error) {
-                console.error("[event-wizard] invitation image not stored", error);
-            } finally {
-                setExportEvent(null);
-            }
-        }, 800);
-        return () => window.clearTimeout(timer);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [exportEvent]);
-    useEffect(() => {
-        if (step !== S_CREATED || !created?.id) return;
-        const key = `${created.id}:${created.updated_at ?? ""}`;
-        if (uploadedFor.current === key) return;
-        uploadedFor.current = key;
-
-        // A beat for the card's QR and artwork to mount before capturing.
-        const timer = window.setTimeout(async () => {
-            const card = exportCardRef.current?.querySelector<HTMLElement>("[data-invitation-card]");
-            if (!card) return;
-            try {
-                const image = await nodeToPngBlob(card);
-                await uploadInvitation.mutateAsync({ eventId: created.id, image });
-            } catch (error) {
-                console.error("[event-wizard] invitation image not stored", error);
-            }
-        }, 800);
-        return () => window.clearTimeout(timer);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [step, created?.id, created?.updated_at]);
+    const saving = createEvent.isPending || updateEvent.isPending || finishing || !!pictureFailedFor;
 
     /**
      * Prefill from the loaded row, exactly once.
@@ -702,11 +745,6 @@ export function EventWizard({
     // (Single Day themes always; Multi Day ones with a design for every day).
     const usableThemeCount = (homeTemplates.data?.templates ?? [])
         .filter((t) => !themeUnfitReason(t, eventDayCount(form.start_date, form.end_date))).length;
-
-    // One request. Everything here is already narrowed to the client's plan by
-    // the backend, so the wizard cannot offer an option they have not paid for.
-    const options = useEventOptions(booking?.id ?? null);
-    const opts = options.data;
 
     /**
      * The menus on offer for THIS event: what the plan grants, narrowed to the
@@ -952,6 +990,13 @@ export function EventWizard({
     // The card drawn with the event's own secondary colour on top of the template's.
     const cardTemplate = artwork.kind === "template"
         ? { ...artwork.template, secondary_color: form.secondary_color || artwork.template.secondary_color }
+        : null;
+
+    /** The saved event's card as Send Invitation draws it, so both store the same picture. */
+    const exportDesign = exportEvent ? designFromEvent(exportEvent) : null;
+    const exportArtwork = exportDesign ? resolveArtwork(exportDesign.theme_id, opts?.templates, exportDesign.custom_image) : null;
+    const exportTemplate = exportDesign && exportArtwork?.kind === "template"
+        ? { ...exportArtwork.template, secondary_color: exportDesign.secondary_color || exportArtwork.template.secondary_color }
         : null;
 
     /**
@@ -1228,7 +1273,7 @@ export function EventWizard({
 
     /** Step 5's actual save, run only once the review screen is confirmed. */
     const submitEvent = (statusOverride?: string) => {
-        if (saving) return;
+        if (saving || saveRunning.current) return;
         {
             const draftTimes = statusOverride === "draft" && !isEdit && !!booking;
             const payload = {
@@ -1299,8 +1344,11 @@ export function EventWizard({
                 component_order: orderOverride,
             };
 
-            if (isEdit && eventId) updateEvent.mutate({ id: eventId, data: payload });
-            else createEvent.mutate(payload);
+            saveRunning.current = true;
+            beforeSave.current = existing.data ?? null;
+            const onError = () => { saveRunning.current = false; };
+            if (isEdit && eventId) updateEvent.mutate({ id: eventId, data: payload }, { onError });
+            else createEvent.mutate(payload, { onError });
             // onDone advances to step 6
         }
     };
@@ -1547,7 +1595,8 @@ export function EventWizard({
                         null
                     )}
 
-                    <div className={section && !embedded ? "mt-6" : ""}>
+                    {/* Not editable while a save runs: what was typed then would be lost. */}
+                    <div className={section && !embedded ? "mt-6" : ""} inert={saving}>
                         {/* ── Step 1 — real taxonomy ─────────────────────────── */}
                         {step === S_TYPE && (
                             // Full card width, not capped: three selects in a row
@@ -2952,7 +3001,7 @@ export function EventWizard({
 
                     {/* Nav — hidden on the success step, which has its own action. */}
                     {(step < S_CREATED || !!section) && (
-                        <div className="mt-5 flex items-center justify-between gap-3 border-t border-border pt-4">
+                        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                             {embedded && pageIndex <= 0 && <span />}
                             <Button
                                 variant="outline"
@@ -2974,7 +3023,7 @@ export function EventWizard({
                                 <FontAwesomeIcon icon={faArrowLeft} className="mr-2 !size-[12px]" />
                                 {step === S_CARD_SETTINGS ? "Back to Preview" : sectionPages && pageIndex <= 0 ? "Cancel" : "Back"}
                             </Button>
-                            <div className="ml-auto flex items-center gap-2">
+                            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                             {section === "invitation" && step === S_PREVIEW && (
                                 <Button
                                     variant="outline"
@@ -3001,8 +3050,10 @@ export function EventWizard({
                             <Button
                                 onClick={goNext}
                                 disabled={saving}
+                                aria-busy={saving}
                                 className="h-10 rounded-md px-5 text-[13px] font-semibold"
                             >
+                                {saving && <Loader2 className="size-4 animate-spin" />}
                                 {saving
                                     ? (isEdit ? "Saving Changes..." : "Creating Event...")
                                     : step === S_CARD_SETTINGS
@@ -3034,16 +3085,51 @@ export function EventWizard({
             </div>
 
             {/* Off-screen copy of the saved card, captured as the invitation image. */}
-            {exportEvent && cardTemplate && (
+            {exportEvent && exportDesign && exportTemplate && (
                 <div ref={exportCardRef} aria-hidden className="pointer-events-none fixed top-0" style={{ left: -10000 }}>
                     <InvitationCard
-                        template={cardTemplate}
-                        data={{ ...invitationData, qrToken: exportEvent.qr_token }}
-                        componentsOverride={compOverride ? Object.fromEntries(COMPONENT_KEYS.map((k) => [k, compOverride[k] ? 1 : 0])) : null}
-                        orderOverride={orderOverride}
+                        template={exportTemplate}
+                        data={invitationDataFor(exportEvent, exportDesign)}
+                        componentsOverride={exportDesign.components}
+                        orderOverride={exportDesign.component_order}
                     />
                 </div>
             )}
+
+            {/* No ✕ and no click-away: leaving is one of the two answers. */}
+            <Dialog open={!!pictureFailedFor}>
+                <DialogContent className="sm:max-w-md" showCloseButton={false}>
+                    <DialogHeader>
+                        <DialogTitle className="text-[15px]">Event saved, but not its invitation picture</DialogTitle>
+                        <DialogDescription className="text-[13px]">
+                            Your changes are saved. The picture of the invitation card, which guests see in the email and the app, could not be updated. Check your connection and try again.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter className="gap-2 sm:gap-2">
+                        <Button
+                            variant="outline"
+                            className="h-10 rounded-md text-[13px]"
+                            disabled={finishing}
+                            onClick={() => {
+                                if (!pictureFailedFor) return;
+                                setPictureFailedFor(null);
+                                finishSave(pictureFailedFor);
+                            }}
+                        >
+                            Continue Without It
+                        </Button>
+                        <Button
+                            className="h-10 rounded-md text-[13px] font-semibold"
+                            disabled={finishing}
+                            aria-busy={finishing}
+                            onClick={() => { if (pictureFailedFor) void retryPicture(pictureFailedFor); }}
+                        >
+                            {finishing && <Loader2 className="size-4 animate-spin" />}
+                            {finishing ? "Trying Again..." : "Try Again"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
             <DeletePopup
                 open={discardOpen} onClose={() => setDiscardOpen(false)}

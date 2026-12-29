@@ -1,5 +1,5 @@
 import { toBlob, toPng, toSvg } from 'html-to-image';
-import { api } from '@/lib/api-client';
+import { api, ApiError } from '@/lib/api-client';
 
 /**
  * Downloads a rendered invitation card as a PNG or SVG file.
@@ -61,7 +61,7 @@ function waitForImages(root: HTMLElement): Promise<void[]> {
  * external to inline, and sending them through the proxy would be a round trip
  * to be told what we already know.
  */
-async function toDataUri(url: string, cache: Map<string, string>): Promise<string> {
+async function toDataUri(url: string, cache: Map<string, string>, strict = false): Promise<string> {
     if (!url || url.startsWith('data:') || url.startsWith('blob:')) return url;
     const cached = cache.get(url);
     if (cached) return cached;
@@ -71,7 +71,10 @@ async function toDataUri(url: string, cache: Map<string, string>): Promise<strin
         const dataUri = result?.dataUri ?? url;
         cache.set(url, dataUri);
         return dataUri;
-    } catch {
+    } catch (error) {
+        // `strict`: the server was not reached, so trying again can work. A file
+        // that is really gone never blocks the picture.
+        if (strict && error instanceof ApiError && [0, 401, 429, 502, 503, 504].includes(error.status)) throw error;
         // Best-effort: leave the original URL rather than failing the whole
         // export over one broken asset (a deleted file, a stale link). The
         // download then loses that one image instead of producing nothing.
@@ -80,7 +83,7 @@ async function toDataUri(url: string, cache: Map<string, string>): Promise<strin
 }
 
 /** Swaps external images under `node` to data URIs, captures, restores the DOM. */
-async function withInlinedImages<T>(node: HTMLElement, capture: () => Promise<T>): Promise<T> {
+async function withInlinedImages<T>(node: HTMLElement, capture: () => Promise<T>, strict = false): Promise<T> {
     const cache = new Map<string, string>();
     const imgs = Array.from(node.querySelectorAll('img'));
     const bgEls = backgroundImageElements(node);
@@ -93,7 +96,7 @@ async function withInlinedImages<T>(node: HTMLElement, capture: () => Promise<T>
         await Promise.all([
             ...imgs.map(async (img) => {
                 originalImgSrc.set(img, img.src);
-                const inlined = await toDataUri(img.src, cache);
+                const inlined = await toDataUri(img.src, cache, strict);
                 // `data-tint`: the card draws this image in one colour.
                 const tinted = img.dataset.tint ? await tintDataUri(inlined, img.dataset.tint) : null;
                 if (tinted) {
@@ -107,7 +110,7 @@ async function withInlinedImages<T>(node: HTMLElement, capture: () => Promise<T>
                 originalBg.set(el, original);
                 const match = URL_IN_CSS.exec(original);
                 if (!match) return;
-                const inlined = await toDataUri(match[2], cache);
+                const inlined = await toDataUri(match[2], cache, strict);
                 el.style.backgroundImage = original.replace(match[2], inlined);
             }),
         ]);
@@ -212,13 +215,15 @@ export async function downloadNodeAsImage(
  * invitation after a save (`useUploadInvitationImage`). Draw the card at its own
  * width (248px): its text has fixed sizes, so a wider card comes out with small
  * words and an empty middle. 5x, as the download: sharp on a 1080px phone.
+ * `strict` fails when the card's artwork could not be fetched (no connection),
+ * instead of returning a card without it.
  */
-export async function nodeToPngBlob(node: HTMLElement, pixelRatio = 5): Promise<Blob> {
+export async function nodeToPngBlob(node: HTMLElement, { strict = false } = {}): Promise<Blob> {
     return withInlinedImages(node, async () => {
-        const blob = await toBlob(node, { pixelRatio, cacheBust: true });
+        const blob = await toBlob(node, { pixelRatio: 5, cacheBust: true });
         if (!blob) throw new Error('The invitation could not be rendered.');
         return blob;
-    });
+    }, strict);
 }
 
 /**
