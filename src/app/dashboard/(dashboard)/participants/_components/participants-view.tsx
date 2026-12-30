@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Ban, Check, CheckCircle2, Clock, Download, Gauge, Plus, Search, Settings, Users } from "lucide-react";
+import { Ban, Check, CheckCircle2, Clock, Download, Flag, Gauge, Plus, Search, Settings, Users } from "lucide-react";
 import { ParticipantSettingsDialog } from "../../events/[id]/_components/settings-panel";
 import { useSettingsParam } from "../../events/[id]/_components/event-tabs";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,8 @@ import { useDateFormatter } from "@/hooks/use-client-settings";
 import { useClientEvent } from "@/hooks/use-client-events";
 import { useGuest, useGuests, useParticipantCapacity } from "@/hooks/use-guests";
 import { ParticipantForm } from "./participant-form";
-import { useEventParticipants, useSaveParticipant, type ParticipantRow } from "@/hooks/use-event-participants";
+import { ParticipantReports } from "./participant-reports";
+import { useEventParticipants, useEventReports, useSaveParticipant, type ParticipantRow } from "@/hooks/use-event-participants";
 import {
     AccessPill, InvitePill, LinkedPill, ParticipantSheet, RsvpPill, accessOf, participantMenu, type PAction,
 } from "./participant-actions";
@@ -34,8 +35,10 @@ import { downloadCsv } from "@/lib/csv";
  * Delete — slide-in panels). Add Participant: from Guest or Manually.
  * Block = no event features in the app and no re-join; Hide = out of this list
  * and the app directory (clientParticipant.service, 2026-11-04).
+ * Reports tab (2026-12-30): participants reported in the app; Block is the same panel.
  */
 type Tab = "all" | "active" | "pending" | "blocked" | "hidden";
+type View = Tab | "reports";
 type Sort = "joined_desc" | "joined_asc" | "name_asc" | "name_desc";
 const PAGE = 10;
 const SORTS: { value: Sort; label: string }[] = [
@@ -59,7 +62,7 @@ export function ParticipantsView({ eventId }: { eventId: number }) {
     const capacity = useParticipantCapacity(eventId);
     const save = useSaveParticipant();
     const eventName = useClientEvent(eventId).data?.name;
-    const [tab, setTab] = useState<Tab>("all");
+    const [tab, setTab] = useState<View>("all");
     const [search, setSearch] = useState("");
     const [sort, setSort] = useState<Sort>("joined_desc");
     const [page, setPage] = useState(1);
@@ -69,12 +72,14 @@ export function ParticipantsView({ eventId }: { eventId: number }) {
     const [pickGuest, setPickGuest] = useState(false);
     const [settingsOpen, setSettingsOpen] = useSettingsParam();
 
+    const openReports = useEventReports(eventId, "open", 1).data?.counts.open;
+
     const rows = useMemo(() => list.data ?? [], [list.data]);
     const count = (t: Tab) => rows.filter((p) => inTab(p, t)).length;
     const shown = useMemo(() => {
         const q = search.trim().toLowerCase();
         return rows
-            .filter((p) => inTab(p, tab) && (!q || [p.name, p.email, p.mobile, p.relationship].some((v) => String(v ?? "").toLowerCase().includes(q))))
+            .filter((p) => tab !== "reports" && inTab(p, tab) && (!q || [p.name, p.email, p.mobile, p.relationship].some((v) => String(v ?? "").toLowerCase().includes(q))))
             .sort(SORT_FN[sort]);
     }, [rows, tab, search, sort]);
     const current = Math.min(page, Math.max(1, Math.ceil(shown.length / PAGE)));
@@ -122,22 +127,25 @@ export function ParticipantsView({ eventId }: { eventId: number }) {
 
             <div className="flex flex-wrap items-center gap-3">
                 <div className="min-w-0 flex-1">
-                    <CountTabs<Tab> value={tab} onChange={(v) => { setTab(v); setPage(1); }} stretch={false}
+                    <CountTabs<View> value={tab} onChange={(v) => { setTab(v); setPage(1); }} stretch={false}
                         tabs={[
                             { value: "all", label: "All Participants", count: count("all") },
                             { value: "active", label: "Active", count: count("active") },
                             { value: "pending", label: "Pending", count: count("pending") },
                             { value: "blocked", label: "Blocked", count: count("blocked") },
                             { value: "hidden", label: "Hidden", count: count("hidden") },
+                            { value: "reports", label: "Reports", count: openReports, icon: Flag },
                         ]} />
                 </div>
-                <Toolbar>
+                {tab !== "reports" && <Toolbar>
                     <SearchBox value={search} onChange={(v) => { setSearch(v); setPage(1); }} placeholder="Search participants..." className="min-w-[180px]" />
                     <SortSelect value={sort} onChange={(v) => { setSort(v); setPage(1); }} options={SORTS} className="w-[220px]" />
-                </Toolbar>
+                </Toolbar>}
             </div>
 
-            <ListCard icon={Users} title="Participant List" count={shown.length}>
+            {tab === "reports" ? (
+                <ParticipantReports eventId={eventId} onBlock={(id) => setAct({ a: "block", id })} />
+            ) : <><ListCard icon={Users} title="Participant List" count={shown.length}>
                 {list.isLoading ? (
                     <div className="flex flex-col gap-3 p-4">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-11 w-full" />)}</div>
                 ) : pageRows.length === 0 ? (
@@ -186,7 +194,7 @@ export function ParticipantsView({ eventId }: { eventId: number }) {
                 )}
             </ListCard>
 
-            <Pager page={current} pageSize={PAGE} total={shown.length} onPage={setPage} noun="participants" />
+            <Pager page={current} pageSize={PAGE} total={shown.length} onPage={setPage} noun="participants" /></>}
 
             <ParticipantSheet action={act?.a ?? null} p={selected} eventId={eventId}
                 onClose={() => setAct(null)} onSwitch={(a) => setAct((x) => (x ? { ...x, a } : x))} />

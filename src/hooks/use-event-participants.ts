@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { api, ApiError } from '@/lib/api-client';
 import type { Participant } from '@/hooks/use-guests';
@@ -122,6 +122,49 @@ export function useSaveParticipant(onDone?: (p: ParticipantRow) => void) {
             onDone?.(p);
         },
         onError: (e) => report(e, 'Could not save the participant.'),
+    });
+}
+
+/** A participant reported by another one in the app (2026-12-30). Who reported is never sent here. */
+export interface EventReport {
+    id: number;
+    status: 'open' | 'closed';
+    reason_label: string;
+    note: string | null;
+    times_reported: number;
+    created_at: string;
+    last_reported_at: string;
+    closed_at: string | null;
+    closed_by: string | null;
+    reported: { name: string; name_now: string | null; photo_now: string | null };
+    /** Where they stand in the event now; `left` = removed, nobody to block. */
+    participant: { state: 'in_event' | 'left'; id: number | null; is_blocked: boolean; block_reason: string | null };
+}
+
+interface EventReportPage {
+    rows: EventReport[];
+    counts: Record<'open' | 'closed', number>;
+    pagination: { page: number; limit: number; totalItems: number; totalPages: number };
+}
+
+/** Under KEY, so blocking or removing somebody refreshes the reports too. */
+export function useEventReports(eventId: number, status: 'open' | 'closed', page: number) {
+    return useQuery({
+        queryKey: [...KEY, 'reports', eventId, status, page],
+        placeholderData: keepPreviousData,
+        retry: false,
+        queryFn: () => api.get<EventReportPage>(`/client/events/${eventId}/participant-reports`, { status, page, limit: 10 }),
+    });
+}
+
+export function useSetReportStatus(eventId: number) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: ({ id, status }: { id: number; status: 'open' | 'closed' }) =>
+            api.patch(`/client/events/${eventId}/participant-reports/${id}/status`, { status }),
+        onSuccess: (_d, { status }) => { toast.success(status === 'closed' ? 'Report closed.' : 'Report opened again.'); },
+        onError: (e) => report(e, 'Could not change the report.'),
+        onSettled: () => qc.invalidateQueries({ queryKey: [...KEY, 'reports', eventId] }),
     });
 }
 
