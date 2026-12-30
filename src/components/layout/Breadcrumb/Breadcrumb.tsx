@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, useMemo } from "react";
 import { navMain } from "@/lib/navigation";
+import { APP_NAME } from "@/lib/brand";
 import { useClientEvent } from "@/hooks/use-client-events";
 
 /** An event id in the path (/events/36/…, /messages/notification-templates/36): its name is shown instead. */
@@ -68,7 +69,7 @@ export default function Breadcrumb({ inline = false }: { inline?: boolean } = {}
       segments.forEach((segment, index) => {
         const url = `/dashboard/${segments.slice(0, index + 1).join("/")}`;
         // Known words keep their own spelling ("rsvps" → "RSVPs", not "Rsvps").
-        const NAMES: Record<string, string> = { rsvps: "RSVPs", billing: "Subscription" };
+        const NAMES: Record<string, string> = { rsvps: "RSVPs", billing: "Subscription", support: `${APP_NAME} Support` };
         // The event's id → its name ("36" → "Jamal And Fahmi"); the id stays until it loads.
         const label = eventName && eventId !== null && segment === String(eventId)
           ? eventName

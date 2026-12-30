@@ -22,6 +22,7 @@ import {
 } from "@/components/module-kit";
 import type { Tone } from "@/components/module-kit/tones";
 import { cn } from "@/lib/utils";
+import { DayPill, dayStart, timeOf, useFitHeight } from "@/components/common/chat-parts";
 import { useLeaveWarning } from "@/hooks/use-leave-warning";
 import { mediaUrl } from "@/lib/media-url";
 import type { ClientEvent } from "@/hooks/use-client-events";
@@ -72,10 +73,7 @@ type Thread = {
     hideNote: string | null;
 };
 
-export const timeOf = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }) : "");
 const ms = (iso: string | null | undefined) => (iso ? new Date(iso).getTime() : 0);
-export const dayStart = (t: number) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); };
-
 /** "10:24 AM" today, "Yesterday", else "02 Nov". */
 export function listTime(t: number) {
     if (!t) return "";
@@ -83,15 +81,6 @@ export function listTime(t: number) {
     if (t >= today) return new Date(t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
     if (t >= today - 86400000) return "Yesterday";
     return new Date(t).toLocaleDateString(undefined, { day: "2-digit", month: "short" });
-}
-
-/** The pill between days: "Today, 10 Nov 2026". */
-function dayLabel(t: number) {
-    const full = new Date(t).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
-    const today = dayStart(Date.now());
-    if (t >= today) return `Today, ${full}`;
-    if (t >= today - 86400000) return `Yesterday, ${full}`;
-    return full;
 }
 
 const previewOf = (w: Wish) => w.message || (w.post_type === "video" ? "🎥 Video" : w.post_type === "image" ? "📷 Photo" : "");
@@ -180,30 +169,6 @@ export function ChatAvatar({ name, photo, size, online }: { name: string; photo:
             {online && <span className="absolute right-0 bottom-0 size-3 rounded-full border-2 border-card bg-success" aria-label="Online" />}
         </span>
     );
-}
-
-/**
- * The chat's height = what is left of the screen below its top (Jamal: "fit that view" — no page
- * scroll to reach the message box). Worked out on load and on resize; 420 px at the least.
- */
-export function useFitHeight() {
-    const ref = useRef<HTMLDivElement>(null);
-    const [value, setValue] = useState<number | undefined>(undefined);
-    useEffect(() => {
-        const fit = () => {
-            const el = ref.current;
-            if (!el) return;
-            // Top of the box as if the page were scrolled to the top (the window or the dashboard's own scroller).
-            let scrolled = window.scrollY;
-            for (let p = el.parentElement; p; p = p.parentElement) scrolled += p.scrollTop;
-            const top = el.getBoundingClientRect().top + scrolled;
-            setValue(Math.max(420, Math.floor(window.innerHeight - top - 16)));
-        };
-        fit();
-        window.addEventListener("resize", fit);
-        return () => window.removeEventListener("resize", fit);
-    }, []);
-    return [ref, value] as const;
 }
 
 export function WishesChat({ event, data, wishes, view, onView, bubbleActions, onPanel }: {
@@ -475,14 +440,6 @@ function ThreadView({ eventId, thread, participant, bubbleActions, onPanel, onBa
 
             <Composer eventId={eventId} thread={thread} replyTo={replyTo} onClearReply={() => setReplyTo(null)} />
         </>
-    );
-}
-
-export function DayPill({ at }: { at: number }) {
-    return (
-        <div className="flex justify-center py-1">
-            <span className="rounded-full border border-border bg-card px-3 py-1 text-[10.5px] font-semibold text-muted-foreground shadow-xs">{dayLabel(at)}</span>
-        </div>
     );
 }
 

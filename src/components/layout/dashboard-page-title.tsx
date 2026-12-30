@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { usePageTitle } from "@/hooks/use-page-title";
+import { APP_NAME } from "@/lib/brand";
 
 /**
  * Tab titles of the dashboard's CLIENT pages, by path — the same words as each
@@ -47,6 +48,7 @@ const TITLES: Record<string, string> = {
     "/settings/security/devices": "Authorized Devices",
     "/settings/security/sessions": "Active Sessions",
     "/settings/security/two-factor": "Two-Factor Authentication",
+    "/support": `${APP_NAME} Support`,
     "/templates": "Templates",
 };
 

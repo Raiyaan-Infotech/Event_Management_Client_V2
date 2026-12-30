@@ -46,9 +46,11 @@ export function GlobalLoader() {
     const fetching = useIsFetching({
         predicate: (q) => q.state.data === undefined && !(q.queryKey[0] === "client" && q.queryKey[1] === "me")
             // A search that keeps the last rows on screen is not a first load either.
-            && !q.observers.some((o) => o.getCurrentResult().isPlaceholderData),
+            && !q.observers.some((o) => o.getCurrentResult().isPlaceholderData)
+            // `meta.quiet`: shows its own state where it is (the support chat and its sidebar number).
+            && !q.meta?.quiet,
     });
-    const mutating = useIsMutating();
+    const mutating = useIsMutating({ predicate: (m) => !m.meta?.quiet });
     const busy = fetching + mutating > 0;
 
     const [visible, setVisible] = useState(false);

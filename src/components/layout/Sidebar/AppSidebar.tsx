@@ -26,8 +26,20 @@ import {
     useSidebar,
 } from "@/components/ui/sidebar"
 import { cn } from "@/lib/utils"
-import { navMain, grantedSections } from "@/lib/navigation"
+import { navMain, grantedSections, SUPPORT_URL } from "@/lib/navigation"
 import { useEventOptions } from "@/hooks/use-client-portal"
+import { useSupportAvailable, useSupportUnread } from "@/hooks/use-support-chat"
+
+/** Unread answers of the EventInvit team. Its own component, so a new number does not redraw the menu. */
+function SupportUnread() {
+    const { data: count } = useSupportUnread()
+    if (!count) return null
+    return (
+        <span className="ml-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground ring-1 ring-primary-foreground/60 group-data-[collapsible=icon]:absolute group-data-[collapsible=icon]:top-0 group-data-[collapsible=icon]:right-0 group-data-[collapsible=icon]:h-4 group-data-[collapsible=icon]:min-w-4 group-data-[collapsible=icon]:px-1 group-data-[collapsible=icon]:text-[10px]">
+            {count > 99 ? "99+" : count}<span className="sr-only"> unread</span>
+        </span>
+    )
+}
 
 /**
  * Client portal sidebar.
@@ -45,6 +57,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     const [openMenu, setOpenMenu] = React.useState<string | null>(null)
     const [mounted, setMounted] = React.useState(false)
     const options = useEventOptions()
+    const hasSupport = useSupportAvailable()
 
     /**
      * The entries this client's PLAN allows.
@@ -55,8 +68,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
      */
     const visibleNav = React.useMemo(() => {
         const granted = grantedSections(options.data)
-        return navMain.filter((item) => !item.section || (options.data && granted.has(item.section)))
-    }, [options.data])
+        return navMain.filter((item) => (!item.section || (options.data && granted.has(item.section)))
+            && (item.url !== SUPPORT_URL || hasSupport))
+    }, [options.data, hasSupport])
 
     React.useEffect(() => setMounted(true), [])
 
@@ -173,6 +187,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                                                     <FontAwesomeIcon icon={item.icon} className="!size-4 shrink-0" />
                                                 )}
                                                 <span className="truncate">{item.title}</span>
+                                                {item.url === SUPPORT_URL ? <SupportUnread /> : null}
                                             </Link>
                                         </SidebarMenuButton>
                                     </SidebarMenuItem>

@@ -19,12 +19,14 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ProfileAvatar } from '@/components/common/profile-avatar';
 import { useDateFormatter } from '@/hooks/use-client-settings';
+import { useSupportAvailable } from '@/hooks/use-support-chat';
 import { useBillingOverview, usePaymentMethods } from '@/hooks/use-billing';
 import { PreferencesTab } from './_components/preferences-tab';
 import { NotificationsTab } from './_components/notifications-tab';
 import { SecurityTab } from './_components/security-tab';
 import { useClientProfile, useRequestMobileCode, useUpdateProfile } from '@/hooks/use-client-portal';
 import { apiErrorCode } from '@/lib/api-client';
+import { SUPPORT_URL } from '@/lib/navigation';
 import { WEBSITE_URL } from '@/lib/site';
 import { MobileCodeDialog, type MobileCodeRequest } from './_components/mobile-code-dialog';
 import { toast } from 'sonner';
@@ -429,11 +431,12 @@ function QuickLinks() {
     // `href`: the website's contact page. The others have no page yet and say
     // so — a shortcut that lands on a dead route reads as broken.
     const contact = WEBSITE_URL ? `${WEBSITE_URL}/contact` : undefined;
+    const hasSupport = useSupportAvailable();
     const links: { icon: React.ReactNode; title: string; body: string; href?: string }[] = [
         { icon: <Download className="size-4" />, title: 'Download My Data', body: 'Get a copy of your account data' },
         { icon: <Users className="size-4" />, title: 'Invite Team Members', body: 'Collaborate with your team' },
         { icon: <HelpCircle className="size-4" />, title: 'Help Center', body: 'Ask us how something works', href: contact },
-        { icon: <MessageSquare className="size-4" />, title: 'Contact Support', body: 'Get in touch with our team', href: contact },
+        { icon: <MessageSquare className="size-4" />, title: 'Contact Support', body: 'Get in touch with our team', href: hasSupport ? SUPPORT_URL : contact },
     ];
 
     return (
@@ -456,6 +459,9 @@ function QuickLinks() {
                                     : <Badge variant="secondary" className="shrink-0 text-[10px]">Soon</Badge>}
                             </>
                         );
+                        if (l.href === SUPPORT_URL) {
+                            return <Link key={l.title} href={l.href} className="-m-1.5 flex items-center gap-3 rounded-md p-1.5 hover:bg-muted/50">{inner}</Link>;
+                        }
                         return l.href ? (
                             <a key={l.title} href={l.href} target="_blank" rel="noopener noreferrer" className="-m-1.5 flex items-center gap-3 rounded-md p-1.5 hover:bg-muted/50">
                                 {inner}
