@@ -37,10 +37,10 @@ import { downloadCsv } from "@/lib/csv";
  * Metrics, no Duplicate.
  *
  * Opened / Clicked: Email = open picture + link click; In-App = read + button;
- * Push = tapped (clicked = opened). WhatsApp = only "sent": nothing tells us yet whether
- * the phone got it, so it never reads Delivered or Opened. RSVP = recipients who replied after it went out.
- * Percentages are of the delivered count (RSVP: of the sent count); Delivered's is of the
- * recipients whose delivery can be known.
+ * Push = tapped (clicked = opened). WhatsApp = View Invitation tapped (clicked = opened);
+ * nothing tells us yet whether the phone got it or the guest only read it, so it never reads
+ * Delivered or "not opened". RSVP = recipients who replied after it went out.
+ * Percentages are of the sent count; Delivered's is of the recipients whose delivery can be known.
  */
 
 const CHANNEL_META: Record<InviteChannel, { label: string; tab: string; cls: string; icon: React.ReactNode }> = {
@@ -193,8 +193,8 @@ export function InvitationHistory({
     const cards = [
         { label: "Total Invitations", value: stats?.campaigns ?? 0, icon: Send, tint: "bg-primary/10 text-primary", box: "border-primary/15 bg-primary/[0.04]" },
         { label: "Delivered", value: stats?.delivered ?? 0, rate: stats ? pct(stats.delivered, stats.trackable ?? stats.recipients) : null, icon: CheckCircle2, tint: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15", box: "border-emerald-200/70 bg-emerald-50/50 dark:border-emerald-500/20 dark:bg-emerald-500/5", chip: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" },
-        { label: "Opened / Read", value: stats?.opened ?? 0, rate: stats ? pct(stats.opened, stats.delivered) : null, icon: Mail, tint: "bg-sky-100 text-sky-600 dark:bg-sky-500/15", box: "border-sky-200/70 bg-sky-50/50 dark:border-sky-500/20 dark:bg-sky-500/5", chip: "bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300" },
-        { label: "Clicked", value: stats?.clicked ?? 0, rate: stats ? pct(stats.clicked, stats.delivered) : null, icon: MousePointerClick, tint: "bg-violet-100 text-violet-600 dark:bg-violet-500/15", box: "border-violet-200/70 bg-violet-50/50 dark:border-violet-500/20 dark:bg-violet-500/5", chip: "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300" },
+        { label: "Opened / Read", value: stats?.opened ?? 0, rate: stats ? pct(stats.opened, stats.sent ?? stats.delivered) : null, icon: Mail, tint: "bg-sky-100 text-sky-600 dark:bg-sky-500/15", box: "border-sky-200/70 bg-sky-50/50 dark:border-sky-500/20 dark:bg-sky-500/5", chip: "bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300" },
+        { label: "Clicked", value: stats?.clicked ?? 0, rate: stats ? pct(stats.clicked, stats.sent ?? stats.delivered) : null, icon: MousePointerClick, tint: "bg-violet-100 text-violet-600 dark:bg-violet-500/15", box: "border-violet-200/70 bg-violet-50/50 dark:border-violet-500/20 dark:bg-violet-500/5", chip: "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300" },
         { label: "RSVP / Responses", value: stats?.rsvp ?? 0, rate: stats ? pct(stats.rsvp, stats.sent ?? stats.delivered) : null, icon: Users, tint: "bg-amber-100 text-amber-600 dark:bg-amber-500/15", box: "border-amber-200/70 bg-amber-50/50 dark:border-amber-500/20 dark:bg-amber-500/5", chip: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300" },
     ];
     const total = stats ? TAB_ORDER.reduce((n, c) => n + (stats.by_channel[c] ?? 0), 0) : 0;
@@ -285,7 +285,7 @@ export function InvitationHistory({
                         {rows.map((c, i) => {
                             const t = c.template_code ? byCode.get(c.template_code) ?? null : null;
                             const out = c.status === "scheduled";
-                            const noTrack = out || c.channel === "whatsapp";
+                            const noTrack = out || c.status === "recorded";
                             return (
                                 <tr key={c.key} className="[&>td]:px-3 [&>td]:py-2.5 hover:bg-muted/30" data-campaign={c.key} data-campaign-name={c.name}>
                                     <td className="text-muted-foreground">{from + i}</td>
@@ -302,8 +302,8 @@ export function InvitationHistory({
                                     <td>{c.channel === "whatsapp"
                                         ? <Metric n={sentOf(c)} rate="Sent" hidden={out || c.status === "recorded"} />
                                         : <Metric n={c.delivered} rate={pct(c.delivered, c.recipients)} hidden={out} />}</td>
-                                    <td><Metric n={c.opened} rate={pct(c.opened, c.delivered)} hidden={noTrack} /></td>
-                                    <td><Metric n={c.clicked} rate={pct(c.clicked, c.delivered)} hidden={noTrack} /></td>
+                                    <td><Metric n={c.opened} rate={pct(c.opened, sentOf(c))} hidden={noTrack} /></td>
+                                    <td><Metric n={c.clicked} rate={pct(c.clicked, sentOf(c))} hidden={noTrack} /></td>
                                     <td><Metric n={c.rsvp} rate={pct(c.rsvp, sentOf(c))} hidden={out} /></td>
                                     <td><StatusPill status={c.status} /></td>
                                     <td className="text-right">
@@ -358,7 +358,7 @@ export function InvitationHistory({
                     <DialogHeader>
                         <DialogTitle>Resend this invitation?</DialogTitle>
                         <DialogDescription>
-                            {resending?.channel === "whatsapp" ? <>&ldquo;{resending.name}&rdquo; goes again, now, to all {num(resending.recipients)} guests, failed ones included. WhatsApp does not tell us who has read it, so every guest gets it a second time.</> : <>
+                            {resending?.channel === "whatsapp" ? <>&ldquo;{resending.name}&rdquo; goes again, now, to the {num(Math.max(0, resending.recipients - resending.opened))} of {num(resending.recipients)} guests who have not tapped View Invitation, failed ones included. Guests who only read the message get it a second time.</> : <>
                             &ldquo;{resending?.name}&rdquo; goes again, now, to every guest who has not opened it yet
                             {resending ? ` (${num(Math.max(0, resending.recipients - resending.opened))} of ${num(resending.recipients)})` : ""} — failed ones included. Guests who opened it are not sent it twice.</>}
                         </DialogDescription>
@@ -435,7 +435,7 @@ function CampaignDetails({
     const remove = useRemoveInvitationRecipient();
     const shown = rowsQ.data?.rows ?? [];
     const pages = rowsQ.data?.pagination.totalPages ?? 1;
-    const noTrack = c.status === "scheduled" || c.channel === "whatsapp";
+    const noTrack = c.status === "scheduled" || c.status === "recorded";
     const contact = (r: InvitationSendRow) => (c.channel === "email" ? r.guest?.email : [r.guest?.dial_code, r.guest?.mobile].filter(Boolean).join(" ")) || "—";
 
     return (
@@ -452,8 +452,8 @@ function CampaignDetails({
                 {[
                     ["Recipients", num(c.recipients), ""],
                     c.channel === "whatsapp" ? ["Sent", num(sentOf(c)), pct(sentOf(c), c.recipients)] : ["Delivered", num(c.delivered), pct(c.delivered, c.recipients)],
-                    ["Opened", noTrack ? "—" : num(c.opened), noTrack ? "" : pct(c.opened, c.delivered)],
-                    ["Clicked", noTrack ? "—" : num(c.clicked), noTrack ? "" : pct(c.clicked, c.delivered)],
+                    ["Opened", noTrack ? "—" : num(c.opened), noTrack ? "" : pct(c.opened, sentOf(c))],
+                    ["Clicked", noTrack ? "—" : num(c.clicked), noTrack ? "" : pct(c.clicked, sentOf(c))],
                     ["RSVP", num(c.rsvp), pct(c.rsvp, sentOf(c))],
                 ].map(([label, value, rate]) => (
                     <div key={label} className="rounded-lg border border-border bg-muted/30 px-3 py-2">
@@ -463,7 +463,7 @@ function CampaignDetails({
                 ))}
             </div>
             <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Show">
-                {SHOW.filter((s) => c.channel !== "whatsapp" || s.v === ALL || s.v === "failed").map((s) => (
+                {SHOW.filter((s) => c.channel !== "whatsapp" || s.v !== "not_opened").map((s) => (
                     <button key={s.v} type="button" role="tab" aria-selected={show === s.v} onClick={() => { setShow(s.v); setPage(1); }}
                         className={cn("h-8 rounded-full border px-3 text-[12px] font-semibold", show === s.v ? "border-primary bg-primary/10 text-primary" : "border-border text-foreground hover:bg-muted")}>
                         {s.label}
@@ -488,7 +488,7 @@ function CampaignDetails({
                                     <span className={cn("rounded-full px-2 py-0.5 text-[11.5px] font-semibold", rowStatus(c, r.status).cls)}>{rowStatus(c, r.status).label}</span>
                                     {r.failed_reason && <p className="mt-0.5 max-w-[220px] text-[11px] text-destructive">{r.failed_reason}</p>}
                                 </td>
-                                <td className="whitespace-nowrap">{noTrack ? "—" : r.opened_at ? fullStamp(r.opened_at) : <span className="text-muted-foreground">Not yet</span>}</td>
+                                <td className="whitespace-nowrap">{noTrack ? "—" : r.opened_at ? fullStamp(r.opened_at) : <span className="text-muted-foreground">{c.channel === "whatsapp" ? "—" : "Not yet"}</span>}</td>
                                 <td className="whitespace-nowrap">{noTrack ? "—" : r.clicked_at ? fullStamp(r.clicked_at) : <span className="text-muted-foreground">—</span>}</td>
                                 <td className="text-right">
                                     <DropdownMenu>

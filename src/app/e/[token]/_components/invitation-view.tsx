@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, Clock, MapPin, QrCode } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -50,7 +51,13 @@ const prettyTime = (t?: string | null) => {
     return `${h % 12 || 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`;
 };
 
-export function InvitationView({ token }: { token: string }) {
+/** `guestCode`: only in a WhatsApp invitation's link; it names the guest who tapped the button. */
+export function InvitationView({ token, guestCode }: { token: string; guestCode?: string }) {
+    // Reported from the browser, not the server: WhatsApp's own link check must not count as a tap.
+    useEffect(() => {
+        if (guestCode) api.postPublic("/public/invite-track", { token: guestCode, action: "click" }).catch(() => {});
+    }, [guestCode]);
+
     const query = useQuery({
         queryKey: ["public", "invite", token],
         queryFn: () => api.postPublic<{ event: PublicEvent }>("/public/events/qr/resolve", { token }),

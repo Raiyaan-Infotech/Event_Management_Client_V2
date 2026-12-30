@@ -32,6 +32,15 @@ const decodeToken = (raw: string) => {
     }
 };
 
+/**
+ * A WhatsApp invitation's link is `<event token>~<guest's code>` (whatsappInvitation.service):
+ * the code tells the organizer who tapped the button. Every other link has no code.
+ */
+const splitToken = (raw: string) => {
+    const [token, guestCode] = decodeToken(raw).split("~");
+    return { token, guestCode };
+};
+
 /** Only what the preview uses. No guest data is in the answer, and none is written. */
 interface Preview {
     event?: { name?: string | null; start_date?: string | null; venue_name?: string | null; cover_image?: string | null };
@@ -69,7 +78,7 @@ const card = (title: string, description: string, image?: string): Metadata => (
 });
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-    const preview = await loadPreview(decodeToken((await params).token));
+    const preview = await loadPreview(splitToken((await params).token).token);
     const name = preview?.event?.name?.trim();
     if (!name) return card("Event Invitation", "Open the link to see your invitation.");
 
@@ -83,5 +92,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function PublicInvitationPage({ params }: Props) {
-    return <InvitationView token={decodeToken((await params).token)} />;
+    return <InvitationView {...splitToken((await params).token)} />;
 }
