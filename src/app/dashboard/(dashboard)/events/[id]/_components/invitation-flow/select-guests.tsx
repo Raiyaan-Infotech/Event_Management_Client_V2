@@ -41,9 +41,11 @@ export const AUDIENCE_OPTIONS: { value: InviteAudience; label: string; hint: str
 
 /** In this Send To? */
 export const inAudience = (g: AudienceGuest, who: InviteAudience | null) => !!who && (who === "both" || (who === "participant" ? !!g.registered : !g.registered));
+/** A number WhatsApp can use: the server's check. */
+const hasWhatsapp = (g: AudienceGuest) => g.whatsapp_ok ?? !!(g.whatsapp || g.mobile);
 /** Reachable on this channel? */
-export const eligible = (g: AudienceGuest, channel: FlowChannel) => (channel === "email" ? !!g.email : !!g.registered);
-export const missingLabel = (channel: FlowChannel) => (channel === "email" ? "Email Not Available" : "No App Account");
+export const eligible = (g: AudienceGuest, channel: FlowChannel) => (channel === "email" ? !!g.email : channel === "whatsapp" ? hasWhatsapp(g) : !!g.registered);
+export const missingLabel = (channel: FlowChannel) => (channel === "email" ? "Email Not Available" : channel === "whatsapp" ? "No Valid WhatsApp Number" : "No App Account");
 
 type RowMenu = { action: "view" | "edit" | "group" | "remove"; guest: AudienceGuest };
 /** Rows drawn at first and added each time the end comes into view. */
@@ -70,14 +72,14 @@ export function SelectGuests({
     const [menu, setMenu] = useState<RowMenu | null>(null);
     const [emptyWho, setEmptyWho] = useState<InviteAudience | null>(null);
 
-    const appOnly = channel !== "email";
+    const appOnly = channel === "in_app" || channel === "push";
     const options = appOnly ? AUDIENCE_OPTIONS.filter((o) => o.value === "participant") : AUDIENCE_OPTIONS;
     const pickedSet = useMemo(() => new Set(picked), [picked]);
 
     const counts = {
         total: guests.length,
         email: guests.filter((g) => !!g.email).length,
-        whatsapp: guests.filter((g) => !!(g.whatsapp || g.mobile)).length,
+        whatsapp: guests.filter(hasWhatsapp).length,
         registered: guests.filter((g) => g.registered).length,
     };
     const members = guests.filter((g) => inAudience(g, who));
@@ -90,7 +92,7 @@ export function SelectGuests({
         if (group !== "all" && (group === "none" ? !!g.group : String(g.group?.id) !== group)) return false;
         if (onlyEligible && !eligible(g, channel)) return false;
         if (elig === "email" && !g.email) return false;
-        if (elig === "whatsapp" && !(g.whatsapp || g.mobile)) return false;
+        if (elig === "whatsapp" && !hasWhatsapp(g)) return false;
         if (elig === "registered" && !g.registered) return false;
         if (status === "ready" && !eligible(g, channel)) return false;
         if (status === "missing" && eligible(g, channel)) return false;
@@ -134,7 +136,7 @@ export function SelectGuests({
         now.onPicked(on ? [...new Set([...now.picked, id])] : now.picked.filter((x) => x !== id));
     }, []);
 
-    const channelWord = channel === "email" ? "Email" : "App account";
+    const channelWord = channel === "email" ? "Email" : channel === "whatsapp" ? "WhatsApp number" : "App account";
 
     return (
         <div className="flex flex-col gap-4">
@@ -160,7 +162,7 @@ export function SelectGuests({
                     </SelectContent>
                 </Select>
                 {appOnly && <p className="mt-2 text-[12px] text-muted-foreground">{CHANNEL_SHORT[channel]} reaches only guests registered in the {APP_NAME} app.</p>}
-                {!who && !appOnly && <p className="mt-2 text-[12px] text-muted-foreground">Choose who to send to. Then tick the guests who should get the email, or use the box at the top of the list to tick all of them.</p>}
+                {!who && !appOnly && <p className="mt-2 text-[12px] text-muted-foreground">Choose who to send to. Then tick the guests who should get the {channel === "email" ? "email" : "message"}, or use the box at the top of the list to tick all of them.</p>}
             </section>
 
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-guest-stats>
@@ -306,12 +308,12 @@ const GuestRow = memo(function GuestRow({ guest: g, no, channel, checked, onTogg
             <td className="px-2 py-2.5 text-muted-foreground">{no}</td>
             <td className="px-2 py-2.5 font-semibold text-foreground">{g.name}</td>
             <td className="px-2 py-2.5">{g.email || "—"}</td>
-            <td className="px-2 py-2.5 whitespace-nowrap">{g.mobile ? [g.dial_code, g.mobile].filter(Boolean).join(" ") : "—"}</td>
+            <td className="px-2 py-2.5 whitespace-nowrap">{channel === "whatsapp" && g.whatsapp ? g.whatsapp : g.mobile ? [g.dial_code, g.mobile].filter(Boolean).join(" ") : "—"}</td>
             <td className="px-2 py-2.5">
                 <span className="flex flex-wrap gap-1">
                     {g.email && <Chip className="bg-sky-50 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300"><Mail className="size-3.5" />Email</Chip>}
-                    {(g.whatsapp || g.mobile) && <Chip className="bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"><FontAwesomeIcon icon={faWhatsapp} className="!size-3.5" />WhatsApp</Chip>}
-                    {!g.email && !(g.whatsapp || g.mobile) && <span className="text-muted-foreground">—</span>}
+                    {hasWhatsapp(g) && <Chip className="bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"><FontAwesomeIcon icon={faWhatsapp} className="!size-3.5" />WhatsApp</Chip>}
+                    {!g.email && !hasWhatsapp(g) && <span className="text-muted-foreground">—</span>}
                 </span>
             </td>
             <td className="px-2 py-2.5">
@@ -323,7 +325,7 @@ const GuestRow = memo(function GuestRow({ guest: g, no, channel, checked, onTogg
             <td className="px-2 py-2.5">
                 {ok
                     ? <Chip className="bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"><CircleCheck className="size-3.5" />Invite Ready</Chip>
-                    : <Chip className="bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300" title={channel === "email" ? "Add an email address to this guest to invite them by email." : `This guest has no ${APP_NAME} app account on their mobile number.`}><Info className="size-3.5" />{missingLabel(channel)}</Chip>}
+                    : <Chip className="bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300" title={channel === "email" ? "Add an email address to this guest to invite them by email." : channel === "whatsapp" ? "Add a valid mobile or WhatsApp number, with its country code, to this guest." : `This guest has no ${APP_NAME} app account on their mobile number.`}><Info className="size-3.5" />{missingLabel(channel)}</Chip>}
             </td>
             <td className="px-4 py-2.5 text-right">
                 <DropdownMenu>

@@ -5,6 +5,8 @@ import {
     ArrowLeft, Bell, CalendarDays, CalendarPlus, Check, CircleCheck, Clock, ExternalLink, FileText, Globe, Home,
     Info, Layers, List, Loader2, Mail, Pencil, Send, Smartphone, Tag, Users, X,
 } from "lucide-react";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faWhatsapp } from "@fortawesome/free-brands-svg-icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,7 +31,10 @@ import { APP_NAME } from "@/lib/brand";
  * Schedule for Later (date, time, time zone). The button says which.
  */
 
-const channelIcon = (c: FlowChannel, cls = "size-4") => (c === "email" ? <Mail className={cls} /> : c === "in_app" ? <Smartphone className={cls} /> : <Bell className={cls} />);
+const channelIcon = (c: FlowChannel, cls = "size-4") => (c === "email" ? <Mail className={cls} /> : c === "whatsapp" ? <FontAwesomeIcon icon={faWhatsapp} className={cls.replace(/size-/, "!size-")} /> : c === "in_app" ? <Smartphone className={cls} /> : <Bell className={cls} />);
+
+/** "… sent to 3 guests who have valid email addresses." */
+const reachText = (c: FlowChannel) => (c === "email" ? "with valid email addresses" : c === "whatsapp" ? "with valid WhatsApp numbers" : `registered in the ${APP_NAME} app`);
 
 /** What the success screen shows (06_1 / 06_2). */
 export interface SendOutcome {
@@ -79,7 +84,7 @@ export function ReviewSend(p: Omit<PreviewProps, "guestName" | "mobile"> & {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [channel]);
 
-    const contactWord = channel === "email" ? "Email" : "App Account";
+    const contactWord = channel === "email" ? "Email" : channel === "whatsapp" ? "WhatsApp Number" : "App Account";
     const guestName = recipients[0]?.name ?? "Guest";
 
     const submit = () => {
@@ -94,7 +99,7 @@ export function ReviewSend(p: Omit<PreviewProps, "guestName" | "mobile"> & {
             if (Number.isNaN(when.getTime()) || when.getTime() < Date.now()) { toast.error("Choose a date and time in the future."); return; }
             scheduled_at = when.toISOString();
         }
-        const message = channel === "email" ? emailHtml(compose.email) : channel === "in_app" ? compose.in_app.message.trim() : compose.push.message.trim();
+        const message = channel === "email" ? emailHtml(compose.email) : channel === "in_app" ? compose.in_app.message.trim() : channel === "whatsapp" ? p.whatsapp?.text ?? "" : compose.push.message.trim();
         const body: SendInvitationPayload = {
             event_id: event.id,
             audience: compose.who,
@@ -162,7 +167,7 @@ ${cleanHtml(renderInviteHtml(emailHtml(compose.email), event, guestName, p.link,
                     </section>
                     <p className="flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-[12.5px] text-sky-900 dark:border-sky-500/20 dark:bg-sky-500/10 dark:text-sky-200" data-review-note>
                         <Info className="mt-0.5 size-4 shrink-0" />
-                        <span><strong className="block">Note</strong>The invitation will be sent to {recipients.length} guest{recipients.length === 1 ? "" : "s"} {channel === "email" ? "who have valid email addresses" : `registered in the ${APP_NAME} app`}.</span>
+                        <span><strong className="block">Note</strong>The invitation will be sent to {recipients.length} guest{recipients.length === 1 ? "" : "s"} {reachText(channel)}.</span>
                     </p>
                 </div>
 
@@ -173,7 +178,7 @@ ${cleanHtml(renderInviteHtml(emailHtml(compose.email), event, guestName, p.link,
                         {channel === "email" && <Button variant="outline" size="sm" className="h-8 text-[12px]" onClick={openInTab}>Preview in New Tab<ExternalLink className="size-3.5" /></Button>}
                     </div>
                     <div className="flex-1 bg-muted/30 p-4">
-                        <ChannelPreview {...p} guestName={guestName} mobile={channel !== "email"} />
+                        <ChannelPreview {...p} saved guestName={guestName} mobile={channel !== "email"} />
                     </div>
                 </section>
 
@@ -296,7 +301,7 @@ export function SentScreen({ o, onHistory, onDashboard }: { o: SendOutcome; onHi
                 ) : (
                     <>
                         <h2 className="text-[30px] font-bold text-foreground">Invitation Sent <span className="text-primary">Successfully!</span></h2>
-                        <p className="mx-auto mt-1 max-w-xl text-[15px] text-muted-foreground">Your event invitation has been sent to the selected guests. We&apos;ll keep you updated with the delivery status.</p>
+                        <p className="mx-auto mt-1 max-w-xl text-[15px] text-muted-foreground">Your event invitation has been sent to the selected guests.{o.channel !== "whatsapp" && <> We&apos;ll keep you updated with the delivery status.</>}</p>
                         {failed > 0 && <p className="mx-auto mt-2 max-w-xl text-[13px] text-destructive">{failed} of {o.result.recipients} could not be sent. You can resend {failed === 1 ? "it" : "them"} from the invitation list.</p>}
                     </>
                 )}
@@ -352,7 +357,7 @@ export function ScheduledScreen({ o, onHistory, onAnother, onBack }: { o: SendOu
                     <Big icon={<Clock className="size-7" />} tint="bg-card text-primary" box label="Scheduled Time" value={`${s.time} (${zoneAbbr(o.timezone)})`} />
                 </div>
                 <p className="flex w-full max-w-2xl items-center gap-2 rounded-lg bg-sky-50 px-4 py-3 text-[13px] text-sky-900 dark:bg-sky-500/10 dark:text-sky-200">
-                    <Info className="size-4 shrink-0" />The invitation will be sent to {o.result.recipients} guest{o.result.recipients === 1 ? "" : "s"} {o.channel === "email" ? "with valid email addresses" : `registered in the ${APP_NAME} app`}.
+                    <Info className="size-4 shrink-0" />The invitation will be sent to {o.result.recipients} guest{o.result.recipients === 1 ? "" : "s"} {reachText(o.channel)}.
                 </p>
                 <div className="flex flex-wrap justify-center gap-3">
                     <Button className="h-11 px-6 text-[14px] font-semibold" onClick={onHistory}><List className="size-4" />View Invitation History</Button>

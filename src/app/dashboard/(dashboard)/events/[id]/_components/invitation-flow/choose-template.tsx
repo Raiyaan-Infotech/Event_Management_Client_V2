@@ -15,6 +15,7 @@ import type { ClientEvent } from "@/hooks/use-client-events";
 import type { TemplateOption } from "@/hooks/use-client-portal";
 import { InvitationCard, type InvitationData } from "@/components/common/invitation-card";
 import { TemplateArtwork } from "@/components/common/template-artwork";
+import type { WhatsappInfo } from "@/hooks/use-invitation-sends";
 import { ChannelPreview } from "./channel-preview";
 import { CHANNEL_LABEL, CHANNEL_SHORT, QUICK_TOKENS, type Compose, type FlowChannel } from "./compose";
 
@@ -33,11 +34,11 @@ const SORTS = [
     { value: "newest", label: "Newest" },
 ] as const;
 
-type View = FlowChannel | "whatsapp";
+type View = FlowChannel;
 
 export function ChooseTemplate({
     templates, loading, categories, eventCategoryId, selected, customImage, data, channel, onPick, onCustomize,
-    onPrevious, onNext, onChangeChannel, event, compose, link, code, guestName, previewTemplate = null, componentsOverride, orderOverride,
+    onPrevious, onNext, onChangeChannel, event, compose, link, code, guestName, whatsapp, previewTemplate = null, componentsOverride, orderOverride,
 }: {
     templates: TemplateOption[];
     loading: boolean;
@@ -58,6 +59,7 @@ export function ChooseTemplate({
     link: string;
     code: string;
     guestName: string;
+    whatsapp?: WhatsappInfo;
     /** The selected card as guests get it (event colour / picture / parts). */
     previewTemplate?: TemplateOption | null;
     componentsOverride?: Parameters<typeof InvitationCard>[0]["componentsOverride"];
@@ -88,7 +90,7 @@ export function ChooseTemplate({
     }, [templates, category, search, sort, eventCategoryId]);
 
     const artFor = (t: TemplateOption) => (t.background_type === "custom" && customImage ? { ...t, background_image: customImage } : t);
-    const channelIcon = channel === "email" ? <Mail className="size-5" /> : channel === "in_app" ? <Smartphone className="size-5" /> : <Bell className="size-5" />;
+    const channelIcon = channel === "email" ? <Mail className="size-5" /> : channel === "whatsapp" ? <FontAwesomeIcon icon={faWhatsapp} className="!size-5" /> : channel === "in_app" ? <Smartphone className="size-5" /> : <Bell className="size-5" />;
 
     return (
         <div className="flex flex-col gap-4">
@@ -191,7 +193,7 @@ export function ChooseTemplate({
                     orderOverride={selected?.code === previewing.code ? orderOverride : undefined}
                     categoryName={categories.find((c) => String(c.id) === String(previewing.event_category_id))?.name ?? "All events"}
                     channel={channel}
-                    event={event} compose={compose} data={data} link={link} code={code} guestName={guestName}
+                    event={event} compose={compose} data={data} link={link} code={code} guestName={guestName} whatsapp={whatsapp}
                     onClose={() => setPreviewing(null)}
                     onSelect={() => { onPick(previewing); setPreviewing(null); }}
                     onCustomize={() => { onCustomize(previewing); setPreviewing(null); }}
@@ -203,13 +205,13 @@ export function ChooseTemplate({
 
 /** Template Preview (design 02_2): a view per channel, Mobile / Desktop, the template's details. */
 function TemplatePreview({
-    template, card, componentsOverride, orderOverride, categoryName, channel, event, compose, data, link, code, guestName, onClose, onSelect, onCustomize,
+    template, card, componentsOverride, orderOverride, categoryName, channel, event, compose, data, link, code, guestName, whatsapp, onClose, onSelect, onCustomize,
 }: {
     template: TemplateOption; card: TemplateOption;
     componentsOverride?: Parameters<typeof InvitationCard>[0]["componentsOverride"];
     orderOverride?: Parameters<typeof InvitationCard>[0]["orderOverride"];
     categoryName: string; channel: FlowChannel; event: ClientEvent; compose: Compose; data: InvitationData;
-    link: string; code: string; guestName: string; onClose: () => void; onSelect: () => void; onCustomize: () => void;
+    link: string; code: string; guestName: string; whatsapp?: WhatsappInfo; onClose: () => void; onSelect: () => void; onCustomize: () => void;
 }) {
     const [view, setView] = useState<View>(channel);
     const [mobile, setMobile] = useState(channel !== "email");
@@ -233,8 +235,8 @@ function TemplatePreview({
                 <div className="flex flex-wrap items-center gap-3 px-6 pt-4">
                     <div className="flex flex-wrap rounded-lg border border-border p-1" role="tablist" aria-label="Preview channel">
                         {views.map((x) => (
-                            <button key={x.v} type="button" role="tab" aria-selected={view === x.v} disabled={x.v === "whatsapp"}
-                                title={x.v === "whatsapp" ? "WhatsApp is coming soon" : undefined}
+                            <button key={x.v} type="button" role="tab" aria-selected={view === x.v} disabled={x.v === "whatsapp" && !whatsapp?.available}
+                                title={x.v === "whatsapp" && !whatsapp?.available ? "WhatsApp is coming soon" : undefined}
                                 onClick={() => { setView(x.v); if (x.v !== "email") setMobile(true); }}
                                 className={cn("flex h-9 items-center gap-2 rounded-md px-3.5 text-[13px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-40",
                                     view === x.v ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-muted")}>
@@ -255,7 +257,7 @@ function TemplatePreview({
                 </div>
                 <div className="grid gap-5 px-6 py-5 lg:grid-cols-[minmax(0,1fr)_320px]">
                     <div className="min-w-0 rounded-xl bg-muted/30 p-4">
-                        <ChannelPreview channel={view === "whatsapp" ? channel : view} mobile={view !== "email" || mobile}
+                        <ChannelPreview channel={view} whatsapp={whatsapp} mobile={view !== "email" || mobile}
                             event={event} compose={compose} template={card} data={data} componentsOverride={componentsOverride} orderOverride={orderOverride}
                             guestName={guestName} link={link} code={code} />
                     </div>

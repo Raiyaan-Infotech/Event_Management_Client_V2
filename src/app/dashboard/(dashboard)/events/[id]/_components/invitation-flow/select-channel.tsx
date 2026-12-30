@@ -10,12 +10,12 @@ import { APP_NAME } from "@/lib/brand";
 
 /**
  * Step 1 — Select Channel (design 01). One channel per send: Email, In-App,
- * Push. WhatsApp is shown but disabled until a WhatsApp provider is connected
- * (Jamal, 2026-12-15: "All 4, WhatsApp disabled").
+ * Push, WhatsApp. WhatsApp is "Coming soon" until the server says it is switched on
+ * (`whatsappOn`; undefined = not known yet).
  */
 
 const CARDS: {
-    v: FlowChannel | "whatsapp"; title: string; text: string; note: string;
+    v: FlowChannel; title: string; text: string; note: string;
     icon: React.ReactNode; tint: string; noteTint: string; noteIcon: React.ReactNode;
 }[] = [
     {
@@ -45,8 +45,8 @@ const CARDS: {
 ];
 
 export function SelectChannel({
-    value, onChange, onCancel, onNext,
-}: { value: FlowChannel | null; onChange: (c: FlowChannel) => void; onCancel: () => void; onNext: () => void }) {
+    value, whatsappOn, onChange, onCancel, onNext,
+}: { value: FlowChannel | null; whatsappOn: boolean | undefined; onChange: (c: FlowChannel) => void; onCancel: () => void; onNext: () => void }) {
     return (
         <div className="flex flex-col gap-5">
             <div>
@@ -56,7 +56,7 @@ export function SelectChannel({
 
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" role="radiogroup" aria-label="Communication channel">
                 {CARDS.map((c) => {
-                    const disabled = c.v === "whatsapp";
+                    const disabled = c.v === "whatsapp" && !whatsappOn;
                     const on = value === c.v;
                     return (
                         <button
@@ -67,7 +67,7 @@ export function SelectChannel({
                             aria-disabled={disabled || undefined}
                             disabled={disabled}
                             data-channel={c.v}
-                            onClick={() => !disabled && onChange(c.v as FlowChannel)}
+                            onClick={() => !disabled && onChange(c.v)}
                             className={cn(
                                 "relative flex flex-col items-center gap-3 rounded-2xl border-2 bg-card p-5 text-center transition",
                                 on ? "border-primary bg-primary/[0.03] shadow-sm" : "border-border hover:border-primary/40",
@@ -77,7 +77,7 @@ export function SelectChannel({
                             <span className={cn("absolute right-4 top-4 grid size-5 place-items-center rounded-full border-2", on ? "border-primary" : "border-muted-foreground/40")}>
                                 {on && <span className="size-2.5 rounded-full bg-primary" />}
                             </span>
-                            {disabled && (
+                            {disabled && whatsappOn === false && (
                                 <span className="absolute left-4 top-4 rounded-full bg-muted px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-muted-foreground">Coming soon</span>
                             )}
                             <span className={cn("mt-3 grid size-24 place-items-center rounded-3xl", c.tint)}>{c.icon}</span>
@@ -93,12 +93,12 @@ export function SelectChannel({
 
             <p className="flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-[13px] text-sky-900 dark:border-sky-500/20 dark:bg-sky-500/10 dark:text-sky-200">
                 <Info className="mt-0.5 size-4 shrink-0" />
-                <span><strong>Note:</strong> Guest eligibility (email address or registered app user) is shown in the Select Guests step, based on the channel you choose.</span>
+                <span><strong>Note:</strong> Guest eligibility (email address, WhatsApp number or registered app user) is shown in the Select Guests step, based on the channel you choose.</span>
             </p>
 
             <div className="flex items-center justify-between gap-3 border-t border-border pt-4">
                 <Button variant="outline" className="h-11 px-6 text-[14px]" onClick={onCancel}>Cancel</Button>
-                <Button className="h-11 px-7 text-[14px] font-semibold" disabled={!value} onClick={onNext}>Next<ArrowRight className="size-4" /></Button>
+                <Button className="h-11 px-7 text-[14px] font-semibold" disabled={!value || (value === "whatsapp" && !whatsappOn)} onClick={onNext}>Next<ArrowRight className="size-4" /></Button>
             </div>
         </div>
     );

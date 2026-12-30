@@ -8,9 +8,9 @@ import { api, ApiError, type Pagination } from '@/lib/api-client';
  * Invitations flow — step 3 "Share with Guests" and step 4 "Track Responses"
  * (Jamal's design, 2026-11-18).
  *
- * ⚠ A send is SAVED, not delivered (Jamal: "save this data into db for now"):
- * no WhatsApp / email provider is connected, so the rows read "Recorded" (or
- * "Scheduled") until one is. The screens say so rather than claim delivery.
+ * Every channel really sends. WhatsApp only when the server says it is switched on
+ * (`InvitationAudience.whatsapp`, 2026-12-30); an old "Recorded" WhatsApp row was only
+ * saved and is never sent.
  * No RSVP anywhere in this flow.
  */
 
@@ -23,10 +23,9 @@ export type InviteChannel = 'whatsapp' | 'email' | 'in_app' | 'push';
  */
 export type InviteAudience = 'guest' | 'participant' | 'both';
 export const AUDIENCE_CHANNELS: Record<InviteAudience, InviteChannel[]> = {
-    // WhatsApp hidden from the send screen (Jamal, 2026-12-15) until a provider is connected.
-    guest: ['email'],
-    participant: ['email', 'in_app', 'push'],
-    both: ['email', 'in_app', 'push'],
+    guest: ['email', 'whatsapp'],
+    participant: ['email', 'in_app', 'push', 'whatsapp'],
+    both: ['email', 'in_app', 'push', 'whatsapp'],
 };
 
 /** Where a tap on an In App / Push invitation opens in the app. */
@@ -43,6 +42,8 @@ export interface AudienceGuest {
     dial_code: string | null;
     mobile: string | null;
     whatsapp: string | null;
+    /** The server found a valid WhatsApp number (with its country code). */
+    whatsapp_ok?: boolean;
     invited_at: string | null;
     /** Has an EventInvit app account on this mobile = "Participant (Registered)". */
     registered?: boolean;
@@ -56,11 +57,16 @@ export interface AudienceGroup {
     guest_count: number;
 }
 
+/** The WhatsApp channel: on or off, and the message Meta approved with this event's values ({guest_name} open, *bold*). */
+export interface WhatsappInfo { available: boolean; text: string; footer: string; button: string }
+
 export interface InvitationAudience {
     event: { id: number; name: string };
     groups: AudienceGroup[];
     guests: AudienceGuest[];
     delivery_connected: boolean;
+    /** Missing on a server from before 2026-12-30 = off. */
+    whatsapp?: WhatsappInfo;
 }
 
 export interface InvitationSendRow {
@@ -209,7 +215,7 @@ export function useSendInvitation(onDone?: (r: SendInvitationResult) => void) {
                 toast.warning(`${r.skipped} guest${r.skipped === 1 ? ' was' : 's were'} skipped`, {
                     description: (r.channels?.length ?? 1) > 1
                         ? 'They could not be reached on any chosen channel.'
-                        : `No ${r.channel === 'email' ? 'email address' : r.channel === 'whatsapp' ? 'mobile number' : 'app account'} on file.`,
+                        : `No ${r.channel === 'email' ? 'email address' : r.channel === 'whatsapp' ? 'valid WhatsApp number' : 'app account'} on file.`,
                 });
             }
             qc.invalidateQueries({ queryKey: KEY, refetchType: 'all' });
@@ -262,6 +268,8 @@ export interface InvitationCampaign {
     sent_on: string | null;
     scheduled_at: string | null;
     recipients: number;
+    /** Handed over. On WhatsApp we only know this, not `delivered`. */
+    sent?: number;
     delivered: number;
     opened: number;
     clicked: number;
@@ -273,10 +281,14 @@ export interface InvitationCampaign {
 export interface CampaignStats {
     campaigns: number;
     recipients: number;
+    /** Handed over. On WhatsApp we only know this, not `delivered`. */
+    sent?: number;
     delivered: number;
     opened: number;
     clicked: number;
     rsvp: number;
+    /** Recipients whose delivery can be known (WhatsApp's cannot yet): the base of the Delivered percentage. */
+    trackable?: number;
     by_channel: Record<InviteChannel, number>;
 }
 

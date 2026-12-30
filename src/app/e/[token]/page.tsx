@@ -71,11 +71,13 @@ const card = (title: string, description: string, image?: string): Metadata => (
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const preview = await loadPreview(decodeToken((await params).token));
     const name = preview?.event?.name?.trim();
-    // Private must be a clear "no": a missing flag counts as private.
-    if (!name || preview?.is_private !== false) return card("Event Invitation", "Open the link to see your invitation.");
+    if (!name) return card("Event Invitation", "Open the link to see your invitation.");
 
-    const { start_date, venue_name, cover_image } = preview.event!;
-    const when = [dateText(start_date), venue_name?.trim()].filter(Boolean).join(" · ");
+    const { start_date, venue_name, cover_image } = preview!.event!;
+    // A private event shows its name and cover photo (Jamal, 2026-12-30), but not its date and
+    // venue. Private must be a clear "no": a missing flag counts as private.
+    const isPublic = preview!.is_private === false;
+    const when = isPublic ? [dateText(start_date), venue_name?.trim()].filter(Boolean).join(" · ") : "";
     const image = mediaUrl(cover_image);
     return card(name, when ? `You're invited · ${when}` : "You're invited. Open the link to see the details.", image && /^https?:\/\//i.test(image) ? image : undefined);
 }

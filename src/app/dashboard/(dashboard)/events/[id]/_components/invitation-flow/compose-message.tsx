@@ -24,7 +24,7 @@ import { APP_NAME } from "@/lib/brand";
  * Customize → Message tab (designs 03_1_1 / 03_1_2 Email, 03_2 Push, 03_4 In-App):
  * the channel's own fields on the left, the live preview on the right.
  * Email = rich text (with an HTML view), Add Elements: Image + Event Details
- * (no attachments, Jamal 2026-12-15). In-App and Push = plain text — the app
+ * (no attachments, Jamal 2026-12-15). WhatsApp = the wording Meta approved, to look at only. In-App and Push = plain text — the app
  * and the phone show text.
  */
 
@@ -83,11 +83,12 @@ export function ComposeMessage(p: Props) {
                 {p.channel === "email" && <EmailForm {...p} />}
                 {p.channel === "in_app" && <InAppForm {...p} />}
                 {p.channel === "push" && <PushForm {...p} />}
+                {p.channel === "whatsapp" && <WhatsappNote />}
             </section>
 
             <section className="flex min-w-0 flex-col rounded-xl border border-border bg-card" data-live-preview>
                 <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
-                    <h2 className="flex items-center gap-2 text-[16px] font-bold text-foreground"><Eye className="size-5 text-primary" />Live Preview ({p.channel === "email" ? (mobile ? "Mobile Email" : "Email") : p.channel === "in_app" ? "In-App" : "Push Notification"})</h2>
+                    <h2 className="flex items-center gap-2 text-[16px] font-bold text-foreground"><Eye className="size-5 text-primary" />Live Preview ({p.channel === "email" ? (mobile ? "Mobile Email" : "Email") : p.channel === "in_app" ? "In-App" : p.channel === "whatsapp" ? "WhatsApp" : "Push Notification"})</h2>
                     {p.channel === "email" && (
                         <div className="flex gap-1">
                             {[{ m: false, icon: <Monitor className="size-4" />, label: "Desktop" }, { m: true, icon: <Smartphone className="size-4" />, label: "Mobile" }].map((x) => (
@@ -254,6 +255,17 @@ function EmailForm(p: Props) {
                 Your invitation card is shown at the top of the email, with an &quot;Open your invitation&quot; button below your message. Each guest gets their own name and your event details filled in.
             </p>
         </div>
+    );
+}
+
+/* ── WhatsApp ─────────────────────────────────────────────────────────── */
+
+function WhatsappNote() {
+    return (
+        <p className="flex items-start gap-2 rounded-lg bg-emerald-50 px-3 py-2.5 text-[12.5px] text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200" data-editor="whatsapp">
+            <Info className="mt-0.5 size-4 shrink-0" />
+            <span>WhatsApp approves the wording of every invitation, so this message cannot be edited. The picture is your invitation card, and the event name, hosts, date, time and venue come from Event Info. Each guest gets their own name.</span>
+        </p>
     );
 }
 

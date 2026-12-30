@@ -1,18 +1,20 @@
 "use client";
 
-import { Bell, ChevronLeft, Lock, Menu } from "lucide-react";
+import { Bell, ChevronLeft, ExternalLink, Lock, Menu } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ClientEvent } from "@/hooks/use-client-events";
+import type { WhatsappInfo } from "@/hooks/use-invitation-sends";
 import type { TemplateOption } from "@/hooks/use-client-portal";
+import { mediaUrl } from "@/lib/media-url";
 import { InvitationCard, type InvitationData } from "@/components/common/invitation-card";
-import { emailHtml, renderInvite, renderInviteHtml, renderLine, type Compose } from "./compose";
+import { emailHtml, renderInvite, renderInviteHtml, renderLine, type Compose, type FlowChannel } from "./compose";
 import { SafeHtml } from "@/components/common/safe-html";
 import { APP_NAME, APP_NAME_PARTS } from "@/lib/brand";
 
 /**
  * How the invitation reaches a guest, per channel (designs 02_2, 03_x, 05):
  * Email (desktop or phone), In-App (the app's Message Center card) and Push
- * (the lock screen). Used by the template preview, Customize's live preview
+ * (the lock screen), WhatsApp (the chat). Used by the template preview, Customize's live preview
  * and Review & Send. The card is drawn live, as it will be saved.
  */
 
@@ -28,6 +30,9 @@ export interface PreviewProps {
     link: string;
     code: string;
     mobile?: boolean;
+    whatsapp?: WhatsappInfo;
+    /** Review: the card is saved by now, so show the picture that really goes (the card, else the cover photo). */
+    saved?: boolean;
 }
 
 function Card({ template, data, componentsOverride, orderOverride, className }: Pick<PreviewProps, "template" | "data" | "componentsOverride" | "orderOverride"> & { className?: string }) {
@@ -154,8 +159,38 @@ export function PushPreview(p: PreviewProps) {
     );
 }
 
-export function ChannelPreview(p: PreviewProps & { channel: "email" | "in_app" | "push" }) {
+/** The message Meta approved, with this event's values. *text* is WhatsApp's bold. */
+export function WhatsappPreview(p: PreviewProps) {
+    const info = p.whatsapp;
+    const cover = p.saved && !p.event.invitation_image;
+    return (
+        <Phone>
+            <div className="min-h-full bg-[#efeae2] pb-4 text-neutral-900" data-whatsapp-preview>
+                <div className="flex items-center gap-2 bg-[#075e54] px-3 pb-2.5 pt-9 text-white">
+                    <ChevronLeft className="size-4" />
+                    <span className="grid size-7 place-items-center rounded-full bg-white/20 text-[10px] font-bold">EI</span>
+                    <span className="text-[13px] font-semibold">{APP_NAME}</span>
+                </div>
+                <div className="mx-3 mt-3 overflow-hidden rounded-lg bg-white shadow-sm">
+                    <div className="p-1">
+                        {cover && !p.event.cover_image
+                            ? <p className="rounded-md bg-amber-50 px-3 py-6 text-center text-[12px] text-amber-800">No picture yet. Save your invitation card or add a cover photo to the event.</p>
+                            : <Picture image={cover ? mediaUrl(p.event.cover_image) ?? "" : "card"} p={p} className="aspect-square w-full rounded-md" />}
+                    </div>
+                    <p className="whitespace-pre-line px-2.5 pb-1 pt-1.5 text-[12.5px] leading-snug [overflow-wrap:anywhere]">
+                        {(info?.text ?? "").replace("{guest_name}", () => p.guestName || "Guest").split(/\*([^*\n]+)\*/).map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part))}
+                    </p>
+                    <p className="px-2.5 pb-2 text-[11px] text-neutral-500">{info?.footer}</p>
+                    <p className="flex items-center justify-center gap-1.5 border-t border-neutral-200 py-2.5 text-[13px] font-semibold text-[#027eb5]"><ExternalLink className="size-3.5" />{info?.button}</p>
+                </div>
+            </div>
+        </Phone>
+    );
+}
+
+export function ChannelPreview(p: PreviewProps & { channel: FlowChannel }) {
     if (p.channel === "email") return <EmailPreview {...p} />;
+    if (p.channel === "whatsapp") return <WhatsappPreview {...p} />;
     if (p.channel === "in_app") return <InAppPreview {...p} />;
     return <PushPreview {...p} />;
 }

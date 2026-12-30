@@ -9,10 +9,10 @@ import { hostsOf, prettyDate, prettyTime } from "./shared";
  * shares: placeholders, the per-channel defaults, time zones.
  */
 
-/** The channels that send. WhatsApp is shown on step 1 but disabled ("Coming soon"). */
-export type FlowChannel = "email" | "in_app" | "push";
-export const CHANNEL_LABEL: Record<FlowChannel, string> = { email: "Email", in_app: "In-App Notification", push: "Push Notification" };
-export const CHANNEL_SHORT: Record<FlowChannel, string> = { email: "Email", in_app: "In-App", push: "Push" };
+/** The channels that send. WhatsApp only when the server has it switched on (else "Coming soon"); its wording is fixed by Meta. */
+export type FlowChannel = "email" | "whatsapp" | "in_app" | "push";
+export const CHANNEL_LABEL: Record<FlowChannel, string> = { email: "Email", whatsapp: "WhatsApp", in_app: "In-App Notification", push: "Push Notification" };
+export const CHANNEL_SHORT: Record<FlowChannel, string> = { email: "Email", whatsapp: "WhatsApp", in_app: "In-App", push: "Push" };
 
 /* ── Placeholders ─────────────────────────────────────────────────────── */
 
@@ -145,9 +145,9 @@ export const autoCampaignName = (channel: FlowChannel, when = new Date()) =>
  */
 export const composeFromCampaign = (event: ClientEvent, d: InvitationCampaignDetail): Compose => {
     const base = defaultCompose(event);
-    const channel = d.channel === "whatsapp" ? null : d.channel;
+    const channel = d.channel;
     const p = d.payload ?? {};
-    const c: Compose = { ...base, channel, who: channel === "email" ? "both" : "participant", guests: d.guest_ids, campaign_name: d.name };
+    const c: Compose = { ...base, channel, who: channel === "email" || channel === "whatsapp" ? "both" : "participant", guests: d.guest_ids, campaign_name: d.name };
     if (channel === "email") {
         const m = /^<p>([^<]*)<\/p>/.exec(d.message);
         const g = m ? m[1].replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'") : "";
@@ -173,7 +173,7 @@ export const emailHtml = (e: EmailCompose) =>
 
 /** Has the message been changed from the defaults? (Review: "Customized" or "Default".) */
 export const isCustomized = (c: Compose, event: ClientEvent) => {
-    if (!c.channel) return false;
+    if (!c.channel || c.channel === "whatsapp") return false;
     const d = defaultCompose(event);
     return JSON.stringify(c[c.channel]) !== JSON.stringify(d[c.channel]);
 };

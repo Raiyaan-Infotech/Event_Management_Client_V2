@@ -51,6 +51,10 @@ export function InvitationFlow({ event, code }: { event: ClientEvent; code: stri
     const allTemplates = useMemo(() => opts?.templates ?? [], [opts?.templates]);
     const audience = useInvitationAudience(event.id);
 
+    const whatsapp = audience.data?.whatsapp;
+    /** undefined = the server has not answered yet. */
+    const whatsappOn = audience.data ? !!whatsapp?.available : undefined;
+
     const raw = Number(params.get("step"));
     const step: FlowStep = raw >= 1 && raw <= 6 ? (raw as FlowStep) : LIST_STEP;
     const goStep = (n: FlowStep) => {
@@ -132,7 +136,7 @@ export function InvitationFlow({ event, code }: { event: ClientEvent; code: stri
 
     /* ── what each step needs ── */
     const needs = (n: FlowStep): FlowStep | null => {
-        if (n >= 2 && n <= 5 && !compose.channel) return 1;
+        if (n >= 2 && n <= 5 && (!compose.channel || (compose.channel === "whatsapp" && whatsappOn === false))) return 1;
         if (n >= 3 && n <= 5 && !design.theme_id) return 2;
         if (n === 5 && (!compose.who || !compose.guests.length)) return 4;
         return null;
@@ -177,10 +181,13 @@ export function InvitationFlow({ event, code }: { event: ClientEvent; code: stri
     };
 
     const guestName = useMemo(() => {
-        const list = audience.data?.guests ?? [];
+        const all = audience.data?.guests ?? [];
+        // WhatsApp: greet a guest who can really get the message.
+        const able = compose.channel === "whatsapp" ? all.filter((g) => g.whatsapp_ok) : all;
+        const list = able.length ? able : all;
         return list.find((g) => compose.guests.includes(g.id))?.name ?? list[0]?.name ?? "Guest";
-    }, [audience.data, compose.guests]);
-    const previewProps = { event, compose, template, data, componentsOverride: design.components, orderOverride: design.component_order, link, code, guestName };
+    }, [audience.data, compose.guests, compose.channel]);
+    const previewProps = { event, compose, template, data, componentsOverride: design.components, orderOverride: design.component_order, link, code, guestName, whatsapp };
 
     const channel = compose.channel;
     const subtitle = step === LIST_STEP ? "View and track all invitations sent for this event, including delivery and guest responses."
@@ -193,7 +200,7 @@ export function InvitationFlow({ event, code }: { event: ClientEvent; code: stri
             {step !== LIST_STEP && <FlowStepper step={outcome ? 6 : step} canOpen={(n) => !outcome && canOpen(n)} onStep={goStep} />}
 
             {step === 1 && (
-                <SelectChannel value={channel} onChange={pickChannel}
+                <SelectChannel value={channel} onChange={pickChannel} whatsappOn={whatsappOn}
                     onCancel={() => goStep(LIST_STEP)}
                     onNext={() => goStep(2)} />
             )}
@@ -213,7 +220,7 @@ export function InvitationFlow({ event, code }: { event: ClientEvent; code: stri
                     onPrevious={() => goStep(1)}
                     onNext={() => goStep(3)}
                     onChangeChannel={() => goStep(1)}
-                    event={event} compose={compose} link={link} code={code} guestName={guestName}
+                    event={event} compose={compose} link={link} code={code} guestName={guestName} whatsapp={whatsapp}
                     previewTemplate={template}
                     componentsOverride={design.components}
                     orderOverride={design.component_order}
@@ -225,7 +232,9 @@ export function InvitationFlow({ event, code }: { event: ClientEvent; code: stri
                     <div className="flex flex-wrap items-end justify-between gap-3">
                         <div>
                             <h2 className="text-[22px] font-bold text-foreground">Customize Invitation</h2>
-                            <p className="text-[13.5px] text-muted-foreground">Edit the selected {CHANNEL_SHORT[channel].toLowerCase()} template, personalize the content, and preview how it will look to your guests.</p>
+                            <p className="text-[13.5px] text-muted-foreground">{channel === "whatsapp"
+                                ? "Check the WhatsApp message your guests will get, and design the invitation card shown on top of it."
+                                : `Edit the selected ${CHANNEL_SHORT[channel].toLowerCase()} template, personalize the content, and preview how it will look to your guests.`}</p>
                         </div>
                         <div className="flex rounded-lg border border-border p-1" role="tablist" aria-label="Customize">
                             {([["message", "Message", MessageSquareText], ["card", "Card Design", Palette]] as const).map(([v, label, Icon]) => (
@@ -302,6 +311,7 @@ export function InvitationFlow({ event, code }: { event: ClientEvent; code: stri
                     event={event}
                     templates={allTemplates}
                     data={data}
+                    whatsappOn={!!whatsappOn}
                     onNew={() => { setComposeState(defaultCompose(event)); goStep(1); }}
                     onEditAgain={editAgain}
                 />

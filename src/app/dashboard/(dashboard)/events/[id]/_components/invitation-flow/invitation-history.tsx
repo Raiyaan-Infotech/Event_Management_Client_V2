@@ -37,8 +37,10 @@ import { downloadCsv } from "@/lib/csv";
  * Metrics, no Duplicate.
  *
  * Opened / Clicked: Email = open picture + link click; In-App = read + button;
- * Push = tapped (clicked = opened). RSVP = recipients who replied after it went out.
- * Percentages are of the delivered count; Delivered's is of the recipients.
+ * Push = tapped (clicked = opened). WhatsApp = only "sent": nothing tells us yet whether
+ * the phone got it, so it never reads Delivered or Opened. RSVP = recipients who replied after it went out.
+ * Percentages are of the delivered count (RSVP: of the sent count); Delivered's is of the
+ * recipients whose delivery can be known.
  */
 
 const CHANNEL_META: Record<InviteChannel, { label: string; tab: string; cls: string; icon: React.ReactNode }> = {
@@ -64,6 +66,13 @@ const ROW_STATUS: Record<InviteStatus, { label: string; cls: string }> = {
     delivered: { label: "Delivered", cls: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" },
     failed: { label: "Failed", cls: "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300" },
 };
+
+/** One guest's status. WhatsApp: "Sent", never "Delivered"; an old saved row is "Recorded". */
+const rowStatus = (c: InvitationCampaign, s: InviteStatus) => (c.channel === "whatsapp" && s === "sent" ? { ...ROW_STATUS.sent, label: "Sent" }
+    : c.status === "recorded" && s === "recorded" ? { ...ROW_STATUS.recorded, label: "Recorded" } : ROW_STATUS[s]);
+const sentOf = (c: InvitationCampaign) => c.sent ?? c.delivered;
+/** WhatsApp again: only while it is switched on. */
+const canSend = (c: InvitationCampaign, whatsappOn: boolean) => c.channel !== "whatsapp" || whatsappOn;
 
 const RANGES = [
     { v: "today", label: "Today" },
@@ -110,11 +119,12 @@ function Thumb({ template, data }: { template: TemplateOption | null; data: Invi
 }
 
 export function InvitationHistory({
-    event, templates, data, onNew, onEditAgain,
+    event, templates, data, whatsappOn, onNew, onEditAgain,
 }: {
     event: ClientEvent;
     templates: TemplateOption[];
     data: InvitationData;
+    whatsappOn: boolean;
     onNew: () => void;
     onEditAgain: (c: InvitationCampaignDetail) => void;
 }) {
@@ -182,10 +192,10 @@ export function InvitationHistory({
 
     const cards = [
         { label: "Total Invitations", value: stats?.campaigns ?? 0, icon: Send, tint: "bg-primary/10 text-primary", box: "border-primary/15 bg-primary/[0.04]" },
-        { label: "Delivered", value: stats?.delivered ?? 0, rate: stats ? pct(stats.delivered, stats.recipients) : null, icon: CheckCircle2, tint: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15", box: "border-emerald-200/70 bg-emerald-50/50 dark:border-emerald-500/20 dark:bg-emerald-500/5", chip: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" },
+        { label: "Delivered", value: stats?.delivered ?? 0, rate: stats ? pct(stats.delivered, stats.trackable ?? stats.recipients) : null, icon: CheckCircle2, tint: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15", box: "border-emerald-200/70 bg-emerald-50/50 dark:border-emerald-500/20 dark:bg-emerald-500/5", chip: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" },
         { label: "Opened / Read", value: stats?.opened ?? 0, rate: stats ? pct(stats.opened, stats.delivered) : null, icon: Mail, tint: "bg-sky-100 text-sky-600 dark:bg-sky-500/15", box: "border-sky-200/70 bg-sky-50/50 dark:border-sky-500/20 dark:bg-sky-500/5", chip: "bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300" },
         { label: "Clicked", value: stats?.clicked ?? 0, rate: stats ? pct(stats.clicked, stats.delivered) : null, icon: MousePointerClick, tint: "bg-violet-100 text-violet-600 dark:bg-violet-500/15", box: "border-violet-200/70 bg-violet-50/50 dark:border-violet-500/20 dark:bg-violet-500/5", chip: "bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300" },
-        { label: "RSVP / Responses", value: stats?.rsvp ?? 0, rate: stats ? pct(stats.rsvp, stats.delivered) : null, icon: Users, tint: "bg-amber-100 text-amber-600 dark:bg-amber-500/15", box: "border-amber-200/70 bg-amber-50/50 dark:border-amber-500/20 dark:bg-amber-500/5", chip: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300" },
+        { label: "RSVP / Responses", value: stats?.rsvp ?? 0, rate: stats ? pct(stats.rsvp, stats.sent ?? stats.delivered) : null, icon: Users, tint: "bg-amber-100 text-amber-600 dark:bg-amber-500/15", box: "border-amber-200/70 bg-amber-50/50 dark:border-amber-500/20 dark:bg-amber-500/5", chip: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300" },
     ];
     const total = stats ? TAB_ORDER.reduce((n, c) => n + (stats.by_channel[c] ?? 0), 0) : 0;
     const from = pg && pg.totalItems ? (pg.page - 1) * pg.limit + 1 : 0;
@@ -289,10 +299,12 @@ export function InvitationHistory({
                                     <td className="text-foreground">{templateName(c.template_code)}</td>
                                     <td className="whitespace-nowrap text-foreground">{fullStamp(c.sent_on)}</td>
                                     <td className="text-right font-semibold">{num(c.recipients)}</td>
-                                    <td><Metric n={c.delivered} rate={pct(c.delivered, c.recipients)} hidden={out} /></td>
+                                    <td>{c.channel === "whatsapp"
+                                        ? <Metric n={sentOf(c)} rate="Sent" hidden={out || c.status === "recorded"} />
+                                        : <Metric n={c.delivered} rate={pct(c.delivered, c.recipients)} hidden={out} />}</td>
                                     <td><Metric n={c.opened} rate={pct(c.opened, c.delivered)} hidden={noTrack} /></td>
                                     <td><Metric n={c.clicked} rate={pct(c.clicked, c.delivered)} hidden={noTrack} /></td>
-                                    <td><Metric n={c.rsvp} rate={pct(c.rsvp, c.delivered)} hidden={out} /></td>
+                                    <td><Metric n={c.rsvp} rate={pct(c.rsvp, sentOf(c))} hidden={out} /></td>
                                     <td><StatusPill status={c.status} /></td>
                                     <td className="text-right">
                                         <DropdownMenu>
@@ -303,8 +315,8 @@ export function InvitationHistory({
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent align="end" className="w-52">
                                                 <DropdownMenuItem onClick={() => setDetails(c)}><Eye className="size-4" />View Details</DropdownMenuItem>
-                                                <DropdownMenuItem disabled={out || c.channel === "whatsapp"} onClick={() => setResending(c)}><RefreshCw className="size-4" />Resend Invitation</DropdownMenuItem>
-                                                <DropdownMenuItem disabled={c.channel === "whatsapp"} onClick={() => void editAgain(c)}><Pencil className="size-4" />Edit &amp; Send Again</DropdownMenuItem>
+                                                <DropdownMenuItem disabled={out || c.status === "recorded" || !canSend(c, whatsappOn)} onClick={() => setResending(c)}><RefreshCw className="size-4" />Resend Invitation</DropdownMenuItem>
+                                                <DropdownMenuItem disabled={!canSend(c, whatsappOn)} onClick={() => void editAgain(c)}><Pencil className="size-4" />Edit &amp; Send Again</DropdownMenuItem>
                                                 <DropdownMenuItem onClick={() => void exportReport(c)}><Download className="size-4" />Export Report</DropdownMenuItem>
                                                 <DropdownMenuSeparator />
                                                 <DropdownMenuItem variant="destructive" onClick={() => setDeleting(c)}><Trash2 className="size-4" />Delete</DropdownMenuItem>
@@ -328,7 +340,7 @@ export function InvitationHistory({
 
             {details && (
                 <CampaignDetails
-                    eventId={event.id} campaign={details} templateLabel={templateName(details.template_code)}
+                    eventId={event.id} campaign={details} whatsappOn={whatsappOn} templateLabel={templateName(details.template_code)}
                     onClose={() => setDetails(null)}
                     onExport={() => void exportReport(details)}
                 />
@@ -346,8 +358,9 @@ export function InvitationHistory({
                     <DialogHeader>
                         <DialogTitle>Resend this invitation?</DialogTitle>
                         <DialogDescription>
+                            {resending?.channel === "whatsapp" ? <>&ldquo;{resending.name}&rdquo; goes again, now, to all {num(resending.recipients)} guests, failed ones included. WhatsApp does not tell us who has read it, so every guest gets it a second time.</> : <>
                             &ldquo;{resending?.name}&rdquo; goes again, now, to every guest who has not opened it yet
-                            {resending ? ` (${num(Math.max(0, resending.recipients - resending.opened))} of ${num(resending.recipients)})` : ""} — failed ones included. Guests who opened it are not sent it twice.
+                            {resending ? ` (${num(Math.max(0, resending.recipients - resending.opened))} of ${num(resending.recipients)})` : ""} — failed ones included. Guests who opened it are not sent it twice.</>}
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter>
@@ -400,11 +413,12 @@ const SHOW = [
 ];
 
 function CampaignDetails({
-    eventId, campaign: c, templateLabel, onClose, onExport,
+    eventId, campaign: c, templateLabel, whatsappOn, onClose, onExport,
 }: {
     eventId: number;
     campaign: InvitationCampaign;
     templateLabel: string;
+    whatsappOn: boolean;
     onClose: () => void;
     onExport: () => void;
 }) {
@@ -437,10 +451,10 @@ function CampaignDetails({
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-5" data-details-stats>
                 {[
                     ["Recipients", num(c.recipients), ""],
-                    ["Delivered", num(c.delivered), pct(c.delivered, c.recipients)],
+                    c.channel === "whatsapp" ? ["Sent", num(sentOf(c)), pct(sentOf(c), c.recipients)] : ["Delivered", num(c.delivered), pct(c.delivered, c.recipients)],
                     ["Opened", noTrack ? "—" : num(c.opened), noTrack ? "" : pct(c.opened, c.delivered)],
                     ["Clicked", noTrack ? "—" : num(c.clicked), noTrack ? "" : pct(c.clicked, c.delivered)],
-                    ["RSVP", num(c.rsvp), pct(c.rsvp, c.delivered)],
+                    ["RSVP", num(c.rsvp), pct(c.rsvp, sentOf(c))],
                 ].map(([label, value, rate]) => (
                     <div key={label} className="rounded-lg border border-border bg-muted/30 px-3 py-2">
                         <p className="text-[11.5px] text-muted-foreground">{label}</p>
@@ -449,7 +463,7 @@ function CampaignDetails({
                 ))}
             </div>
             <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Show">
-                {SHOW.map((s) => (
+                {SHOW.filter((s) => c.channel !== "whatsapp" || s.v === ALL || s.v === "failed").map((s) => (
                     <button key={s.v} type="button" role="tab" aria-selected={show === s.v} onClick={() => { setShow(s.v); setPage(1); }}
                         className={cn("h-8 rounded-full border px-3 text-[12px] font-semibold", show === s.v ? "border-primary bg-primary/10 text-primary" : "border-border text-foreground hover:bg-muted")}>
                         {s.label}
@@ -471,7 +485,7 @@ function CampaignDetails({
                                     <p className="text-[11.5px] text-muted-foreground">{contact(r)}</p>
                                 </td>
                                 <td>
-                                    <span className={cn("rounded-full px-2 py-0.5 text-[11.5px] font-semibold", ROW_STATUS[r.status].cls)}>{ROW_STATUS[r.status].label}</span>
+                                    <span className={cn("rounded-full px-2 py-0.5 text-[11.5px] font-semibold", rowStatus(c, r.status).cls)}>{rowStatus(c, r.status).label}</span>
                                     {r.failed_reason && <p className="mt-0.5 max-w-[220px] text-[11px] text-destructive">{r.failed_reason}</p>}
                                 </td>
                                 <td className="whitespace-nowrap">{noTrack ? "—" : r.opened_at ? fullStamp(r.opened_at) : <span className="text-muted-foreground">Not yet</span>}</td>
@@ -482,7 +496,7 @@ function CampaignDetails({
                                             <Button variant="ghost" size="icon" className="size-7" aria-label={`Actions for ${r.guest?.name ?? "guest"}`}><MoreHorizontal className="size-4" /></Button>
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent align="end">
-                                            <DropdownMenuItem disabled={!r.guest || r.status === "scheduled" || c.channel === "whatsapp" || resend.isPending} onClick={() => resend.mutate(r.id)}><RefreshCw className="size-4" />Resend to this Guest</DropdownMenuItem>
+                                            <DropdownMenuItem disabled={!r.guest || r.status === "scheduled" || c.status === "recorded" || !canSend(c, whatsappOn) || resend.isPending} onClick={() => resend.mutate(r.id)}><RefreshCw className="size-4" />Resend to this Guest</DropdownMenuItem>
                                             <DropdownMenuItem variant="destructive" onClick={() => setRemoving(r)}><Trash2 className="size-4" />Remove from this Invitation</DropdownMenuItem>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
@@ -509,7 +523,7 @@ function saveReport(c: InvitationCampaign, rows: InvitationSendRow[], templateLa
     const head = ["Campaign", "Channel", "Template", "Guest", "Email", "Mobile", "Group", "Status", "Sent At", "Opened At", "Clicked At", "Failed Reason"];
     const lines = rows.map((r) => [
         c.name, CHANNEL_META[c.channel].tab, templateLabel, r.guest?.name ?? "Removed guest", r.guest?.email ?? "",
-        [r.guest?.dial_code, r.guest?.mobile].filter(Boolean).join(" "), r.guest?.group?.name ?? "", ROW_STATUS[r.status].label,
+        [r.guest?.dial_code, r.guest?.mobile].filter(Boolean).join(" "), r.guest?.group?.name ?? "", rowStatus(c, r.status).label,
         r.status === "scheduled" ? fullStamp(r.scheduled_at) : fullStamp(r.sent_at), r.opened_at ? fullStamp(r.opened_at) : "", r.clicked_at ? fullStamp(r.clicked_at) : "",
         r.failed_reason ?? "",
     ]);
