@@ -59,10 +59,9 @@ interface Props {
     /** Only in a WhatsApp invitation's link; it names the guest who tapped the button. */
     guestCode?: string;
     device: Device;
-    appMissing: boolean;
 }
 
-export function InvitationView({ token, guestCode, device, appMissing }: Props) {
+export function InvitationView({ token, guestCode, device }: Props) {
     // Reported from the browser, not the server: WhatsApp's own link check must not count as a tap.
     useEffect(() => {
         if (guestCode) api.postPublic("/public/invite-track", { token: guestCode, action: "click" }).catch(() => {});
@@ -125,7 +124,7 @@ export function InvitationView({ token, guestCode, device, appMissing }: Props) 
 
                         <div className="flex flex-col items-center gap-3 px-6 pt-5 pb-6 text-center">
                             {device === "android" ? (
-                                <OpenInApp token={token} guestCode={guestCode} appMissing={appMissing} />
+                                <OpenInApp token={token} guestCode={guestCode} />
                             ) : device === "iphone" ? (
                                 <p className="rounded-lg border border-border px-4 py-3 text-[13px] text-foreground">
                                     The {APP_NAME} app is not available for iPhone yet, so you cannot join or send your RSVP from this phone. Please tell the organizer if you
@@ -151,31 +150,19 @@ export function InvitationView({ token, guestCode, device, appMissing }: Props) 
     );
 }
 
-/** Only drawn once the event has loaded, so always in the browser: `window` is there. */
-function OpenInApp({ token, guestCode, appMissing }: { token: string; guestCode?: string; appMissing: boolean }) {
+function OpenInApp({ token, guestCode }: { token: string; guestCode?: string }) {
     return (
         <>
-            {appMissing && (
-                <p role="status" className="w-full rounded-lg bg-muted px-4 py-3 text-left text-[13px] text-foreground">
-                    The {APP_NAME} app did not open. It may not be installed on this phone yet.
-                </p>
-            )}
             <Button asChild size="lg" className="h-12 w-full text-[15px]">
-                <a href={openInAppHref(token, guestCode, window.location.origin)}>Open in the app</a>
+                <a href={openInAppHref(token, guestCode)}>Open in the app</a>
             </Button>
-            {PLAY_STORE_URL && (
-                <Button asChild variant="outline" size="lg" className="h-12 w-full text-[15px]">
-                    <a href={PLAY_STORE_URL}>Install the app</a>
-                </Button>
-            )}
+            <Button asChild variant="outline" size="lg" className="h-12 w-full text-[15px]">
+                <a href={PLAY_STORE_URL}>Install the app</a>
+            </Button>
             <div className="w-full pt-2 text-left text-[13px] text-foreground">
                 <h2 className="font-semibold">Do not have the app yet?</h2>
                 <ol className="mt-1.5 flex list-decimal flex-col gap-1.5 pl-5 text-muted-foreground">
-                    <li>
-                        {PLAY_STORE_URL
-                            ? `Install ${APP_NAME} from Google Play.`
-                            : `Install ${APP_NAME}. It is not on Google Play yet, so please ask the organizer for it.`}
-                    </li>
+                    <li>Install {APP_NAME} from Google Play. If Google Play cannot find it, please ask the organizer for the app.</li>
                     <li>Come back to this page and tap &ldquo;Open in the app&rdquo;.</li>
                     <li>Fill in your details and send your RSVP.</li>
                 </ol>

@@ -9,11 +9,8 @@
 /** The app the button opens. Set only for a test app, e.g. com.eventinvite.app.v2.local. */
 const APP_ID = process.env.NEXT_PUBLIC_ANDROID_APP_ID || "com.eventinvite.app.v2";
 
-/**
- * Empty until the app is on Google Play; "Install the app" is shown only when this is set, e.g.
- * https://play.google.com/store/apps/details?id=com.eventinvite.app.v2
- */
-export const PLAY_STORE_URL = process.env.NEXT_PUBLIC_PLAY_STORE_URL || "";
+/** Where "Install the app" goes, and "Open in the app" when the app is not on the phone. */
+export const PLAY_STORE_URL = process.env.NEXT_PUBLIC_PLAY_STORE_URL || "https://play.google.com/store/apps/details?id=com.eventinvite.app.v2";
 
 /** The address the app takes, on every server: it opens nothing else. */
 const LINK_HOST = "client.eventinvit.in";
@@ -25,12 +22,11 @@ export const deviceOf = (userAgent: string | null): Device =>
     /android/i.test(userAgent ?? "") ? "android" : /iphone|ipod|ipad/i.test(userAgent ?? "") ? "iphone" : "computer";
 
 /**
- * Opens the app on this invitation. Without the app, Chrome comes back to this page with
- * `?app=missing`. Both parts come from the address, so they are encoded: a ";" would end the
- * link's own fields.
+ * Opens the app on this invitation. Without the app, the browser goes to Google Play instead.
+ * Everything put in is encoded: a ";" would end the link's own fields.
  */
-export function openInAppHref(token: string, guestCode: string | undefined, origin: string) {
+export function openInAppHref(token: string, guestCode: string | undefined) {
     const path = `/e/${encodeURIComponent(token)}${guestCode ? `~${encodeURIComponent(guestCode)}` : ""}`;
-    const fallback = encodeURIComponent(`${origin}${path}?app=missing`);
+    const fallback = encodeURIComponent(PLAY_STORE_URL);
     return `intent://${LINK_HOST}${path}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=${APP_ID};S.browser_fallback_url=${fallback};end`;
 }

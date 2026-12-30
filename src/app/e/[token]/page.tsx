@@ -21,8 +21,6 @@ const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001/api/v
 
 type Props = {
     params: Promise<{ token: string }>;
-    /** `?app=missing`: "Open in the app" was tapped on a phone without the app. */
-    searchParams: Promise<{ app?: string | string[] }>;
 };
 
 /**
@@ -97,7 +95,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return card(name, when ? `You're invited · ${when}` : "You're invited. Open the link to see the details.", image && /^https?:\/\//i.test(image) ? image : undefined);
 }
 
-export default async function PublicInvitationPage({ params, searchParams }: Props) {
-    const [{ token }, { app }, head] = await Promise.all([params, searchParams, headers()]);
-    return <InvitationView {...splitToken(token)} device={deviceOf(head.get("user-agent"))} appMissing={app === "missing"} />;
+export default async function PublicInvitationPage({ params }: Props) {
+    const [{ token }, head] = await Promise.all([params, headers()]);
+    return <InvitationView {...splitToken(token)} device={deviceOf(head.get("user-agent"))} />;
 }
