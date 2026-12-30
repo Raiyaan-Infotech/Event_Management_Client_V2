@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { mediaUrl } from "@/lib/media-url";
 import { InvitationView } from "./_components/invitation-view";
 import { APP_NAME } from "@/lib/brand";
+import { deviceOf } from "@/lib/invitation-app";
 
 /**
  * The public invitation (see InvitationView). This server part only writes the
@@ -17,7 +19,11 @@ export const dynamic = "force-dynamic";
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5001/api/v1").replace(/\/$/, "");
 
-type Props = { params: Promise<{ token: string }> };
+type Props = {
+    params: Promise<{ token: string }>;
+    /** `?app=missing`: "Open in the app" was tapped on a phone without the app. */
+    searchParams: Promise<{ app?: string | string[] }>;
+};
 
 /**
  * A link cut short by a chat app can end in a broken "%" that cannot be decoded.
@@ -91,6 +97,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     return card(name, when ? `You're invited · ${when}` : "You're invited. Open the link to see the details.", image && /^https?:\/\//i.test(image) ? image : undefined);
 }
 
-export default async function PublicInvitationPage({ params }: Props) {
-    return <InvitationView {...splitToken((await params).token)} />;
+export default async function PublicInvitationPage({ params, searchParams }: Props) {
+    const [{ token }, { app }, head] = await Promise.all([params, searchParams, headers()]);
+    return <InvitationView {...splitToken(token)} device={deviceOf(head.get("user-agent"))} appMissing={app === "missing"} />;
 }

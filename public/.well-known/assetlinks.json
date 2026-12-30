@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.eventinvite.app.v2",
+      "sha256_cert_fingerprints": [
+        "E1:66:D3:EC:90:6E:9E:73:13:5C:FF:4A:E3:54:36:2C:43:14:F4:1E:45:28:45:F1:47:99:3E:63:D2:6D:DC:B6"
+      ]
+    }
+  }
+]

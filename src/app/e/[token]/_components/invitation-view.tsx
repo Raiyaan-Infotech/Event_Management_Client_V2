@@ -3,11 +3,13 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, Clock, MapPin, QrCode } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api-client";
 import { mediaUrl } from "@/lib/media-url";
 import { StyledQrSvg } from "@/components/common/styled-qr";
 import { APP_NAME } from "@/lib/brand";
+import { openInAppHref, PLAY_STORE_URL, type Device } from "@/lib/invitation-app";
 
 /**
  * The public invitation page behind Share Event's "Shareable Event Link" (2026-11-17).
@@ -18,8 +20,9 @@ import { APP_NAME } from "@/lib/brand";
  * makes after a scan — the token in the address is the capability, exactly as the
  * printed QR is, and the answer is the narrowed guest view of the event.
  *
- * The page shows the event and its QR code, because joining (and the RSVP) happens
- * in the EventInvit app by scanning that code.
+ * Joining (and the RSVP) happens in the EventInvit app. On an Android phone the page
+ * opens the app on this event (2026-12-30); on a computer it shows the QR code to scan;
+ * on an iPhone there is no app yet, and the page says so.
  */
 
 interface PublicEvent {
@@ -51,8 +54,15 @@ const prettyTime = (t?: string | null) => {
     return `${h % 12 || 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`;
 };
 
-/** `guestCode`: only in a WhatsApp invitation's link; it names the guest who tapped the button. */
-export function InvitationView({ token, guestCode }: { token: string; guestCode?: string }) {
+interface Props {
+    token: string;
+    /** Only in a WhatsApp invitation's link; it names the guest who tapped the button. */
+    guestCode?: string;
+    device: Device;
+    appMissing: boolean;
+}
+
+export function InvitationView({ token, guestCode, device, appMissing }: Props) {
     // Reported from the browser, not the server: WhatsApp's own link check must not count as a tap.
     useEffect(() => {
         if (guestCode) api.postPublic("/public/invite-track", { token: guestCode, action: "click" }).catch(() => {});
@@ -114,17 +124,62 @@ export function InvitationView({ token, guestCode }: { token: string; guestCode?
                         </ul>
 
                         <div className="flex flex-col items-center gap-3 px-6 pt-5 pb-6 text-center">
-                            <div className="rounded-lg border border-border bg-white p-3">
-                                <StyledQrSvg value={token} size={190} level="M" marginSize={2} style={{ width: 190, height: 190, display: "block" }} />
-                            </div>
-                            <p className="text-[12.5px] text-muted-foreground">
-                                Open the <span className="font-semibold text-foreground">{APP_NAME}</span> app and scan this code to join the event and send your RSVP.
-                            </p>
+                            {device === "android" ? (
+                                <OpenInApp token={token} guestCode={guestCode} appMissing={appMissing} />
+                            ) : device === "iphone" ? (
+                                <p className="rounded-lg border border-border px-4 py-3 text-[13px] text-foreground">
+                                    The {APP_NAME} app is not available for iPhone yet, so you cannot join or send your RSVP from this phone. Please tell the organizer if you
+                                    are coming, or open this link on an Android phone.
+                                </p>
+                            ) : (
+                                <>
+                                    <div className="rounded-lg border border-border bg-white p-3">
+                                        <StyledQrSvg value={token} size={190} level="M" marginSize={2} style={{ width: 190, height: 190, display: "block" }} />
+                                    </div>
+                                    <p className="text-[12.5px] text-muted-foreground">
+                                        Open the <span className="font-semibold text-foreground">{APP_NAME}</span> app on your Android phone and scan this code to join the event
+                                        and send your RSVP.
+                                    </p>
+                                </>
+                            )}
                             {e.organizer && <p className="text-[11.5px] text-muted-foreground">Hosted by {e.organizer}</p>}
                         </div>
                     </>
                 )}
             </div>
         </main>
+    );
+}
+
+/** Only drawn once the event has loaded, so always in the browser: `window` is there. */
+function OpenInApp({ token, guestCode, appMissing }: { token: string; guestCode?: string; appMissing: boolean }) {
+    return (
+        <>
+            {appMissing && (
+                <p role="status" className="w-full rounded-lg bg-muted px-4 py-3 text-left text-[13px] text-foreground">
+                    The {APP_NAME} app did not open. It may not be installed on this phone yet.
+                </p>
+            )}
+            <Button asChild size="lg" className="h-12 w-full text-[15px]">
+                <a href={openInAppHref(token, guestCode, window.location.origin)}>Open in the app</a>
+            </Button>
+            {PLAY_STORE_URL && (
+                <Button asChild variant="outline" size="lg" className="h-12 w-full text-[15px]">
+                    <a href={PLAY_STORE_URL}>Install the app</a>
+                </Button>
+            )}
+            <div className="w-full pt-2 text-left text-[13px] text-foreground">
+                <h2 className="font-semibold">Do not have the app yet?</h2>
+                <ol className="mt-1.5 flex list-decimal flex-col gap-1.5 pl-5 text-muted-foreground">
+                    <li>
+                        {PLAY_STORE_URL
+                            ? `Install ${APP_NAME} from Google Play.`
+                            : `Install ${APP_NAME}. It is not on Google Play yet, so please ask the organizer for it.`}
+                    </li>
+                    <li>Come back to this page and tap &ldquo;Open in the app&rdquo;.</li>
+                    <li>Fill in your details and send your RSVP.</li>
+                </ol>
+            </div>
+        </>
     );
 }
