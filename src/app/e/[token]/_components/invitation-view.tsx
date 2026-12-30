@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarDays, Clock, MapPin, QrCode } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api-client";
 import { mediaUrl } from "@/lib/media-url";
@@ -20,9 +19,13 @@ import { openInAppHref, PLAY_STORE_URL, type Device } from "@/lib/invitation-app
  * makes after a scan — the token in the address is the capability, exactly as the
  * printed QR is, and the answer is the narrowed guest view of the event.
  *
- * Joining (and the RSVP) happens in the EventInvit app. On an Android phone the page
- * opens the app on this event (2026-12-30); on a computer it shows the QR code to scan;
- * on an iPhone there is no app yet, and the page says so.
+ * Joining (and the RSVP) happens in the EventInvit app, so the page is the invitation and
+ * the steps to answer it (Jamal's design, 2026-12-30). The button that opens the app is for
+ * Android phones only: a computer cannot open it and scans the QR code instead, and on an
+ * iPhone there is no app yet, so the page says that in place of the steps.
+ *
+ * The colours are the design's own, in light and dark mode: this is a guest's card, not a
+ * portal screen, so it does not follow the portal theme.
  */
 
 interface PublicEvent {
@@ -35,10 +38,7 @@ interface PublicEvent {
     end_time: string | null;
     venue_name: string | null;
     venue_address: string | null;
-    host_one: string | null;
-    host_two: string | null;
     organizer: string | null;
-    category_name: string | null;
     cover_image: string | null;
 }
 
@@ -74,75 +74,104 @@ export function InvitationView({ token, guestCode, device }: Props) {
         staleTime: 60_000,
     });
     const e = query.data?.event;
-    const hosts = [e?.host_one, e?.host_two].filter(Boolean).join(" & ");
     const dates = e ? [prettyDate(e.start_date), e.end_date && e.end_date !== e.start_date ? prettyDate(e.end_date) : ""].filter(Boolean).join(" – ") : "";
     const times = e ? [prettyTime(e.start_time), prettyTime(e.end_time)].filter(Boolean).join(" – ") : "";
 
+    const venue = e ? [e.venue_name, e.venue_address].filter(Boolean).join(", ") : "";
+
     return (
-        <main className="grid min-h-screen place-items-center bg-gradient-to-b from-primary/10 to-background px-4 py-8">
-            <div className="w-full max-w-[420px] overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+        <main className="min-h-screen bg-[#ffeff7] px-4 py-4 text-[#1f1f29] sm:py-8">
+            <div className="mx-auto flex w-full max-w-[440px] flex-col">
                 {query.isLoading ? (
-                    <div className="flex flex-col gap-4 p-6">
-                        <Skeleton className="h-[180px] w-full" /><Skeleton className="h-6 w-2/3" /><Skeleton className="h-4 w-1/2" /><Skeleton className="mx-auto h-[190px] w-[190px]" />
+                    <div className="flex flex-col gap-3" role="status" aria-label="Loading the invitation">
+                        <Skeleton className="h-[110px] w-full rounded-2xl bg-[#fbd9e7]" />
+                        <Skeleton className="h-[210px] w-full rounded-2xl bg-white" />
+                        <Skeleton className="h-[260px] w-full rounded-2xl bg-white" />
                     </div>
                 ) : !e ? (
-                    <div className="flex flex-col items-center gap-2 p-8 text-center">
-                        <span className="grid size-12 place-items-center rounded-full bg-muted text-muted-foreground"><QrCode className="size-6" /></span>
-                        <h1 className="text-[17px] font-bold text-foreground">Invitation not available</h1>
-                        <p className="text-[13px] text-muted-foreground">
-                            {query.error instanceof ApiError && query.error.status !== 0
-                                ? "This invitation link is no longer valid. Please ask the organizer for a new one."
-                                : "We could not load this invitation. Please check your connection and try again."}
-                        </p>
-                        {!(query.error instanceof ApiError && query.error.status !== 0) && (
-                            <button className="mt-1 text-[13px] font-semibold text-primary hover:underline" onClick={() => query.refetch()}>Try again</button>
-                        )}
-                    </div>
+                    <Unavailable
+                        invalid={query.error instanceof ApiError && query.error.status !== 0}
+                        onRetry={() => query.refetch()}
+                    />
                 ) : (
                     <>
                         {e.cover_image && (
                             // eslint-disable-next-line @next/next/no-img-element
-                            <img src={mediaUrl(e.cover_image)} alt="" className="h-[200px] w-full object-cover" />
+                            <img
+                                src={mediaUrl(e.cover_image)}
+                                alt=""
+                                width={440}
+                                height={116}
+                                fetchPriority="high"
+                                className="mb-2 aspect-[3.8/1] h-auto w-full rounded-2xl object-cover"
+                            />
                         )}
-                        <div className="flex flex-col items-center gap-1 px-6 pt-6 text-center">
-                            <p className="text-[11px] font-semibold tracking-[0.18em] text-muted-foreground uppercase">You&rsquo;re invited to</p>
-                            <h1 className="text-[22px] leading-tight font-bold break-words text-primary">{e.name}</h1>
-                            {hosts && hosts !== e.name && <p className="text-[13.5px] font-medium text-foreground">{hosts}</p>}
-                            {e.tagline && <p className="text-[12.5px] text-muted-foreground">{e.tagline}</p>}
-                        </div>
 
-                        <ul className="mx-6 mt-4 flex flex-col gap-2 rounded-lg bg-muted/40 px-4 py-3 text-[13px] text-foreground">
-                            {dates && <li className="flex items-start gap-2.5"><CalendarDays className="mt-0.5 size-4 shrink-0 text-primary" />{dates}</li>}
-                            {times && <li className="flex items-start gap-2.5"><Clock className="mt-0.5 size-4 shrink-0 text-primary" />{times}</li>}
-                            {(e.venue_name || e.venue_address) && (
-                                <li className="flex items-start gap-2.5">
-                                    <MapPin className="mt-0.5 size-4 shrink-0 text-primary" />
-                                    <span className="min-w-0 break-words">{[e.venue_name, e.venue_address].filter(Boolean).join(", ")}</span>
-                                </li>
+                        <section className={`${CARD} px-4 pt-3 pb-4`}>
+                            <div className="text-center">
+                                <p className="text-[12px] font-semibold tracking-[0.14em] text-[#55555f] uppercase">You&rsquo;re invited to</p>
+                                <h1 className="mt-1 text-[24px] leading-tight font-bold text-balance break-words text-[#dc2a77]">{e.name}</h1>
+                                {e.tagline && <p className="mt-1 text-[14.5px] break-words text-[#55555f]">{e.tagline}</p>}
+                            </div>
+                            {(dates || times || venue) && (
+                                <ul className="mt-3 flex flex-col gap-2 border-t border-[#fbdbe8] px-3 pt-3 text-[14.5px] leading-snug">
+                                    {dates && <Detail icon={<CalendarDays />}>{dates}</Detail>}
+                                    {times && <Detail icon={<Clock />}>{times}</Detail>}
+                                    {venue && <Detail icon={<MapPin />}>{venue}</Detail>}
+                                </ul>
                             )}
-                        </ul>
+                        </section>
 
-                        <div className="flex flex-col items-center gap-3 px-6 pt-5 pb-6 text-center">
-                            {device === "android" ? (
-                                <OpenInApp token={token} guestCode={guestCode} />
-                            ) : device === "iphone" ? (
-                                <p className="rounded-lg border border-border px-4 py-3 text-[13px] text-foreground">
-                                    The {APP_NAME} app is not available for iPhone yet, so you cannot join or send your RSVP from this phone. Please tell the organizer if you
-                                    are coming, or open this link on an Android phone.
-                                </p>
-                            ) : (
-                                <>
-                                    <div className="rounded-lg border border-border bg-white p-3">
-                                        <StyledQrSvg value={token} size={190} level="M" marginSize={2} style={{ width: 190, height: 190, display: "block" }} />
-                                    </div>
-                                    <p className="text-[12.5px] text-muted-foreground">
-                                        Open the <span className="font-semibold text-foreground">{APP_NAME}</span> app on your Android phone and scan this code to join the event
-                                        and send your RSVP.
-                                    </p>
-                                </>
-                            )}
-                            {e.organizer && <p className="text-[11.5px] text-muted-foreground">Hosted by {e.organizer}</p>}
-                        </div>
+                        {device === "iphone" ? (
+                            <p className={`${CARD} mt-4 px-4 py-3 text-center text-[14px]`}>
+                                The {APP_NAME} app is not available for iPhone yet, so you cannot join or send your RSVP from this phone. Please tell the organizer if you are
+                                coming, or open this link on an Android phone.
+                            </p>
+                        ) : (
+                            <>
+                                <h2 className="mt-4 text-center text-[24px] leading-tight font-bold text-[#dc2a77]">How to RSVP</h2>
+                                <p className="mt-1 mb-3 text-center text-[14px] text-[#55555f]">Choose the option that applies to you.</p>
+
+                                <Steps title={`New to ${APP_NAME}?`} note="Follow these 4 simple steps.">
+                                    <Step title="Download & install the app" text={`Get ${APP_NAME} on your phone.`}>
+                                        <a
+                                            href={PLAY_STORE_URL}
+                                            className={`${BUTTON} mt-2 min-h-11 rounded-md px-6 text-[14.5px]`}
+                                        >
+                                            Download {APP_NAME}
+                                        </a>
+                                    </Step>
+                                    <Step title="Register your account" text="Verify your mobile number with OTP." />
+                                    <Step title="Open this invitation" text="Return here and tap the RSVP link, or scan the QR in the app." />
+                                    <Step title="Submit your RSVP" text="Confirm your attendance and guest details." />
+                                </Steps>
+
+                                <Steps title={`Already using ${APP_NAME}?`}>
+                                    <Step title="Open this invitation" text="Tap the link below or scan the QR in the app." />
+                                    <Step title="Review & submit RSVP" text="Sign in if needed and confirm attendance." />
+                                </Steps>
+
+                                {device === "android" && (
+                                    <a href={openInAppHref(token, guestCode)} className={`${BUTTON} mb-3 min-h-12 w-full rounded-lg px-4 text-[17px]`}>
+                                        Open in {APP_NAME} &bull; RSVP
+                                    </a>
+                                )}
+                            </>
+                        )}
+
+                        <section className={`${CARD} flex items-center gap-4 p-3 max-[340px]:flex-col max-[340px]:text-center sm:px-6 ${device === "iphone" ? "mt-3" : ""}`}>
+                            <div className="shrink-0 rounded-xl border border-[#f9d3e2] bg-white p-1.5" role="img" aria-label="Event QR code">
+                                <StyledQrSvg value={token} size={124} level="M" marginSize={2} style={{ display: "block" }} />
+                            </div>
+                            <div className="min-w-0 border-[#fbdbe8] min-[341px]:border-l min-[341px]:py-3 min-[341px]:pl-4">
+                                <h2 className="text-[18px] font-bold text-[#dc2a77]">Scan event QR</h2>
+                                <p className="mt-0.5 text-[14px] leading-snug text-[#55555f]">On another device? Open {APP_NAME} and scan this QR.</p>
+                            </div>
+                        </section>
+
+                        <p className="mt-3 text-center text-[12.5px] break-words text-[#55555f]">
+                            {e.organizer && <>Hosted by {e.organizer} &bull; </>}Powered by {APP_NAME}
+                        </p>
                     </>
                 )}
             </div>
@@ -150,23 +179,58 @@ export function InvitationView({ token, guestCode, device }: Props) {
     );
 }
 
-function OpenInApp({ token, guestCode }: { token: string; guestCode?: string }) {
+const CARD = "rounded-2xl border border-[#fbe1ec] bg-white shadow-[0_1px_3px_rgba(220,42,119,0.12)]";
+const BUTTON =
+    "inline-flex items-center justify-center bg-[#dc2a77] text-center font-semibold text-white transition-colors hover:bg-[#c21f66] focus-visible:ring-2 focus-visible:ring-[#dc2a77] focus-visible:ring-offset-2 focus-visible:outline-none";
+
+function Detail({ icon, children }: { icon: ReactNode; children: ReactNode }) {
     return (
-        <>
-            <Button asChild size="lg" className="h-12 w-full text-[15px]">
-                <a href={openInAppHref(token, guestCode)}>Open in the app</a>
-            </Button>
-            <Button asChild variant="outline" size="lg" className="h-12 w-full text-[15px]">
-                <a href={PLAY_STORE_URL}>Install the app</a>
-            </Button>
-            <div className="w-full pt-2 text-left text-[13px] text-foreground">
-                <h2 className="font-semibold">Do not have the app yet?</h2>
-                <ol className="mt-1.5 flex list-decimal flex-col gap-1.5 pl-5 text-muted-foreground">
-                    <li>Install {APP_NAME} from Google Play. If Google Play cannot find it, please ask the organizer for the app.</li>
-                    <li>Come back to this page and tap &ldquo;Open in the app&rdquo;.</li>
-                    <li>Fill in your details and send your RSVP.</li>
-                </ol>
+        <li className="flex items-start gap-3">
+            <span aria-hidden className="shrink-0 text-[#dc2a77] [&>svg]:size-5 [&>svg]:stroke-[1.6]">{icon}</span>
+            <span className="min-w-0 break-words">{children}</span>
+        </li>
+    );
+}
+
+function Steps({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+    return (
+        <section className={`${CARD} mb-3 overflow-hidden`}>
+            <div className="bg-[#ffebf3] px-4 py-2">
+                <h3 className="text-[19px] leading-snug font-bold text-[#dc2a77]">{title}</h3>
+                {note && <p className="text-[13.5px] text-[#44444e]">{note}</p>}
             </div>
-        </>
+            <ol className="px-4 pt-3 pb-0.5 [counter-reset:step]">{children}</ol>
+        </section>
+    );
+}
+
+/** The number comes from the list's own counter; the line runs from one number to the next. */
+function Step({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
+    return (
+        <li className="group relative flex gap-4 pb-3.5 [counter-increment:step] before:z-10 before:grid before:size-7 before:shrink-0 before:place-items-center before:rounded-full before:border before:border-[#fbcfe0] before:bg-[#fde6ee] before:text-[14px] before:font-bold before:text-[#b81c5e] before:content-[counter(step)] sm:pl-1">
+            <span aria-hidden className="absolute top-1 bottom-[-4px] left-[13px] w-0.5 bg-[#f390b8] group-last:hidden sm:left-[17px]" />
+            <div className="min-w-0">
+                <h4 className="text-[15px] leading-snug font-semibold">{title}</h4>
+                <p className="text-[13.5px] leading-snug text-[#44444e]">{text}</p>
+                {children}
+            </div>
+        </li>
+    );
+}
+
+function Unavailable({ invalid, onRetry }: { invalid: boolean; onRetry: () => void }) {
+    return (
+        <section className={`${CARD} mt-[20vh] flex flex-col items-center gap-2 p-8 text-center`}>
+            <span aria-hidden className="grid size-12 place-items-center rounded-full bg-[#fde6ee] text-[#dc2a77]"><QrCode className="size-6" /></span>
+            <h1 className="text-[18px] font-bold">Invitation not available</h1>
+            <p className="text-[14px] text-[#55555f]">
+                {invalid
+                    ? "This invitation link is no longer valid. Please ask the organizer for a new one."
+                    : "We could not load this invitation. Please check your connection and try again."}
+            </p>
+            {!invalid && (
+                <button type="button" className={`${BUTTON} mt-2 min-h-11 rounded-md px-6 text-[14.5px]`} onClick={onRetry}>Try again</button>
+            )}
+        </section>
     );
 }

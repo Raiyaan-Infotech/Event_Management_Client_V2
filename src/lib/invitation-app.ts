@@ -9,7 +9,7 @@
 /** The app the button opens. Set only for a test app, e.g. com.eventinvite.app.v2.local. */
 const APP_ID = process.env.NEXT_PUBLIC_ANDROID_APP_ID || "com.eventinvite.app.v2";
 
-/** Where "Install the app" goes, and "Open in the app" when the app is not on the phone. */
+/** Where "Download EventInvit" goes, and "Open in EventInvit" when the app is not on the phone. */
 export const PLAY_STORE_URL = process.env.NEXT_PUBLIC_PLAY_STORE_URL || "https://play.google.com/store/apps/details?id=com.eventinvite.app.v2";
 
 /** The address the app takes, on every server: it opens nothing else. */
