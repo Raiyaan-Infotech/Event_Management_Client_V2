@@ -8,7 +8,7 @@ import { api, ApiError } from "@/lib/api-client";
 import { mediaUrl } from "@/lib/media-url";
 import { StyledQrSvg } from "@/components/common/styled-qr";
 import { APP_NAME } from "@/lib/brand";
-import { openInAppHref, PLAY_STORE_URL, type Device } from "@/lib/invitation-app";
+import { downloadHref, openInAppHref, type Device } from "@/lib/invitation-app";
 
 /**
  * The public invitation page behind Share Event's "Shareable Event Link" (2026-11-17).
@@ -142,13 +142,13 @@ export function InvitationView({ token, guestCode, device }: Props) {
                                 <Steps title={`New to ${APP_NAME}?`} note="Follow these 4 simple steps.">
                                     <Step title="Download & install the app" text={`Get ${APP_NAME} on your phone.`}>
                                         <a
-                                            href={PLAY_STORE_URL}
+                                            href={downloadHref(device)}
                                             className={`${BUTTON} mt-2 min-h-11 rounded-md px-6 text-[14.5px]`}
                                         >
                                             Download {APP_NAME}
                                         </a>
                                     </Step>
-                                    <Step title="Register your account" text="Verify your mobile number with OTP." />
+                                    <Step title="Register your account" text="Sign in with your email and enter the code we send you." />
                                     <Step title="Open this invitation" text="Return here and tap the RSVP link, or scan the QR in the app." />
                                     <Step title="Submit your RSVP" text="Confirm your attendance and guest details." />
                                 </Steps>

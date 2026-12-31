@@ -22,6 +22,16 @@ export const deviceOf = (userAgent: string | null): Device =>
     /android/i.test(userAgent ?? "") ? "android" : /iphone|ipod|ipad/i.test(userAgent ?? "") ? "iphone" : "computer";
 
 /**
+ * "Download EventInvit". WhatsApp's own browser shows the https address as a web page, so on
+ * Android the link names the Play Store app itself. Without that app: the web page, as before.
+ */
+export function downloadHref(device: Device) {
+    if (device !== "android") return PLAY_STORE_URL;
+    const address = PLAY_STORE_URL.replace(/^https:\/\//, "");
+    return `intent://${address}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=com.android.vending;S.browser_fallback_url=${encodeURIComponent(PLAY_STORE_URL)};end`;
+}
+
+/**
  * Opens the app on this invitation. Without the app, the browser goes to Google Play instead.
  * Everything put in is encoded: a ";" would end the link's own fields.
  */
