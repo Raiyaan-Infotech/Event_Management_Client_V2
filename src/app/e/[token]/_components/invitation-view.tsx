@@ -65,9 +65,11 @@ interface Props {
     /** Only in a WhatsApp invitation's link; it names the guest who tapped the button. */
     guestCode?: string;
     device: Device;
+    /** "Open in the app" was tapped and no app took the link. */
+    appMissing?: boolean;
 }
 
-export function InvitationView({ token, guestCode, device }: Props) {
+export function InvitationView({ token, guestCode, device, appMissing = false }: Props) {
     // Reported from the browser, not the server: WhatsApp's own link check must not count as a tap.
     useEffect(() => {
         if (guestCode) api.postPublic("/public/invite-track", { token: guestCode, action: "click" }).catch(() => {});
@@ -102,6 +104,17 @@ export function InvitationView({ token, guestCode, device }: Props) {
                     />
                 ) : (
                     <>
+                        {appMissing && device === "android" && (
+                            <section role="status" className={`${CARD} mb-3 px-4 py-4 text-center`}>
+                                <h2 className="text-[18px] leading-tight font-bold text-[#dc2a77]">Update or install {APP_NAME}</h2>
+                                <p className="mt-1 text-[14px] leading-snug text-[#55555f]">
+                                    This invitation needs the latest version of the app. Get it from the Play Store, then come back and tap the RSVP button again.
+                                </p>
+                                <a href={downloadHref(device)} className={`${BUTTON} mt-3 min-h-12 w-full rounded-lg px-4 text-[16px]`}>
+                                    Open the Play Store
+                                </a>
+                            </section>
+                        )}
                         {e.cover_image && (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img

@@ -9,7 +9,7 @@
 /** The app the button opens. Set only for a test app, e.g. com.eventinvite.app.v2.local. */
 const APP_ID = process.env.NEXT_PUBLIC_ANDROID_APP_ID || "com.eventinvite.app.v2";
 
-/** Where "Download EventInvit" goes, and "Open in EventInvit" when the app is not on the phone. */
+/** Where "Download EventInvit" goes. */
 export const PLAY_STORE_URL = process.env.NEXT_PUBLIC_PLAY_STORE_URL || "https://play.google.com/store/apps/details?id=com.eventinvite.app.v2";
 
 /** The address the app takes, on every server: it opens nothing else. */
@@ -32,11 +32,14 @@ export function downloadHref(device: Device) {
 }
 
 /**
- * Opens the app on this invitation. Without the app, the browser goes to Google Play instead.
+ * Opens the app on this invitation. When no app takes the link (not installed, or a version
+ * from before invitation links, build 8 and older), the browser comes back to this page with
+ * `?app=missing`, which offers the Play Store. Not to Google Play's website: WhatsApp's own
+ * browser is not signed in there, and shows "not found" while the app is in closed testing.
  * Everything put in is encoded: a ";" would end the link's own fields.
  */
 export function openInAppHref(token: string, guestCode: string | undefined) {
     const path = `/e/${encodeURIComponent(token)}${guestCode ? `~${encodeURIComponent(guestCode)}` : ""}`;
-    const fallback = encodeURIComponent(PLAY_STORE_URL);
+    const fallback = encodeURIComponent(`https://${LINK_HOST}${path}?app=missing`);
     return `intent://${LINK_HOST}${path}#Intent;scheme=https;action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=${APP_ID};S.browser_fallback_url=${fallback};end`;
 }
