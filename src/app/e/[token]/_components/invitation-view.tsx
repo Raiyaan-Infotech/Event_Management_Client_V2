@@ -2,7 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, Clock, MapPin, QrCode } from "lucide-react";
+import { CalendarDays, Clock, Mail, MapPin, Phone, QrCode, UserRound } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError } from "@/lib/api-client";
 import { mediaUrl } from "@/lib/media-url";
@@ -42,6 +42,12 @@ interface PublicEvent {
     cover_image: string | null;
 }
 
+/** Null when the event has no contact number and no contact email. */
+interface OrganizerContact {
+    phone: string | null;
+    email: string | null;
+}
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const prettyDate = (d?: string | null) => {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d ?? ""));
@@ -69,11 +75,12 @@ export function InvitationView({ token, guestCode, device }: Props) {
 
     const query = useQuery({
         queryKey: ["public", "invite", token],
-        queryFn: () => api.postPublic<{ event: PublicEvent }>("/public/events/qr/resolve", { token }),
+        queryFn: () => api.postPublic<{ event: PublicEvent; organizer_contact?: OrganizerContact | null }>("/public/events/qr/resolve", { token }),
         retry: (count, error) => !(error instanceof ApiError && error.status >= 400 && error.status < 500) && count < 2,
         staleTime: 60_000,
     });
     const e = query.data?.event;
+    const contact = query.data?.organizer_contact;
     const dates = e ? [prettyDate(e.start_date), e.end_date && e.end_date !== e.start_date ? prettyDate(e.end_date) : ""].filter(Boolean).join(" – ") : "";
     const times = e ? [prettyTime(e.start_time), prettyTime(e.end_time)].filter(Boolean).join(" – ") : "";
 
@@ -169,6 +176,27 @@ export function InvitationView({ token, guestCode, device }: Props) {
                             </div>
                         </section>
 
+                        {(contact?.phone || contact?.email) && (
+                            <section className={`${CARD} mt-3 px-4 pt-3 pb-2`}>
+                                <h2 className="text-center text-[15px] font-semibold">
+                                    Need help? <span className="text-[#dc2a77]">Contact the organizer</span>
+                                </h2>
+                                <ul className="mt-2 flex flex-col border-t border-[#fbdbe8] px-3 pt-1 text-[14.5px] leading-snug">
+                                    {e.organizer && <Detail icon={<UserRound />} className="py-2.5">{e.organizer}</Detail>}
+                                    {contact.phone && (
+                                        <Detail icon={<Phone />} className="items-center">
+                                            <a href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`} aria-label={`Call the organizer, ${contact.phone}`} className={CONTACT_LINK}>{contact.phone}</a>
+                                        </Detail>
+                                    )}
+                                    {contact.email && (
+                                        <Detail icon={<Mail />} className="items-center">
+                                            <a href={`mailto:${contact.email}`} aria-label={`Email the organizer, ${contact.email}`} className={CONTACT_LINK}>{contact.email}</a>
+                                        </Detail>
+                                    )}
+                                </ul>
+                            </section>
+                        )}
+
                         <p className="mt-3 text-center text-[12.5px] break-words text-[#55555f]">
                             {e.organizer && <>Hosted by {e.organizer} &bull; </>}Powered by {APP_NAME}
                         </p>
@@ -182,10 +210,13 @@ export function InvitationView({ token, guestCode, device }: Props) {
 const CARD = "rounded-2xl border border-[#fbe1ec] bg-white shadow-[0_1px_3px_rgba(220,42,119,0.12)]";
 const BUTTON =
     "inline-flex items-center justify-center bg-[#dc2a77] text-center font-semibold text-white transition-colors hover:bg-[#c21f66] focus-visible:ring-2 focus-visible:ring-[#dc2a77] focus-visible:ring-offset-2 focus-visible:outline-none";
+/** 44 px high, so a thumb hits it. */
+const CONTACT_LINK =
+    "flex min-h-[44px] items-center rounded-sm font-medium break-all text-[#b81c5e] underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-[#dc2a77] focus-visible:outline-none";
 
-function Detail({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+function Detail({ icon, className = "", children }: { icon: ReactNode; className?: string; children: ReactNode }) {
     return (
-        <li className="flex items-start gap-3">
+        <li className={`flex gap-3 ${className || "items-start"}`}>
             <span aria-hidden className="shrink-0 text-[#dc2a77] [&>svg]:size-5 [&>svg]:stroke-[1.6]">{icon}</span>
             <span className="min-w-0 break-words">{children}</span>
         </li>
