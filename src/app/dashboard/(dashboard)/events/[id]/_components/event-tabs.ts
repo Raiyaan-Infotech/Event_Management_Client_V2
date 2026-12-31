@@ -112,7 +112,7 @@ export const SETTINGS_PAGES = [
     { key: "participants", label: "Participants Settings", gate: "participants", tab: "participants" },
     { key: "family", label: "Family Settings", tab: "family" },
     { key: "wishes", label: "Wish Settings", tab: "wishes" },
-    { key: "contact", label: "Contact Person", tab: "contact" },
+    { key: "contact", label: "Contact Organizer", tab: "contact" },
 ] as const;
 
 /**

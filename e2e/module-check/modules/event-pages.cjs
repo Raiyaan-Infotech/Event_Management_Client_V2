@@ -279,7 +279,7 @@ module.exports = async (k) => {
 
     await step('S1. App Menu loads (all settings cards)', async () => {
         await go('settings');
-        for (const t of ['RSVP Settings', 'Participants Settings', 'Family Settings', 'Contact Person', 'Wish Settings']) {
+        for (const t of ['RSVP Settings', 'Participants Settings', 'Family Settings', 'Contact Organizer', 'Wish Settings']) {
             await page.getByText(t, { exact: true }).first().waitFor({ timeout: 60000 });
         }
         await k.shot('app-menu');
@@ -293,15 +293,15 @@ module.exports = async (k) => {
         await flipAndBack('Wish Settings', 'ws-time', save, /Wish settings saved/);
     });
 
-    await step('S6. Contact Person: empty name → error; Save Changes (unchanged) → saved + spinner', async () => {
-        const box = card('Contact Person');
+    await step('S6. Contact Organizer: empty name → error; Save Changes (unchanged) → saved + spinner', async () => {
+        const box = card('Contact Organizer');
         const nameBox = box.getByPlaceholder('Enter full name');
         const original = await nameBox.inputValue();
         await nameBox.fill('');
         await box.getByRole('button', { name: /Save Changes/ }).click();
         await k.toast(/fill all mandatory/i);
         await nameBox.fill(original);
-        if (!original) { k.note('S6a. Contact Person has no saved name - save skipped', true); return; }
+        if (!original) { k.note('S6a. Contact Organizer has no saved name - save skipped', true); return; }
         await k.saveAndWatch(/Save Changes/, 'contact-saving');
         await k.toast(/Organizer contact saved/);
         const c = (await api(`/client/events/${EVENT}/organizer-contact`)).body?.data?.contact || {};

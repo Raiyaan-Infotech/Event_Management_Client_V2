@@ -141,7 +141,7 @@ const SETUP_STEPS: { label: string; done: (e: ClientEvent) => boolean }[] = [
     { label: "App menus", done: (e) => (e.menu_ids?.length ?? 0) > 0 },
     { label: "Invitation design", done: (e) => !!e.theme_id },
     { label: "Cover image", done: (e) => !!(e.cover_image || e.custom_image) },
-    { label: "Contact person", done: (e) => !!e.contact_phone },
+    { label: "Organizer", done: (e) => !!e.contact_phone },
     { label: "Guests added", done: (e) => (e.guest_count ?? 0) > 0 },
     { label: "Published", done: (e) => e.status !== "draft" },
 ];

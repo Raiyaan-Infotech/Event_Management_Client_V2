@@ -107,10 +107,10 @@ function ContactInboxView({ event, data }: { event: ClientEvent; data: ContactIn
         <div className="flex flex-col gap-4">
             <ModuleHeader
                 title="Contact Messages"
-                subtitle="Manage participant inquiries and replies through your designated event contact person."
+                subtitle="Manage participant inquiries and replies through your event organizer."
                 actions={(
                     <>
-                        <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={() => setPanel("contact")}><UserRound className="size-4" /> Contact Person</Button>
+                        <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={() => setPanel("contact")}><UserRound className="size-4" /> Contact Organizer</Button>
                         <Button variant="outline" size="sm" className={cn("h-9 gap-1.5", SETTINGS_BTN)} onClick={() => setSettingsOpen(true)}><Settings className="size-4" /> Contact Settings</Button>
                         <Button size="sm" className="h-9 gap-1.5" onClick={() => setPanel("new")}><Send className="size-4" /> New Message</Button>
                     </>
@@ -172,7 +172,7 @@ function ContactInboxView({ event, data }: { event: ClientEvent; data: ContactIn
                         {shown.length === 0 ? (
                             <p className="p-6 text-center text-[12px] text-muted-foreground">
                                 {data.chats.length === 0
-                                    ? "No messages yet. When a participant writes to the contact person from the app, it shows here."
+                                    ? "No messages yet. When a participant writes to the organizer from the app, it shows here."
                                     : "No conversations match."}
                             </p>
                         ) : shown.map((c) => (
@@ -264,7 +264,7 @@ function ContactInboxView({ event, data }: { event: ClientEvent; data: ContactIn
             )}
             <ContactPersonSheet open={panel === "contact"} onClose={close} event={event} data={data} />
             <ActionSheet open={panel === "settings"} onClose={close} dirty={settingsDirty} width={560} icon={Settings} title="Contact Settings"
-                subtitle="The contact card participants see in the app's Contact Person section.">
+                subtitle="The contact card participants see in the app's Contact Organizer section.">
                 <ContactCard eventId={event.id} onDirtyChange={setSettingsDirty} />
             </ActionSheet>
             <NewMessageSheet open={panel === "new"} onClose={close} eventId={event.id} onSent={(chatId) => { setTab("all"); setNarrow("all"); pick(chatId); }} />
@@ -278,19 +278,19 @@ function ContactPersonCard({ data, onOpen }: { data: ContactInbox; onOpen: () =>
     const c = data.contact;
     return (
         <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
-            <p className="flex items-center gap-2 text-[14px] font-bold"><UserRound className="size-4 text-primary" /> Designated Contact Person</p>
+            <p className="flex items-center gap-2 text-[14px] font-bold"><UserRound className="size-4 text-primary" /> Designated Organizer</p>
             <button type="button" onClick={onOpen} className="flex items-center gap-3 rounded-lg border border-border bg-primary/[0.04] p-3 text-left transition hover:border-primary/40">
-                <ChatAvatar name={c.name ?? "Contact Person"} photo={c.photo} size={40} />
+                <ChatAvatar name={c.name ?? "Organizer"} photo={c.photo} size={40} />
                 <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-bold">{c.name || "Not set yet"}</span>
                     <span className="block truncate text-[11px] text-muted-foreground">{c.designation || "Primary Event Contact"}</span>
                 </span>
                 <StatusPill tone={c.online ? "success" : "muted"}>{c.online ? "Active" : "Away"}</StatusPill>
             </button>
-            <p className="text-[11.5px] text-muted-foreground">All participant inquiries are routed to this single contact person for the event.</p>
+            <p className="text-[11.5px] text-muted-foreground">All participant inquiries are routed to this organizer.</p>
             <DetailSection title="Contact Details">
                 <DetailRow label="Communication">In-App Messages</DetailRow>
-                <DetailRow label="Role">Contact Person</DetailRow>
+                <DetailRow label="Role">Organizer</DetailRow>
                 <DetailRow label="Response Status"><StatusPill tone={c.online ? "success" : "muted"}>{c.online ? "Available" : "Away"}</StatusPill></DetailRow>
             </DetailSection>
         </div>
@@ -375,7 +375,7 @@ function ConversationView({ eventId, chat, contactName, onBack, onPanel }: {
 
 function Bubble({ m, participant, contactName }: { m: ContactMessage; participant: ContactChatRow["participant"]; contactName: string | null }) {
     const team = m.side === "team";
-    const name = team ? contactName || "Contact Person" : participant.name;
+    const name = team ? contactName || "Organizer" : participant.name;
     return (
         <div className={cn("flex items-end gap-2", team && "flex-row-reverse")}>
             {team
@@ -477,7 +477,7 @@ function Composer({ eventId, chatId }: { eventId: number; chatId: number }) {
                         </div>
                     </PopoverContent>
                 </Popover>
-                <Textarea value={text} rows={1} maxLength={2000} placeholder="Reply as Event Contact Person..."
+                <Textarea value={text} rows={1} maxLength={2000} placeholder="Reply as the organizer..."
                     className="max-h-28 min-h-9 flex-1 resize-none py-2 text-[12.5px]"
                     onChange={(e) => setText(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }} />
@@ -598,7 +598,7 @@ function ReplySheet({ open, onClose, eventId, chat }: { open: boolean; onClose: 
                 <p className="flex items-center gap-1.5 text-[12.5px] font-semibold"><Eye className="size-4" /> Message Preview</p>
                 <p className="mt-1 text-[11.5px] text-muted-foreground">Your reply will appear in {first}&apos;s Contact conversation inside the {APP_NAME} app.</p>
             </div>
-            <Note>Replies are sent as in-app messages by the event&apos;s designated Contact Person.</Note>
+            <Note>Replies are sent as in-app messages by the event&apos;s organizer.</Note>
         </ActionSheet>
     );
 }
@@ -799,28 +799,28 @@ function ContactPersonSheet({ open, onClose, event, data }: { open: boolean; onC
         </DetailSection>
     );
     return (
-        <ActionSheet open={open} onClose={onClose} width={460} title="Contact Person Details" subtitle="View the single assigned event contact and their communication access."
+        <ActionSheet open={open} onClose={onClose} width={460} title="Organizer Details" subtitle="View the event's organizer and their communication access."
             footer={(
                 <>
                     <Button variant="outline" onClick={onClose}>Cancel</Button>
-                    <Button onClick={() => { onClose(); router.push(wsHref(`/dashboard/events/${event.id}?tab=contact&settings=1`)); }}>Edit Contact Person</Button>
+                    <Button onClick={() => { onClose(); router.push(wsHref(`/dashboard/events/${event.id}?tab=contact&settings=1`)); }}>Edit Organizer</Button>
                 </>
             )}>
             <div className="flex items-center gap-3 rounded-lg border border-border bg-primary/[0.04] p-3">
-                <ChatAvatar name={c.name ?? "Contact Person"} photo={c.photo} size={46} />
+                <ChatAvatar name={c.name ?? "Organizer"} photo={c.photo} size={46} />
                 <div className="min-w-0 flex-1">
                     <p className="truncate text-[15px] font-bold">{c.name || "Not set yet"}</p>
-                    <p className="truncate text-[11.5px] text-muted-foreground">Single designated Contact Person</p>
+                    <p className="truncate text-[11.5px] text-muted-foreground">Event organizer</p>
                 </div>
                 <StatusPill tone={c.online ? "success" : "muted"}>{c.online ? "Active" : "Away"}</StatusPill>
             </div>
             <SheetTabs value={tab} onChange={setTab} tabs={[
-                { value: "profile", label: "Contact Profile" }, { value: "permissions", label: "Permissions" }, { value: "activity", label: "Activity" },
+                { value: "profile", label: "Organizer Profile" }, { value: "permissions", label: "Permissions" }, { value: "activity", label: "Activity" },
             ]} />
             {tab === "profile" && (
                 <>
                     <DetailSection title="Basic Information">
-                        <DetailRow label="Contact Name">{c.name}</DetailRow>
+                        <DetailRow label="Organizer Name">{c.name}</DetailRow>
                         <DetailRow label="Event">{event.name}</DetailRow>
                         <DetailRow label="Relationship">{c.designation || "Event Team"}</DetailRow>
                         <DetailRow label="Phone">{c.phone}</DetailRow>
@@ -832,8 +832,8 @@ function ContactPersonSheet({ open, onClose, event, data }: { open: boolean; onC
             )}
             {tab === "permissions" && permissions}
             {tab === "activity" && performance}
-            {!c.name && <Note>No contact person is set for this event yet. Participants then see the event owner. Use Edit Contact Person to add one.</Note>}
-            <Note>Only one Contact Person is assigned to this event at a time. Changing the assignment requires organizer permission.</Note>
+            {!c.name && <Note>No organizer is set for this event yet, so participants see the event owner. Use Edit Organizer to add one.</Note>}
+            <Note>An event has one organizer at a time. Changing the organizer requires the event owner&apos;s permission.</Note>
         </ActionSheet>
     );
 }
@@ -878,7 +878,7 @@ function ParticipantSheet({ open, onClose, eventId, chat, startTab, onReply }: {
                         <DetailRow label="Total Messages">{String(d.summary.total_messages)}</DetailRow>
                         <DetailRow label="Inquiries">{String(d.summary.inquiries)}</DetailRow>
                         <DetailRow label="Last Contacted">{d.summary.last_contacted ? fmt(d.summary.last_contacted) : null}</DetailRow>
-                        <DetailRow label="Assigned Contact">{d.summary.assigned_contact}</DetailRow>
+                        <DetailRow label="Assigned Organizer">{d.summary.assigned_contact}</DetailRow>
                     </DetailSection>
                 </>
             ) : tab === "inquiries" ? (
@@ -1014,7 +1014,7 @@ function NewMessageSheet({ open, onClose, eventId, onSent }: { open: boolean; on
                 <Button variant="outline" size="sm" className="gap-1.5" onClick={() => fileRef.current?.click()}><ImagePlus className="size-4" /> Add Photo</Button>
                 {photo && <PhotoPreview url={photo.url} onClear={() => setPhoto(null)} />}
             </div>
-            <Note>Sent as an in-app message from the event&apos;s designated Contact Person.</Note>
+            <Note>Sent as an in-app message from the event&apos;s organizer.</Note>
         </ActionSheet>
     );
 }

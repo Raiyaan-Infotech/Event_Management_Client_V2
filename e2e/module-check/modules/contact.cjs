@@ -97,7 +97,7 @@ module.exports = async (k) => {
     });
 
     await step('6. edit (reply from the box + photo from Reply panel)', async () => {
-        const box = page.getByPlaceholder('Reply as Event Contact Person...');
+        const box = page.getByPlaceholder('Reply as the organizer...');
         await box.fill(REPLY);
         await box.press('Enter');
         await page.getByText(REPLY).first().waitFor();
@@ -145,7 +145,7 @@ module.exports = async (k) => {
         await page.getByText(TEXT).first().waitFor();
     });
 
-    await step('7. view (Participant + Contact Person slide-ins)', async () => {
+    await step('7. view (Participant + Contact Organizer slide-ins)', async () => {
         await menu(/View Participant Details/);
         expect(await k.isSlideIn(), 'Participant Details is not a slide-in');
         await panel().getByText('Inquiry Summary').first().waitFor();
@@ -153,7 +153,7 @@ module.exports = async (k) => {
         await panel().getByRole('button', { name: /^Activity$/ }).click();
         await page.keyboard.press('Escape');
         await k.panelClosed();
-        await page.getByRole('button', { name: /^Contact Person$/ }).first().click();
+        await page.getByRole('button', { name: /^Contact Organizer$/ }).first().click();
         await panel().getByText('Contact Performance').first().waitFor();
         await k.shot('contact-person');
         await page.keyboard.press('Escape');

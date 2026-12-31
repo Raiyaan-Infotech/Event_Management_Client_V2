@@ -304,9 +304,9 @@ const LANGUAGES = ["English", "Tamil", "Hindi", "Malayalam", "Telugu", "Kannada"
 /** Also the Contact page's "Contact Settings" panel (Jamal, 2026-11-12). */
 export function ContactCard({ eventId, onDirtyChange }: { eventId: number; onDirtyChange?: (dirty: boolean) => void }) {
     const query = useOrganizerContact(eventId);
-    if (query.isLoading) return <Section title="Contact Person"><PanelLoading /></Section>;
+    if (query.isLoading) return <Section title="Contact Organizer"><PanelLoading /></Section>;
     if (query.isError || !query.data) {
-        return <Section title="Contact Person"><Empty title="Could not load the contact person" /></Section>;
+        return <Section title="Contact Organizer"><Empty title="Could not load the organizer" /></Section>;
     }
     return <ContactForm key={JSON.stringify(query.data)} eventId={eventId} contact={query.data} onDirtyChange={onDirtyChange} />;
 }
@@ -370,8 +370,8 @@ function ContactForm({ eventId, contact, onDirtyChange }: { eventId: number; con
     const req = <span className="text-destructive">*</span>;
 
     return (
-        <Section title="Contact Person">
-            <p className="mb-3 text-[12px] text-muted-foreground">The contact card guests see in the app&apos;s Contact Person section.</p>
+        <Section title="Contact Organizer">
+            <p className="mb-3 text-[12px] text-muted-foreground">The contact card guests see in the app&apos;s Contact Organizer section.</p>
             <div className="flex flex-col items-center gap-2 pb-3">
                 <button type="button" onClick={() => fileRef.current?.click()} className="relative rounded-full" aria-label="Choose a photo">
                     <Avatar className="size-20">
@@ -471,7 +471,7 @@ function ContactForm({ eventId, contact, onDirtyChange }: { eventId: number; con
                     </div>
                 </div>
                 <div className="flex flex-col gap-1.5">
-                    <Label className="text-[12.5px]">About Contact Person {req}</Label>
+                    <Label className="text-[12.5px]">About Organizer {req}</Label>
                     <Textarea value={about} rows={3} maxLength={300} placeholder="How this person helps your guests" onChange={(e) => setAbout(e.target.value)} className={cn(err("about") && "border-destructive")} {...errProps("about")} />
                     {errLine("about")}
                     <p className="text-right text-[11px] text-muted-foreground">{about.length}/300</p>

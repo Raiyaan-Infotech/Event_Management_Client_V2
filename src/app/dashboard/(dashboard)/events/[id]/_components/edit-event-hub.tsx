@@ -82,7 +82,7 @@ export function EditEventHub({ eventId }: { eventId: number }) {
         { icon: faHeart, title: "Wed Wishes", description: "View, hide and manage participant wishes", href: tab("wishes") },
         { icon: faVideo, title: "Live Streaming", description: "Manage your event's live streaming content", href: tab("live") },
         { icon: faLink, title: "Social Links", description: "Add, edit and delete event social links", href: tab("social") },
-        { icon: faAddressCard, title: "Contact Person", description: "Update contact person details", href: tab("settings") },
+        { icon: faAddressCard, title: "Contact Organizer", description: "The person guests contact for help", href: tab("settings") },
         { icon: faUserTie, title: "Organizer Details", description: "Hosted by, contact email and footer note", href: section("organizer") },
         { icon: faGear, title: "Event App Menu", description: "Manage app menus and features", href: section("menus") },
     ];
