@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from '@/lib/api-client';
+import { onlineManager, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { api, ApiError } from '@/lib/api-client';
 
 /**
  * EventInvit Support (2026-12-30): the organizer's one chat with the EventInvit team.
@@ -16,7 +16,16 @@ export interface SupportMessage {
     seen: boolean;
 }
 
-interface SupportPage { messages: SupportMessage[]; has_more: boolean }
+/** The request that was just closed. */
+export interface SupportEnded { id: number; ended_at: string; by: 'organizer' | 'team'; feedback: 'pending' | 'given' | 'skipped' }
+interface SupportPage {
+    messages: SupportMessage[];
+    has_more: boolean;
+    /** Somebody of the team who can answer has the admin portal open. */
+    team?: { online: boolean; last_seen_at: string | null };
+    /** `ended` is null while the conversation is open. A new message opens it again. */
+    request?: { status: 'open' | 'resolved'; ended: SupportEnded | null };
+}
 /** `available: false` = this account is not an organizer and has no support chat. */
 interface SupportUnread { available: boolean; unread: number }
 
@@ -61,6 +70,29 @@ export function useRefreshSupportCounts() {
         qc.invalidateQueries({ queryKey: ['notifications'] });
     }, [qc]);
 }
+
+/** Marks the request as resolved. Awaited, so the chat shows it when the popup closes. */
+export function useEndSupportChat() {
+    const qc = useQueryClient();
+    return useMutation({
+        meta: { quiet: true },
+        mutationFn: () => api.post(`${PATH}/end`, {}),
+        onSuccess: () => qc.invalidateQueries({ queryKey: KEY.messages }),
+    });
+}
+
+export function useSupportFeedback(requestId: number) {
+    const qc = useQueryClient();
+    return useMutation({
+        meta: { quiet: true },
+        mutationFn: (answer: { rating: number; comment: string } | { skip: true }) => api.post(`${PATH}/requests/${requestId}/feedback`, answer),
+        onSuccess: () => qc.invalidateQueries({ queryKey: KEY.messages }),
+    });
+}
+
+/** Asks the server itself: a browser can say "offline" when it is not. */
+export const checkConnection = () => api.get<SupportUnread>(`${PATH}/unread`).then(() => true, (e) => e instanceof ApiError && e.status > 0)
+    .then((answered) => { if (answered) onlineManager.setOnline(true); });
 
 export function useSendSupportMessage() {
     const qc = useQueryClient();

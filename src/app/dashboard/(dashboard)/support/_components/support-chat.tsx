@@ -4,16 +4,22 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AlertCircle, Check, CheckCheck, Headset, ImagePlus, Loader2, Send, Smile, X } from 'lucide-react';
 
 import { DayPill, dayStart, timeOf, useFitHeight } from '@/components/common/chat-parts';
+import { OfflineSection } from '@/components/common/section-error';
+import { initialsOf } from '@/components/module-kit/people';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Textarea } from '@/components/ui/textarea';
+import { useClientProfile } from '@/hooks/use-client-portal';
 import { useLeaveWarning } from '@/hooks/use-leave-warning';
-import { useRefreshSupportCounts, useSendSupportMessage, useSupportMessages, type SupportMessage } from '@/hooks/use-support-chat';
+import { useOnline } from '@/hooks/use-online';
+import { checkConnection, useRefreshSupportCounts, useSendSupportMessage, useSupportMessages, type SupportMessage } from '@/hooks/use-support-chat';
 import { ApiError } from '@/lib/api-client';
 import { APP_NAME } from '@/lib/brand';
 import { mediaUrl } from '@/lib/media-url';
 import { cn } from '@/lib/utils';
+import { EndChat, EndedNote } from './end-chat';
 
 const MAX_TEXT = 2000;
 const MAX_PHOTO = 5 * 1024 * 1024;
@@ -27,9 +33,13 @@ const wordsOf = (error: unknown) => (error instanceof ApiError ? error.message :
 
 export function SupportChat() {
     const query = useSupportMessages();
+    const online = useOnline();
+    const me = useClientProfile().data;
     const refreshCounts = useRefreshSupportCounts();
     const [boxRef, height] = useFitHeight();
     const messages = [...(query.data?.pages ?? [])].reverse().flatMap((p) => p.messages);
+    // The first page is the newest one.
+    const { team, request } = query.data?.pages[0] ?? {};
     const oldestId = messages[0]?.id;
     const newest = messages.at(-1);
     const newestId = newest?.id;
@@ -59,13 +69,20 @@ export function SupportChat() {
 
     return (
         <div ref={boxRef} style={{ height }} className="flex min-h-[420px] flex-col">
-            <Card className="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden border border-border py-0 shadow-none">
+            {online ? null : <OfflineSection onRetry={checkConnection} />}
+            {/* Hidden, not removed, without internet: a message being written is still there afterwards. */}
+            <Card className={cn('flex min-h-0 flex-1 flex-col gap-0 overflow-hidden border border-border py-0 shadow-none', !online && 'hidden')}>
                 <header className="flex items-center gap-3 border-b border-border px-4 py-2.5">
                     <TeamAvatar className="size-10" />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                         <h1 className="truncate text-[15px] font-bold">{APP_NAME} Support</h1>
-                        <p className="truncate text-xs text-muted-foreground">Chat with the {APP_NAME} team</p>
+                        {team ? (
+                            <p className={cn('flex items-center gap-1.5 text-xs', team.online ? 'font-semibold text-success-ink' : 'text-muted-foreground')}>
+                                <span className={cn('size-2 shrink-0 rounded-full', team.online ? 'bg-success' : 'bg-muted-foreground/40')} aria-hidden /> {team.online ? 'Online' : 'Offline'}
+                            </p>
+                        ) : <p className="truncate text-xs text-muted-foreground">Chat with the {APP_NAME} team</p>}
                     </div>
+                    {request?.status === 'open' && messages.length ? <EndChat /> : null}
                 </header>
 
                 {query.data && query.isError ? (
@@ -97,7 +114,7 @@ export function SupportChat() {
                         {messages.map((m, i) => (
                             <Fragment key={m.id}>
                                 {!i || dayOf(messages[i - 1].created_at) !== dayOf(m.created_at) ? <DayPill at={new Date(m.created_at).getTime()} /> : null}
-                                <Bubble m={m} onPicture={() => { if (atEnd.current) toEnd(); }} />
+                                <Bubble m={m} me={me} onPicture={() => { if (atEnd.current) toEnd(); }} />
                             </Fragment>
                         ))}
                     </div>
@@ -112,6 +129,7 @@ export function SupportChat() {
                     <div role="status" className="m-auto py-10"><Loader2 className="size-6 animate-spin text-muted-foreground" aria-hidden /><span className="sr-only">Loading messages</span></div>
                 )}
 
+                {request?.ended ? <EndedNote ended={request.ended} /> : null}
                 {query.data ? <Composer /> : null}
             </Card>
         </div>
@@ -122,11 +140,21 @@ function TeamAvatar({ className }: { className: string }) {
     return <span className={cn('grid shrink-0 place-items-center rounded-full bg-primary/10 text-primary', className)}><Headset className="size-1/2" aria-hidden /></span>;
 }
 
-function Bubble({ m, onPicture }: { m: SupportMessage; onPicture: () => void }) {
+/** The client's own photo, or the initials when there is none or it does not load. */
+function MyAvatar({ me }: { me: { name: string; avatar_url: string | null } | null | undefined }) {
+    return (
+        <Avatar className="size-7">
+            {me?.avatar_url ? <AvatarImage key={me.avatar_url} src={mediaUrl(me.avatar_url)} alt="" /> : null}
+            <AvatarFallback className="bg-primary/10 text-[10px] font-bold text-primary">{initialsOf(me?.name)}</AvatarFallback>
+        </Avatar>
+    );
+}
+
+function Bubble({ m, me, onPicture }: { m: SupportMessage; me: Parameters<typeof MyAvatar>[0]['me']; onPicture: () => void }) {
     const Tick = m.seen ? CheckCheck : Check;
     return (
         <div className={cn('flex items-end gap-2', m.mine && 'flex-row-reverse')}>
-            {m.mine ? null : <TeamAvatar className="size-7" />}
+            {m.mine ? <MyAvatar me={me} /> : <TeamAvatar className="size-7" />}
             <div className={cn('max-w-[80%] rounded-lg px-3 py-2 shadow-xs sm:max-w-[70%]', m.mine ? 'rounded-br-sm bg-primary/12' : 'rounded-bl-sm border border-border bg-card')}>
                 {m.photo ? (
                     <a href={mediaUrl(m.photo)} target="_blank" rel="noreferrer" className="mb-1 block">

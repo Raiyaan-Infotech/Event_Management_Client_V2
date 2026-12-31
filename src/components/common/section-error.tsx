@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
-import { RotateCw, TriangleAlert } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Loader2, RotateCw, TriangleAlert, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -19,6 +19,24 @@ export function SectionError({
             <h2 className="text-[15px] font-semibold text-foreground">{title}</h2>
             <p className="max-w-sm text-[13px] text-muted-foreground">{text}</p>
             <Button size="sm" className="mt-2 h-9" onClick={() => window.location.reload()}><RotateCw className="size-3.5" /> Reload page</Button>
+        </div>
+    );
+}
+
+/**
+ * No internet: the same box, with the words of the apps' "You're offline" page. A page shows it
+ * while `useOnline()` is false, so it goes away by itself when the connection is back.
+ */
+export function OfflineSection({ onRetry }: { onRetry: () => Promise<unknown> }) {
+    const [busy, setBusy] = useState(false);
+    return (
+        <div role="alert" className="flex min-h-[220px] w-full flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-border bg-card px-6 py-10 text-center">
+            <WifiOff className="size-7 text-warning" aria-hidden />
+            <h2 className="text-[15px] font-semibold text-foreground">You&rsquo;re offline</h2>
+            <p className="max-w-sm text-[13px] text-muted-foreground">Please check your internet connection and try again.</p>
+            <Button size="sm" className="mt-2 h-9 max-sm:h-11" disabled={busy} onClick={() => { setBusy(true); onRetry().finally(() => setBusy(false)); }}>
+                {busy ? <Loader2 className="size-3.5 animate-spin" /> : <RotateCw className="size-3.5" />} Try again
+            </Button>
         </div>
     );
 }
