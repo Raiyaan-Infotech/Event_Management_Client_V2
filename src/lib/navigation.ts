@@ -73,7 +73,7 @@ export const navMain = [
     { title: "Subscription", url: "/dashboard/billing", icon: faLayerGroup, items: [] },
     { title: "Settings", url: "/dashboard/settings", icon: faGear, items: [] },
     // The organizer's chat with the EventInvit team (Jamal, 2026-12-30). AppSidebar hides it for an account without one.
-    { title: `${APP_NAME} Support`, url: SUPPORT_URL, icon: faHeadset, items: [] },
+    { title: `${APP_NAME} Support Team`, url: SUPPORT_URL, icon: faHeadset, items: [] },
 ] as { title: string; url: string; icon: typeof faHouse; section?: string; items: { title: string; url: string; icon: typeof faHouse; ready?: boolean }[] }[]
 
 /**

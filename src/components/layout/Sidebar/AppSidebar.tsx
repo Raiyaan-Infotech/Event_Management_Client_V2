@@ -181,12 +181,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                             if (!hasChildren) {
                                 return (
                                     <SidebarMenuItem key={item.title}>
-                                        <SidebarMenuButton asChild isActive={selfActive} tooltip={item.title}>
+                                        <SidebarMenuButton asChild isActive={selfActive} tooltip={item.title} className={item.url === SUPPORT_URL ? "h-auto min-h-8" : undefined}>
                                             <Link href={item.url} className="flex items-center gap-2">
                                                 {item.icon && (
                                                     <FontAwesomeIcon icon={item.icon} className="!size-4 shrink-0" />
                                                 )}
-                                                <span className="truncate">{item.title}</span>
+                                                {/* The support name is too long for one line: it wraps, the others are cut. */}
+                                                <span className={item.url === SUPPORT_URL ? "min-w-0 leading-tight whitespace-normal! group-data-[collapsible=icon]:hidden" : "truncate"}>{item.title}</span>
                                                 {item.url === SUPPORT_URL ? <SupportUnread /> : null}
                                             </Link>
                                         </SidebarMenuButton>

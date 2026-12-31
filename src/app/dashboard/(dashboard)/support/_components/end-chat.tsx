@@ -54,7 +54,7 @@ export function EndedNote({ ended }: { ended: SupportEnded }) {
         <div role="status" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-border bg-muted/50 px-4 py-2.5 text-[13px]">
             <p className="flex min-w-0 items-center gap-2">
                 <CircleCheck className="size-4 shrink-0 text-success-ink" aria-hidden />
-                <span>{ended.by === 'team' ? `${APP_NAME} Support ended this chat.` : 'You ended this chat.'} To start a new request, write a message.</span>
+                <span>{ended.by === 'team' ? `${APP_NAME} Support Team ended this chat.` : 'You ended this chat.'} To start a new request, write a message.</span>
             </p>
             {asked ? <Button variant="outline" size="sm" className="h-9 max-sm:h-11" onClick={() => setClosed(null)}><Star className="size-3.5" /> Give feedback</Button> : null}
             {asked ? <Feedback key={ended.id} id={ended.id} open={closed !== ended.id} onClose={() => setClosed(ended.id)} /> : null}

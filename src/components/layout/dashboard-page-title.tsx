@@ -48,7 +48,7 @@ const TITLES: Record<string, string> = {
     "/settings/security/devices": "Authorized Devices",
     "/settings/security/sessions": "Active Sessions",
     "/settings/security/two-factor": "Two-Factor Authentication",
-    "/support": `${APP_NAME} Support`,
+    "/support": `${APP_NAME} Support Team`,
     "/templates": "Templates",
 };
 

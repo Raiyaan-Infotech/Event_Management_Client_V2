@@ -75,7 +75,7 @@ export function SupportChat() {
                 <header className="flex items-center gap-3 border-b border-border px-4 py-2.5">
                     <TeamAvatar className="size-10" />
                     <div className="min-w-0 flex-1">
-                        <h1 className="truncate text-[15px] font-bold">{APP_NAME} Support</h1>
+                        <h1 className="text-[15px] leading-tight font-bold break-words">{APP_NAME} Support Team</h1>
                         {team ? (
                             <p className={cn('flex items-center gap-1.5 text-xs', team.online ? 'font-semibold text-success-ink' : 'text-muted-foreground')}>
                                 <span className={cn('size-2 shrink-0 rounded-full', team.online ? 'bg-success' : 'bg-muted-foreground/40')} aria-hidden /> {team.online ? 'Online' : 'Offline'}
@@ -93,7 +93,7 @@ export function SupportChat() {
 
                 {query.data ? (
                     <div
-                        ref={list} role="log" aria-label={`Messages with ${APP_NAME} Support`} tabIndex={0}
+                        ref={list} role="log" aria-label={`Messages with ${APP_NAME} Support Team`} tabIndex={0}
                         onScroll={(e) => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < NEAR_END; }}
                         className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto bg-primary/[0.03] px-3 py-3 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none focus-visible:ring-inset sm:px-4"
                     >
@@ -159,7 +159,7 @@ function Bubble({ m, me, onPicture }: { m: SupportMessage; me: Parameters<typeof
                 {m.photo ? (
                     <a href={mediaUrl(m.photo)} target="_blank" rel="noreferrer" className="mb-1 block">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={mediaUrl(m.photo)} alt={`Picture from ${m.mine ? 'you' : `${APP_NAME} Support`}`} onLoad={onPicture} className="max-h-60 max-w-full rounded-md object-contain" />
+                        <img src={mediaUrl(m.photo)} alt={`Picture from ${m.mine ? 'you' : `${APP_NAME} Support Team`}`} onLoad={onPicture} className="max-h-60 max-w-full rounded-md object-contain" />
                     </a>
                 ) : null}
                 {m.body ? <p className="text-[13px] leading-relaxed [overflow-wrap:anywhere] whitespace-pre-line">{m.body}</p> : null}
@@ -232,7 +232,7 @@ function Composer() {
                 </Popover>
                 <Button size="icon" variant="ghost" className="size-9 shrink-0" aria-label="Add a picture" disabled={send.isPending} onClick={() => input.current?.click()}><ImagePlus className="size-4.5" /></Button>
                 <Textarea
-                    value={text} rows={1} maxLength={MAX_TEXT} readOnly={send.isPending} aria-label={`Message to ${APP_NAME} Support`} placeholder="Type a message..."
+                    value={text} rows={1} maxLength={MAX_TEXT} readOnly={send.isPending} aria-label={`Message to ${APP_NAME} Support Team`} placeholder="Type a message..."
                     className="[field-sizing:content] max-h-36 min-h-9 min-w-0 flex-1 resize-none py-1.5 placeholder:whitespace-nowrap"
                     onChange={(e) => { setText(e.target.value); setProblem(null); }}
                     onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }}
